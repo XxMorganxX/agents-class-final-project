@@ -1,0 +1,136 @@
+import { mkdtemp, rm, symlink } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { describeFileSystemContract } from "../../test/fakes/file-system.contract";
+import { FakeClock } from "../../test/fakes/fake-clock";
+import { NodeFileSystem, nodeSpawn, systemClock, timeoutSignal } from "./ports";
+
+describeFileSystemContract("NodeFileSystem", async () => {
+  const root = await mkdtemp(join(tmpdir(), "pi-fs-contract-"));
+  return {
+    fs: new NodeFileSystem(),
+    root,
+    symlink: (target, path) => symlink(target, path),
+    cleanup: () => rm(root, { recursive: true, force: true }),
+  };
+});
+
+const node = process.execPath;
+const options = { cwd: tmpdir(), timeoutMs: 10_000 };
+
+describe("nodeSpawn", () => {
+  it("returns exit code, stdout and stderr", async () => {
+    const result = await nodeSpawn(node, ["-e", "process.stdout.write('out'); process.stderr.write('err'); process.exit(3)"], options);
+    expect(result).toEqual({ kind: "exited", exitCode: 3, stdout: "out", stderr: "err" });
+  });
+
+  it("passes arguments literally, with no shell to expand them", async () => {
+    const tricky = "$(echo pwned); `id` && rm -rf / ; 'quote\" *";
+    const result = await nodeSpawn(node, ["-e", "process.stdout.write(process.argv[1])", tricky], options);
+    expect(result).toMatchObject({ kind: "exited", exitCode: 0, stdout: tricky });
+  });
+
+  it("writes stdin to the child", async () => {
+    const result = await nodeSpawn(node, ["-e", "process.stdin.pipe(process.stdout)"], { ...options, stdin: "piped in" });
+    expect(result).toMatchObject({ kind: "exited", stdout: "piped in" });
+  });
+
+  it("runs in the given working directory", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "pi-spawn-cwd-"));
+    try {
+      const result = await nodeSpawn(node, ["-e", "process.stdout.write(process.cwd())"], { ...options, cwd: dir });
+      expect(result.kind === "exited" && result.stdout.endsWith(dir.split("/").pop() ?? "")).toBe(true);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("replaces the environment when one is given, so a secret can be left out", async () => {
+    process.env["PI_TEST_SECRET"] = "should-not-leak";
+    try {
+      const result = await nodeSpawn(node, ["-e", "process.stdout.write(String(process.env.PI_TEST_SECRET))"], {
+        ...options,
+        env: { PATH: process.env["PATH"] ?? "" },
+      });
+      expect(result).toMatchObject({ stdout: "undefined" });
+    } finally {
+      delete process.env["PI_TEST_SECRET"];
+    }
+  });
+
+  it("reports a missing command as not-found instead of throwing", async () => {
+    expect(await nodeSpawn("pi-no-such-command-xyz", [], options)).toEqual({ kind: "not-found" });
+  });
+
+  it("kills a child that runs past its timeout", async () => {
+    const started = Date.now();
+    const result = await nodeSpawn(node, ["-e", "setTimeout(() => {}, 60000)"], { ...options, timeoutMs: 200 });
+    expect(result.kind).toBe("timeout");
+    expect(Date.now() - started).toBeLessThan(5_000);
+  });
+
+  it("kills a child when the signal aborts", async () => {
+    const controller = new AbortController();
+    const pending = nodeSpawn(node, ["-e", "setTimeout(() => {}, 60000)"], { ...options, signal: controller.signal });
+    setTimeout(() => controller.abort(), 100);
+    expect((await pending).kind).toBe("aborted");
+  });
+
+  it("caps captured output at maxOutputBytes", async () => {
+    const result = await nodeSpawn(node, ["-e", "process.stdout.write('x'.repeat(10000))"], { ...options, maxOutputBytes: 100 });
+    expect(result.kind === "exited" && result.stdout.length).toBe(100);
+  });
+});
+
+describe("systemClock", () => {
+  it("tells the real time as epoch ms and ISO text", () => {
+    const before = Date.now();
+    const now = systemClock.now();
+    expect(now).toBeGreaterThanOrEqual(before);
+    expect(new Date(systemClock.nowIso()).getTime()).toBeGreaterThanOrEqual(before);
+  });
+
+  it("runs a timer, and a cleared timer never runs", async () => {
+    const fired: string[] = [];
+    systemClock.setTimeout(() => fired.push("kept"), 5);
+    const cleared = systemClock.setTimeout(() => fired.push("cleared"), 5);
+    systemClock.clearTimeout(cleared);
+    await systemClock.sleep(30);
+    expect(fired).toEqual(["kept"]);
+  });
+
+  it("sleep resolves false when aborted early", async () => {
+    const controller = new AbortController();
+    const pending = systemClock.sleep(10_000, controller.signal);
+    controller.abort();
+    expect(await pending).toBe(false);
+  });
+});
+
+describe("timeoutSignal", () => {
+  it("aborts after the given time on the injected clock", async () => {
+    const clock = new FakeClock();
+    const { signal } = timeoutSignal(clock, 1_000);
+    await clock.advance(999);
+    expect(signal.aborted).toBe(false);
+    await clock.advance(1);
+    expect(signal.aborted).toBe(true);
+  });
+
+  it("aborts when the parent signal aborts", () => {
+    const clock = new FakeClock();
+    const parent = new AbortController();
+    const { signal } = timeoutSignal(clock, 1_000, parent.signal);
+    parent.abort();
+    expect(signal.aborted).toBe(true);
+  });
+
+  it("never aborts once cancelled", async () => {
+    const clock = new FakeClock();
+    const { signal, cancel } = timeoutSignal(clock, 1_000);
+    cancel();
+    await clock.advance(5_000);
+    expect(signal.aborted).toBe(false);
+  });
+});

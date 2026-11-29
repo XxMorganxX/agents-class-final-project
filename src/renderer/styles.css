@@ -1,0 +1,29 @@
+/* Focus deck tokens (design/03-focus-deck.html). Fonts are bundled from @fontsource; nothing loads from the network. */
+:root {
+  --pi-surface: #efecfa;
+  --pi-ink: #15122b;
+  --pi-accent: #4b32e0;
+  --pi-line: #bdb5e6;
+  --pi-muted: #544e73;
+  --pi-card: #ffffff;
+  --pi-font-heading: "Bricolage Grotesque", sans-serif;
+  --pi-font-body: "DM Sans", sans-serif;
+  --pi-font-code: "JetBrains Mono", monospace;
+}
+
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+body { background: var(--pi-surface); color: var(--pi-ink); font: 15px/22px var(--pi-font-body); }
+h3, p { margin: 0; }
+
+.deck { height: 100%; display: flex; flex-direction: column; gap: 14px; padding: 16px; }
+.top { display: flex; align-items: center; gap: 14px; }
+.logo { font: 700 20px/1 var(--pi-font-heading); }
+.segs { flex: 1; display: flex; gap: 4px; }
+.segs i { flex: 1; height: 6px; border-radius: 3px; background: var(--pi-accent); }
+.segs i.cur { background: var(--pi-ink); }
+.segs i.wait { background: var(--pi-line); }
+.card { flex: 1; min-height: 0; overflow: auto; background: var(--pi-card); border-radius: 24px; padding: 24px; display: flex; flex-direction: column; gap: 16px; }
+.card h3 { font: 600 24px/30px var(--pi-font-heading); }
+.meta { font-size: 13px; color: var(--pi-muted); }
+.foot { display: flex; justify-content: space-between; font-size: 13px; font-weight: 500; color: var(--pi-muted); padding: 0 6px; }

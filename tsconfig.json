@@ -1,0 +1,4 @@
+{
+  // Editor entry point. `npm run typecheck` checks each process project separately.
+  "extends": "./tsconfig.test.json"
+}

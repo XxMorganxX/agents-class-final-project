@@ -1,0 +1,80 @@
+/**
+ * US-33: "A test fails if a prompt string or cap value appears outside the config module."
+ * The scanner is tested on synthetic files first, then run on every file under src/.
+ */
+import { readdirSync, readFileSync } from "node:fs";
+import { join, relative } from "node:path";
+import { describe, expect, it } from "vitest";
+import { CONFIG } from "../../src/shared/config";
+import { findConfigLeaks, guardedNumbers, type SourceFile } from "./config-leaks";
+
+const file = (path: string, text: string): SourceFile => ({ path, text });
+
+describe("findConfigLeaks", () => {
+  it("flags a cap value written into code", () => {
+    const leaks = findConfigLeaks([file("src/main/budget/ledger.ts", "export const limit = 0.25;\n")], CONFIG);
+    expect(leaks).toEqual([expect.objectContaining({ path: "src/main/budget/ledger.ts", line: 1, kind: "number", value: "0.25" })]);
+  });
+
+  it("flags a timeout written with a digit separator", () => {
+    const leaks = findConfigLeaks([file("src/main/x.ts", "const t = 1;\nsetTimeout(run, 15_000);\n")], CONFIG);
+    expect(leaks).toEqual([expect.objectContaining({ line: 2, value: "15000" })]);
+  });
+
+  it("flags the Builder-call cap and the step limit", () => {
+    const leaks = findConfigLeaks([file("src/main/x.ts", "if (calls > 15 || steps >= 8) stop();\n")], CONFIG);
+    expect(leaks.map((l) => l.value).sort()).toEqual(["15", "8"]);
+  });
+
+  it("accepts a value marked with a config-ok reason on the same or previous line", () => {
+    const text = "// config-ok: byte length of a SHA-256 hex digest, not a tunable\nconst hexLength = 64;\nconst port = 4780; // config-ok: example in a doc string\n";
+    expect(findConfigLeaks([file("src/main/x.ts", text)], CONFIG)).toEqual([]);
+  });
+
+  it("ignores small integers that ordinary code uses everywhere", () => {
+    expect(findConfigLeaks([file("src/main/x.ts", "const a = [0, 1, 2, 3].slice(1);\n")], CONFIG)).toEqual([]);
+  });
+
+  it("ignores numbers in comments and strings", () => {
+    expect(findConfigLeaks([file("src/main/x.ts", '// waits 15000 ms\nconst s = "15000";\n')], CONFIG)).toEqual([]);
+  });
+
+  it("flags a line copied from a prompt", () => {
+    const leaks = findConfigLeaks(
+      [file("src/main/tutor/agent.ts", 'const system = "You grade a student\'s short written explanation against a checklist of points.";\n')],
+      CONFIG,
+    );
+    expect(leaks).toEqual([expect.objectContaining({ kind: "prompt", value: "checklistGradingSystem" })]);
+  });
+
+  it("finds a prompt line even when the copy is re-wrapped across lines", () => {
+    const text = "const s = `You grade a student's short written\n  explanation against a checklist of points.`;\n";
+    expect(findConfigLeaks([file("src/main/x.ts", text)], CONFIG).map((l) => l.kind)).toEqual(["prompt"]);
+  });
+
+  it("never scans the config module itself", () => {
+    const text = readFileSync("src/shared/config.ts", "utf8");
+    expect(findConfigLeaks([file("src/shared/config.ts", text)], CONFIG)).toEqual([]);
+  });
+
+  it("guards the caps, timeouts, step limit, exercise limit, countdown and latency limits", () => {
+    const guarded = guardedNumbers(CONFIG);
+    for (const value of [0.25, 15, 45_000, 15_000, 30_000, 8, 20, 60_000]) expect(guarded.has(value), String(value)).toBe(true);
+  });
+});
+
+function sourceFiles(dir: string): SourceFile[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) return sourceFiles(path);
+    if (!/\.(ts|tsx|mts|mjs)$/.test(entry.name) || /\.test\.tsx?$/.test(entry.name) || entry.name.endsWith(".d.ts")) return [];
+    return [file(relative(process.cwd(), path), readFileSync(path, "utf8"))];
+  });
+}
+
+describe("the source tree", () => {
+  it("has no prompt string or tunable value outside src/shared/config.ts", () => {
+    const leaks = findConfigLeaks(sourceFiles("src"), CONFIG);
+    expect(leaks.map((l) => `${l.path}:${l.line} ${l.kind} ${l.value}`)).toEqual([]);
+  });
+});

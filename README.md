@@ -50,3 +50,26 @@ See the [founding idea](docs/founding-idea.md) and the [course requirements](doc
 - **Artifacts:** AI-DLC writes everything to `aidlc-docs/`, including the `audit.md` and `aidlc-state.md` record.
 
 To start, open Claude Code in this repo and begin a prompt with "Using AI-DLC, …". The agent should show the AI-DLC welcome message and create `aidlc-docs/`.
+
+## Run the spike
+
+The `spike/prototype` branch holds a throwaway prototype of Pi built from the Inception design (log: [`tasks/spike-prototype.md`](tasks/spike-prototype.md)). It needs Node 24 (at least 22.19) and npm 11 on macOS.
+
+```sh
+npm run setup        # npm ci --ignore-scripts, then downloads the Electron binary
+npm start            # opens the Pi window (Electron Forge + Vite dev server)
+```
+
+| Command | What it does |
+| --- | --- |
+| `npm run typecheck` | `tsc --noEmit` for each process project: main, preload, renderer, and tests |
+| `npm run lint` | ESLint, including the import rules that keep main, preload and renderer code apart |
+| `npm test` | Vitest unit and property tests. No network, no model calls, no key |
+| `npm run test:e2e` | Packages the app, then runs the Playwright Electron tests in `test/e2e/` |
+| `npm run test:live` | Opt-in live suite in `test/live/`: real Haiku and real `claude -p`. Reads `.env` and costs money. Never part of `npm test` |
+
+- **Secrets:** copy `.env.example` to `.env` and set `ANTHROPIC_API_KEY`. Only the main process reads it.
+- **Demo mode:** `PI_FAKE_MODEL=1 npm start` runs the whole loop with a scripted fake model and Builder, so no key is needed (wired in by U6).
+- **Every prompt and tunable** lives in `src/shared/config.ts`. A test fails if one is written anywhere else.
+- **Pi never writes to the watched repo**, and tests never touch your real `~/.claude/settings.json`: each test worker gets a throwaway `HOME`.
+- **Adding a package:** npm 11.4.2 crashes with `Cannot read properties of null (reading 'edgesOut')` on some peer-dependency sets. If it does, add `--legacy-peer-deps` to that one `npm install`; `npm ci` works without it.

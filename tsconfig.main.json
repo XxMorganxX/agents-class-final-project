@@ -1,0 +1,16 @@
+{
+  // Electron main process. No DOM, no JSX: importing a Card.tsx from main fails to compile (dependency rule 2).
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023"],
+    "types": ["node"]
+  },
+  "include": [
+    "src/main/**/*.ts",
+    "src/shared/**/*.ts",
+    "src/components/**/schema.ts",
+    "src/components/**/grader.ts",
+    "src/components/registry/**/*.ts"
+  ],
+  "exclude": ["**/*.test.ts", "**/*.test.tsx"]
+}

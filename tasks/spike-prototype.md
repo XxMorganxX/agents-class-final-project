@@ -1,7 +1,7 @@
 # Spike Prototype: Pi, the learning sidecar
 
 **Branch:** `spike/prototype` (worktree `Final-Project-spike`). Throwaway. Never pushed, never merged without the team deciding to.
-**Status:** Setup done 2026-11-29. Next: U1a.
+**Status:** U1a done 2026-11-29. Next: U1b.
 
 ## Goal
 
@@ -56,6 +56,8 @@ Candidate pins (latest on npm today; U1a picks exact versions at least two weeks
 | eslint / typescript-eslint | 10.16.0 / 8.74.0 | |
 | mermaid | 12.4.0 | Bundled locally for the system-design-graph card, with the code-block fallback |
 | @fontsource/bricolage-grotesque, dm-sans, jetbrains-mono | 5.3.0 | |
+
+**Pinned by U1a (2026-11-29, each at least two weeks old, exact in `package.json`):** electron 45.3.2 (bundles Node 24.22.2, so pi's `>=22.19` holds), @electron-forge/cli and plugin-vite 8.0.1, vite 8.3.8, react and react-dom 19.3.1, @types/react and @types/react-dom 19.3.0, typescript 5.9.3, typebox 1.3.27, fastify 5.12.8, @fastify/type-provider-typebox 6.3.0, vitest 5.1.0, fast-check 4.10.2, @testing-library/react 16.3.3, @testing-library/dom 10.4.2, jsdom 31.0.0, @playwright/test 1.65.0, eslint 10.15.0, @eslint/js 10.0.1, typescript-eslint 8.72.2, globals 17.14.0, @types/node 24.19.2, @fontsource/* 5.3.0. Not installed yet: `@earendil-works/pi-coding-agent` (U3) and mermaid (U4).
 
 ## pi SDK API surface (read from the 1.4.0 `.d.ts` files)
 
@@ -266,22 +268,65 @@ Planned, to be confirmed by the unit that hits them:
 - **D-2 (U6, planned):** demo mode needs a scripted `TutorModel`, `BuilderBridge` and Builder-event driver inside the app bundle. The design puts fakes only in `test/fakes/`. Smallest change: `src/main/demo/` (main-only, imported only by the composition root when `PI_FAKE_MODEL=1`), plus a bundled read-only demo repo under `resources/demo-repo/`.
 - **D-3 (U6, planned):** the mock-up footer shows "Haiku $0.06 of $0.50". The window shows the configured cap ($0.25, NFR-1.1).
 
+Confirmed in U1a:
+
+- **D-4 (U1a):** `AppOverrides` gains `config?: PiConfig`, so a test can start the app with an invalid value (US-33, third criterion). The design's `AppOverrides` has no config field. `start()` validates whichever config it gets.
+- **D-5 (U1a):** `StartupError` gains `{ kind: "app-data-unavailable"; path }` (the app-data folder can't be created; a crash otherwise) and `{ kind: "stopped" }` (start after stop). The design lists three kinds.
+- **D-6 (U1a):** `App` has only `start()` and `stop()`. `orchestrator` joins when U5 builds C9. `resolvePorts(overrides)` is exported so each unit builds from the same ports.
+- **D-7 (U1a):** `RunAgentResult` gains `finalText`, the model's last text, which carries the "nothing to teach" reason (US-11, services.md S3 step 4). `AgentToolResult` adds `isError` beside `text`, `endsRun` and `details`. `ToolCallLog` is `{ name, params, ok, ms, endedRun, details? }`.
+- **D-8 (U1a):** so `npm start` opens a hardened window now, U1a wrote minimal files in U6's folders: `src/main/window/window-options.ts` (pure options, CSP builder, navigation guard, CSP injection; tested), `src/main/window/create-main-window.ts`, an empty `src/preload/preload.ts`, `src/renderer/{main.tsx,Shell.tsx,styles.css}`, and the root `index.html`. Plus `src/main/electron-main.ts`, the Electron entry, which the design's layout doesn't name. `createMainWindow` takes an extra `entry` (dev-server URL or built file). U6 owns all of these and replaces the shell.
+- **D-9 (U1a):** C2 also holds the IPC payload types that later units produce, because `IpcRequest` and `IpcEvent` carry them: `SetupStep`, `StepResult`, `HookEntryPreview`, `InstallerError`, `ResponseError`, `ActionError`, `SettingsView`, `CardState`, `ActualResult`, and the `PiApi` interface. `PiApi.settings.setVideos` is left out (U7). `CardView` adds `isExercise` and `state` (`phase`, `grade?`, `disputed`, `offeredActions`, `revealed?`, `actualResult?`, `notice?: "grading-will-retry"`). `CardPatch` replaces `state` whole. `StatusView` is `{ preparing, waiting, modelUnavailable, capsReached, budget{haikuUsd,builderCalls,videos}{used,limit}, sessionEnded, logWriteFailed }`. U5 and U6 own what they mean; changing a shape needs a Deviations entry.
+- **D-10 (U1a):** the real port adapters (`NodeFileSystem`, `nodeSpawn`, `systemClock`, plus helpers `sleepOn` and `timeoutSignal`) sit in `src/main/ports.ts` beside the interfaces, so no new file was needed. `FileSystem` methods reject with a Node-style `code` (`FileSystemError`, `isFileSystemError`, `isNotFound`) instead of returning Results, because the port mirrors node:fs and each caller turns the codes it expects into Results. `realpath` is synchronous, as `guardPath` needs. `SpawnFn` never rejects (`exited`, `killed`, `timeout`, `aborted`, `not-found`, `failed`), has no shell option at all, and `env` replaces the whole environment when given (so the key can be left out).
+- **D-11 (U1a):** model and Builder output schemas sit in C2 (`ChecklistJudgement`, `PredictionJudgement`, `BuilderVerdict`, `ApiKeyCheckReply`, in `schemas/model-output.ts`), matching the config prompts. `RuntimeFile.token` must be lowercase hex of at least `2 × runtimeFile.tokenBytes` characters, so U2 should write `randomBytes(tokenBytes).toString("hex")`.
+- **D-12 (U1a, CSP under `npm start`):** Vite's dev server injects `<style>` tags and uses an HMR socket. So only while `npm start` serves the window, the CSP adds `style-src 'unsafe-inline'` and `connect-src ws://localhost:*` (`config.window.devServerCspAdditions`). The built window gets the strict policy, which the e2e test asserts. `@vitejs/plugin-react` isn't used, because its fast-refresh preamble is an inline script; JSX goes through Vite's own Oxc transform.
+- **D-13 (U1a):** a smoke e2e test, `test/e2e/hardened-window.e2e.ts`, was added now; the design gives `test/e2e/` to U6 and Build and Test. `npm run test:e2e` runs `electron-forge package` first, then Playwright launches `electron .` against the built `.vite/` output.
+- **D-14 (U1a, tooling):** npm 11.4.2 crashes (`Cannot read properties of null (reading 'edgesOut')`) resolving vitest 5's optional peer set. vitest was installed once with `--legacy-peer-deps`. A plain `npm ci --ignore-scripts` from the committed lockfile works; checked twice in a clean folder. The README tells later units to use the same flag if they hit it.
+- **D-15 (U1a):** TypeScript is pinned at 5.9.3, not 7.x: tech-env says 5.x, and typescript-eslint needs `<6.1`.
+
 ## Defaults standing in for Functional Design
 
 Filled in by each unit as it implements a rule from the table above: rule #, config key, value, unit.
 
 | Rule | Config key | Value | Unit |
 |---|---|---|---|
+| 1 | `mastery.solidMinTypes` | 2 | key added by U1a; rule built by U5 |
+| 3 | `prompts.predictionJudgeSystem`, `prompts.predictionJudgeUser`, `maxTokens.predictionJudge` | prompts in config; 100 | key added by U1a; rule built by U4 |
+| 4 | `grading.partlyMinRatio`, `prompts.checklistGradingSystem`, `prompts.checklistGradingUser`, `maxTokens.checklistGrading` | 0.5; prompts in config; 400 | key added by U1a; rule built by U4 |
+| 5 | `cadence.exercisesPerTurn`, `cadence.liveExplanationsPerTurn`, `cadence.significantExtensions`, `cadence.ignoredDirectories`, `cadence.ignoredFileNames` | 2; 2; `.ts .tsx .js .jsx .mjs .cjs`; `node_modules/ dist/ build/ .git/`; lockfiles, `*.test.*`, `*.spec.*` | key added by U1a; rule built by U5 |
+| 6 | `recovery.maxFollowUps`, `recovery.maxRetests` | 2; 1 (validation refuses more than 1) | key added by U1a; rule built by U5 |
+| 7 | `budget.reserveUsd.agentRun`, `budget.reserveUsd.generateJson` | 0.01; 0.003 (validation refuses more than `caps.haikuUsd`) | key added by U1a; rule built by U3 and U1b |
+| 9 | `hookInstaller.scriptFileName`, `hookInstaller.entryMarker`, `hookInstaller.postToolUseMatcher`, `hookInstaller.entryTimeoutSeconds` | `pi-hook.mjs`; `pi-hook.mjs`; `Edit\|Write\|MultiEdit`; 1 | key added by U1a; rule built by U2 |
+| 2, 8, 10 | none needed (logic only) | see the rules table | U5, U2, U5 |
+| NFR tunables | `agent.stepLimit`, `agent.runTimeoutMs`, `timeouts.generateJsonMs`, `retry.maxRetries`, `retry.backoffMs`, `timeouts.builderCallMs`, `latency.cardReadyMs`, `latency.builderCheckedCardReadyMs`, `cadence.quickTimeCountdownSeconds`, `hookServer.port`, `timeouts.hookScriptMs`, `eventLog.fileName`, `eventLog.debugByDefault` | 8; 30 000 ms; 15 000 ms; 2; 500, 1 500 ms; 45 000 ms; 15 000 ms; 60 000 ms; 20 s; 4780; 150 ms; `events.jsonl`; false | U1a |
 
 ## Progress log
 
 - 2026-11-29 (Setup): Read every planning document listed above in full, plus the Focus deck mock-up. Checked the toolchain (node 24.4.1, npm 11.4.2, Claude Code 2.1.332). Confirmed `@earendil-works/pi-coding-agent@1.4.0` is on npm; unpacked it with `pi-agent-core` and `pi-ai` 1.4.0 and read the `.d.ts` files and SDK docs. 1.4.0 has what the adapter needs (`ModelRuntime`, `completeSimple`, `createAgentSession` with custom tools, `terminate`, `tool_call` blocking, session stats with cost), so the pin stays. Found three adapter constraints (no step limit, built-in grep/find download binaries, ESM-only). Wrote this brief. No code yet.
+- 2026-11-29 (U1a Project Skeleton and Contracts): built test-first. Each module's tests were written and seen failing before the code.
+  - **Toolchain:** `package.json` with exact pins (above) and scripts `setup`, `start`, `typecheck`, `lint`, `test`, `test:live`, `test:e2e`. Electron Forge 8 + Vite 8 (`forge.config.ts`, `vite.{main,preload,renderer}.config.ts`). One tsconfig per process: `tsconfig.main.json` (no DOM, no JSX, so importing a `Card.tsx` from main fails to compile), `tsconfig.preload.json`, `tsconfig.renderer.json` (no Node types), and `tsconfig.test.json`. Vitest with two projects (`node` for `*.test.ts`, `dom`/jsdom for `*.test.tsx`), plus a setup file that gives every test worker a throwaway `HOME`, so no test can reach the real `~/.claude/settings.json`. `vitest.live.config.ts` covers `test/live/**/*.live.test.ts` and loads `.env`; it has no tests yet and was not run. `.env.example`, `.gitignore` entries (`.vite/`, `out/`, test output), README "Run the spike".
+  - **ESLint (`eslint.config.mjs`):** dependency rule 2 (renderer can't import main, preload, graders, Node or Electron; main can't import `Card.tsx`, React or renderer code; shared code and `schema.ts` files are process-neutral; preload stays apart). Only `pi-tutor-model.ts` may import `@earendil-works/*`. Only `app.ts` may import `src/plugins/video/`. Every tech-env §6 library is blocked, as are `@sinclair/typebox`, `exec` and `execSync`, `shell: true`, `dangerouslySetInnerHTML` and `innerHTML`/`outerHTML` writes. `test/support/lint-rules.test.ts` proves each rule fires (32 cases).
+  - **C1 Config (`src/shared/config.ts`):** caps, timeouts, retries, step limit, cadence, latency, grading, mastery, recovery, budget reservations, hook server, runtime file, installer, event log, Builder argv flags, repo-tool limits, spawn limit, video, window size, palette and CSP, 20 WebSocket-chat concepts, all 11 prompts, and the placeholders each prompt may use. It is deep-frozen. `validateConfig` combines a strict TypeBox schema (unknown keys rejected) with cross-field rules: Builder-checked latency ≥ plain latency, one backoff delay per retry, reservation ≤ cap, at most one retest, unique concept ids, and no prompt placeholder that its caller doesn't fill. Every problem is named by its dotted path.
+  - **US-33 leak check:** `test/support/config-leaks.ts` walks the TypeScript AST of every `src/` file except config. It flags any numeric literal equal to a config tunable (integers 0 to 3 excepted; a `config-ok: <reason>` comment opts out a coincidence) and any string or template literal containing a sentence of a prompt. On its first run it caught a real leak: the runtime-file token length (32) was duplicated in a schema. That length is now derived from config.
+  - **C2 Schemas (`src/shared/schemas/`):** `common`, `builder` (BuilderEvent, TestRun, Trigger), `hook-payload` (extra fields allowed; Stop requires `transcript_path`), `runtime-file`, `ipc` (channel lists, CardView/CardPatch/StatusView/FeedSnapshot, setup and installer types, `PiApi`), `model-output`, and `check()`. `check()` returns dotted-path errors and reports missing or unknown keys at their own path. Property tests (fast-check, shared arbitraries in `test/support/arbitraries.ts`) for 14 schemas: valid values pass, a JSON + `check()` pass returns the value unchanged, TypeBox encode → JSON → decode round-trips, `check` never throws on any input, and an unknown discriminator fails.
+  - **Finding (affects U3, U4, U2, U6):** TypeBox 1.3.27's `Value.Encode`, `Value.Decode` (and so `Parse`) silently drop keys named `constructor`, `prototype` and `__proto__` (a pollution guard); a property test found it. Pi must check boundary values with `check()` (`Value.Check`, which doesn't transform), never `Decode` or `Parse`, or model output can change shape without an error. TypeBox also falls back from eval to dynamic checking by itself under the window's CSP, so `check()` is safe in the renderer.
+  - **Contracts:** `src/main/ports.ts` (`FileSystem`, `SpawnFn`, `Clock`, real adapters), `src/main/tutor/tutor-model.ts`, `src/main/builder-bridge/builder-bridge.ts`, `src/main/learning-record/agent-summary.ts`.
+  - **Fakes (`test/fakes/`):** `InMemoryFileSystem` (symlinks, failure injection with `failNext`, a `writes` record) passes the same 18-case contract suite as `NodeFileSystem`. `RecordedSpawns`. `FakeClock`, whose `advance` fires timers in order and lets promise chains settle between them. `FakeTutorModel`: scripted JSON is checked against the schema (bad-output otherwise); scripted tool calls run through the real tools, with parameter checks, `endsRun` and `maxSteps` enforced; it throws when the script runs out. `FakeBuilderBridge`: real receipts, an injectable `hashAnswerKey`, scripted errors. `nodeSpawn` is tested for real against `node`: shell metacharacters pass through literally, env replacement, timeout, abort, not-found, and the output cap.
+  - **C22 skeleton (`src/main/app.ts`):** `createApp(overrides)` → `start()` validates config (naming every bad value) before any work, creates the app-data folder, and is idempotent. `stop()` is safe at any time. `describeStartupError` gives the dialog text. `src/main/electron-main.ts` calls it, then opens the hardened window (single-instance lock, `app.enableSandbox()`, every web contents denies `window.open` and webviews, navigation is blocked except a reload, permission requests are denied). The window is the Focus deck frame: "Pi" top bar, a progress segment, one white card, an "Earlier cards (0)" footer, and bundled @fontsource fonts.
+  - **Observed checks (2026-11-29):** `npm run typecheck` exit 0 (4 projects). `npm run lint` exit 0 with `--max-warnings 0`. `npm test` exit 0, 17 files, 267 tests passed. `npm run test:e2e` 1 passed: strict CSP with no `unsafe-*` or remote origin, `require` and `process` undefined in the page, `window.open` and remote `fetch` blocked, navigation blocked, sandboxed web preferences, both bundled fonts loaded. `npm start` (30 s timed run): main and preload built, the window loaded from the Vite dev server, React mounted, no CSP violation logged. No Electron process was left after either run. `npm ci --ignore-scripts` from the lockfile succeeds in a clean folder.
+  - **Notes for later units:**
+    - U1b: `tsconfig.main.json` includes `src/components/registry/**/*.ts`. Put the renderer-half `CardRegistry` in a `.tsx` file and add it to `tsconfig.renderer.json`, or adjust both includes.
+    - U1b, U3: hook fixtures must satisfy `HookPayload` (Stop needs `transcript_path`).
+    - U3: pass the real `hashAnswerKey` to `FakeBuilderBridge`. The main bundle is CJS (`.vite/build/electron-main.cjs`) with `@earendil-works/*` marked external; check that the adapter's dynamic `import()` survives bundling.
+    - U5: `RecordSummaryForAgent.alreadyAsked` carries `question` and `questionKey`, so the `question-asked` LearningEvent needs those fields (a Deviations entry for U5).
+    - U2: `resources/pi-hook.mjs` can't import config; the leak scan covers only `src/`. Its 150 ms abort must still equal `timeouts.hookScriptMs`: copy it, or write it into the runtime file as a deviation.
+    - U6: the frameless-window requirement below goes into `mainWindowOptions` (`window-options.ts`) and the shell. Mermaid may need `style-src 'unsafe-inline'` in the built CSP; if so, record it.
+    - Vite prints a harmless `configLoader: 'native'` notice about extensionless imports in `vite.renderer.config.ts`.
 
 ## Open questions
 
 - `design/` (the Focus deck mock-up) is untracked in this worktree. Should the spike commit it so the branch is self-contained? Left untracked for now.
 - Hook fixtures are synthetic. Who records real ones, and when, once someone can safely add a temporary hook?
-- Exact Electron pin: 45.4.1 meets the two-week rule today; confirm its Node version in U1a.
+- ~~Exact Electron pin~~: resolved in U1a. 45.3.2 (2026-11-13) is pinned, because 45.4.1 (2026-11-19) is under two weeks old. Its bundled Node is 24.22.2.
 
 ## Out of scope
 
@@ -290,3 +335,14 @@ Filled in by each unit as it implements a rule from the table above: rule #, con
 - AC-1 / AC-2 live demo, AC-6 clean install on a teammate's machine, J1 and J2 as manual journeys.
 - Packaging an installer (tech-env §3: runs from source).
 - Editing `aidlc-docs/aidlc-state.md`, `aidlc-docs/audit.md`, the root `CLAUDE.md` or `.aidlc-rule-details/`; any global config; pushing.
+
+## User requirement added mid-build (2026-11-29): modern, frameless window
+
+Binding for U6 (Desktop Shell and UI), every reviewer and the final check. If U6 is already built, the next agent that reads this applies it.
+
+- **No macOS title bar.** The window must not show the standard OS header bar. Create the BrowserWindow with `titleBarStyle: 'hiddenInset'` (macOS) and a `trafficLightPosition` that centres the controls vertically in Pi's own top bar. On other platforms use `frame: false` with in-app controls.
+- **Close, minimise and expand sit inside the app.** They appear in Pi's own top bar, left of the "Pi" logo, as part of the Focus deck design. Leave room for them so they never overlap the logo or progress segments. If custom-drawn controls are used anywhere, they go through the typed preload API (`window.pi`) with schema-checked IPC, never `@electron/remote`.
+- **The top bar is the drag region** (`-webkit-app-region: drag`), and every button, link and input inside it is `no-drag`.
+- **Modern look.** Keep the Focus deck palette, type and layout from `design/03-focus-deck.png`, and finish it to a current standard: rounded window content, soft layered shadows, consistent 4/8 px spacing, smooth 120–200 ms transitions for card changes, the drawer and answer states (respect `prefers-reduced-motion`), clear hover, focus-visible and pressed states, no default browser chrome (no default button styles, focus rings replaced with a designed one, styled scrollbars).
+- **Security stays as designed:** `contextIsolation: true`, `sandbox: true`, `nodeIntegration: false`, strict CSP. A frameless window changes none of that.
+- **Check it:** the Playwright Electron test asserts the window options (no title bar) and the screenshots in `design/actual/` show the in-app controls.

@@ -20,3 +20,12 @@ Thumbs.db
 
 # Runtime files from the old AI-DLC v2 hooks (still active until Claude Code restarts)
 aidlc/
+
+# Electron Forge and Vite build output
+.vite/
+out/
+
+# Test output
+coverage/
+test-results/
+playwright-report/
