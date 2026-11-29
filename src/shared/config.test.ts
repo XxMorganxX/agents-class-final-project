@@ -212,6 +212,19 @@ describe("validateConfig", () => {
     expect(problemPaths(withChange((c) => (c.hookInstaller.scriptFileName = "hook.mjs")))).toContain("hookInstaller.entryMarker");
   });
 
+  it("rejects a hook entry command that doesn't run the script, or uses a placeholder the installer doesn't fill (U2)", () => {
+    expect(problemPaths(withChange((c) => (c.hookInstaller.entryCommand = "node pi.mjs; exit 0")))).toContain("hookInstaller.entryCommand");
+    expect(problemPaths(withChange((c) => (c.hookInstaller.entryCommand = "node {{script}} {{token}}; exit 0")))).toContain("hookInstaller.entryCommand");
+  });
+
+  it("rejects a hook entry command that may exit with a failure or print, or Claude Code would be disturbed (US-07)", () => {
+    expect(problemPaths(withChange((c) => (c.hookInstaller.entryCommand = "node {{script}} {{event}}")))).toContain("hookInstaller.entryCommand");
+  });
+
+  it("rejects a setup message that uses a placeholder other than {{path}} (U2)", () => {
+    expect(problemPaths(withChange((c) => (c.setupText.keyMissing.fixHint = "Your key {{key}} is missing")))).toContain("setupText.keyMissing.fixHint");
+  });
+
   it("rejects a hook script abort that isn't shorter than the hook entry's timeout (US-07)", () => {
     expect(problemPaths(withChange((c) => (c.timeouts.hookScriptMs = 1_000)))).toContain("timeouts.hookScriptMs");
   });

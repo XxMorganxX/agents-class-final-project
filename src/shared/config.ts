@@ -29,6 +29,7 @@ const Count = Type.Integer({ minimum: 0 });
 const PositiveCount = Type.Integer({ minimum: 1 });
 const Usd = Type.Number({ minimum: 0 });
 const NonEmpty = Type.String({ minLength: 1 });
+const SetupMessage = () => Section({ missing: NonEmpty, fixHint: NonEmpty });
 
 export const ConceptDefinitionSchema = Section({
   id: Type.String({ pattern: "^[a-z][a-z0-9]*(-[a-z0-9]+)*$" }),
@@ -174,12 +175,58 @@ export const PiConfigSchema = Section({
     mode: Type.Literal(0o600),
     tokenBytes: Type.Integer({ minimum: 16 }),
   }),
-  /** FD rule 9. */
+  /** FD rules 8 and 9 (C6, U2). */
   hookInstaller: Section({
     scriptFileName: NonEmpty,
     entryMarker: NonEmpty,
     entryTimeoutSeconds: PositiveCount,
     postToolUseMatcher: NonEmpty,
+    /**
+     * The command of every hook entry. `{{script}}` is the shell-quoted path of the script in
+     * app-data, `{{event}}` the hook event name. It exits 0 with no output even when the script or
+     * `node` is missing (US-07; FD rule 9).
+     */
+    entryCommand: NonEmpty,
+    /** Byte-exact copy of the settings file taken just before install (FD rule 8), in app-data, mode 0600. */
+    backupFileName: NonEmpty,
+    /** What install recorded (hash of the file Pi wrote, whether the backup can be restored), in app-data. */
+    stateFileName: NonEmpty,
+    /** The settings file is written to `<file><suffix>` and renamed over it, so a crash never leaves half a file. */
+    tempFileSuffix: NonEmpty,
+    /** Indent for a settings file Pi creates (an existing file keeps its own indent). */
+    defaultIndent: Type.Integer({ minimum: 0, maximum: 10 }),
+    /** Mode of a settings file Pi creates (an existing file keeps its own mode). */
+    newSettingsFileMode: Type.Integer({ minimum: 0o400, maximum: 0o777 }),
+  }),
+  /** C7 Setup Checks (U2, FR-8). */
+  setup: Section({
+    /** Pi's own record of the chosen repo, in app-data (FR-1.3). */
+    storeFileName: NonEmpty,
+    /** The `.env` file, in the app's root folder (FR-8.1). */
+    envFileName: NonEmpty,
+    /** Arguments of the Claude Code login check (`claude auth status`, JSON by default). */
+    claudeAuthArgs: Type.Array(NonEmpty, { minItems: 1 }),
+  }),
+  /**
+   * What each failed setup step names as missing and how to fix it (FR-8.3, US-02). `{{path}}` is
+   * filled with the folder in question. Never holds or receives the API key's value (US-01).
+   */
+  setupText: Section({
+    repoNotChosen: SetupMessage(),
+    repoGone: SetupMessage(),
+    repoNotFolder: SetupMessage(),
+    repoHoldsPiFiles: SetupMessage(),
+    repoNotSaved: SetupMessage(),
+    hooksNotInstalled: SetupMessage(),
+    hooksPartial: SetupMessage(),
+    hooksSettingsInvalid: SetupMessage(),
+    claudeMissing: SetupMessage(),
+    claudeNotLoggedIn: SetupMessage(),
+    claudeNoAnswer: SetupMessage(),
+    keyMissing: SetupMessage(),
+    keyRejected: SetupMessage(),
+    keyUnreachable: SetupMessage(),
+    keyCapReached: SetupMessage(),
   }),
   /** C17 (NFR-4). Metadata goes to `fileName`; prompts, model output and answers go to `debugFileName`, only in debug mode. */
   eventLog: Section({
@@ -293,6 +340,8 @@ export const PiConfigSchema = Section({
     /** Pretend cost of each scripted call, so the Haiku line in the window moves. */
     agentRunUsd: Usd,
     generateJsonUsd: Usd,
+    /** The sandboxed Claude Code settings file demo mode installs into, in app-data (never ~/.claude). */
+    settingsFileName: NonEmpty,
   }),
   window: Section({
     title: NonEmpty,
@@ -631,6 +680,33 @@ const VALUES: PiConfig = {
     entryMarker: "pi-hook.mjs",
     entryTimeoutSeconds: 1,
     postToolUseMatcher: "Edit|Write|MultiEdit",
+    entryCommand: "test -f {{script}} && node {{script}} {{event}} >/dev/null 2>&1; exit 0",
+    backupFileName: "claude-settings.backup.json",
+    stateFileName: "hook-install.json",
+    tempFileSuffix: ".pi-tmp",
+    defaultIndent: 2,
+    newSettingsFileMode: 0o600,
+  },
+  setup: { storeFileName: "setup.json", envFileName: ".env", claudeAuthArgs: ["auth", "status"] },
+  setupText: {
+    repoNotChosen: { missing: "a project folder", fixHint: "Choose the folder of the project you are building with Claude Code." },
+    repoGone: { missing: "the folder {{path}}", fixHint: "That folder no longer exists. Choose your project folder again." },
+    repoNotFolder: { missing: "a folder at {{path}}", fixHint: "That path isn't a folder. Choose your project's folder." },
+    repoHoldsPiFiles: {
+      missing: "a project folder that doesn't hold Pi's own files",
+      fixHint: "{{path}} contains Pi's data folder or your Claude Code settings, and Pi never writes inside the folder it watches. Choose the project folder itself.",
+    },
+    repoNotSaved: { missing: "space in Pi's data folder", fixHint: "Pi couldn't save your choice in its data folder. Check the disk isn't full, then choose the folder again." },
+    hooksNotInstalled: { missing: "Pi's Claude Code hooks", fixHint: "Review the three hook entries Pi adds to ~/.claude/settings.json, then install them." },
+    hooksPartial: { missing: "some of Pi's Claude Code hooks", fixHint: "Some of Pi's hook entries are missing or changed. Install the hooks again to put them back." },
+    hooksSettingsInvalid: { missing: "a valid ~/.claude/settings.json", fixHint: "Your Claude Code settings file isn't valid JSON, so Pi won't touch it. Fix the file first, then retry." },
+    claudeMissing: { missing: "Claude Code", fixHint: "Install Claude Code, run `claude` once in a terminal, then retry." },
+    claudeNotLoggedIn: { missing: "a Claude Code login", fixHint: "Run `claude` in a terminal and log in with /login, then retry." },
+    claudeNoAnswer: { missing: "an answer from Claude Code", fixHint: "`claude auth status` didn't answer in time. Check that `claude` runs in a terminal, then retry." },
+    keyMissing: { missing: "ANTHROPIC_API_KEY", fixHint: "Copy .env.example to .env, put your Anthropic API key after ANTHROPIC_API_KEY=, then restart Pi." },
+    keyRejected: { missing: "a working ANTHROPIC_API_KEY", fixHint: "Anthropic refused the key in .env. Check it was copied whole, save .env, then restart Pi." },
+    keyUnreachable: { missing: "a connection to Anthropic", fixHint: "Pi couldn't reach Anthropic to check the key. Check your internet connection, then retry." },
+    keyCapReached: { missing: "Haiku budget for this session", fixHint: "This session's Haiku limit is used up. Restart Pi to check the key." },
   },
   eventLog: { fileName: "events.jsonl", debugFileName: "debug-content.jsonl", debugByDefault: false, maxMetaStringChars: 200 },
   builderEvents: {
@@ -684,7 +760,7 @@ const VALUES: PiConfig = {
   },
   spawn: { maxOutputBytes: 1_048_576 },
   video: { enabledByDefault: false, maxLengthSeconds: 45 },
-  demo: { envFlag: "PI_FAKE_MODEL", repoDir: ["resources", "demo-repo"], agentDelayMs: 900, builderDelayMs: 1_400, agentRunUsd: 0.004, generateJsonUsd: 0.0008 },
+  demo: { envFlag: "PI_FAKE_MODEL", repoDir: ["resources", "demo-repo"], agentDelayMs: 900, builderDelayMs: 1_400, agentRunUsd: 0.004, generateJsonUsd: 0.0008, settingsFileName: "claude-settings.demo.json" },
   window: {
     title: "Pi",
     width: 460,
@@ -830,6 +906,19 @@ export function validateConfig(config: unknown): Result<PiConfig, ConfigProblem[
       path: "timeouts.hookScriptMs",
       message: "must be shorter than hookInstaller.entryTimeoutSeconds, so the hook script always exits on its own (US-07)",
     });
+  }
+  const commandPlaceholders = templatePlaceholders(value.hookInstaller.entryCommand);
+  if (!commandPlaceholders.includes("script") || commandPlaceholders.some((p) => p !== "script" && p !== "event")) {
+    problems.push({ path: "hookInstaller.entryCommand", message: "must use {{script}} and may use only {{script}} and {{event}}" });
+  } else if (!/;\s*exit 0\s*$/.test(value.hookInstaller.entryCommand) || !value.hookInstaller.entryCommand.includes(">/dev/null 2>&1")) {
+    problems.push({ path: "hookInstaller.entryCommand", message: "must send the script's output to /dev/null and end with `; exit 0`, so a hook never prints or fails (US-07)" });
+  }
+  for (const [name, message] of Object.entries(value.setupText)) {
+    for (const field of ["missing", "fixHint"] as const) {
+      if (templatePlaceholders(message[field]).some((p) => p !== "path")) {
+        problems.push({ path: `setupText.${name}.${field}`, message: "may use only the {{path}} placeholder" });
+      }
+    }
   }
   if (value.eventLog.debugFileName === value.eventLog.fileName) {
     problems.push({ path: "eventLog.debugFileName", message: "must differ from eventLog.fileName, so content never mixes into the metadata log" });
