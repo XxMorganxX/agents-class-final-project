@@ -21,6 +21,9 @@ const INSTALL_PROBLEM: Record<InstallerError, string> = {
   cancelled: "Nothing was changed.",
 };
 
+/** Showing the preview only reads; it can't have changed anything. */
+const PREVIEW_FAILED = "Pi couldn't show the hook entries right now. Nothing was changed; try again.";
+
 export function allPass(results: readonly StepResult[]): boolean {
   return SETUP_STEPS.every((step) => results.some((r) => r.step === step && r.status === "pass"));
 }
@@ -72,12 +75,14 @@ export function SetupScreen(props: {
   const review = async () => {
     setProblem(undefined);
     const entries = await api.hooks.preview().catch(() => undefined);
-    if (entries === undefined || !entries.ok) setProblem(entries === undefined ? INSTALL_PROBLEM["write-failed"] : INSTALL_PROBLEM[entries.error]);
+    if (entries === undefined || !entries.ok) setProblem(entries === undefined ? PREVIEW_FAILED : INSTALL_PROBLEM[entries.error]);
     else setPreview(entries.value);
   };
 
   const install = () =>
     run("hooks", async () => {
+      // A failure from an earlier try must not outlive a later success.
+      setProblem(undefined);
       const installed = await api.hooks.install();
       if (!installed.ok) setProblem(INSTALL_PROBLEM[installed.error]);
       else setPreview(undefined);

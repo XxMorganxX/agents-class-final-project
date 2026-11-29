@@ -127,11 +127,13 @@ pre { margin: 0; font: 11px/17px var(--pi-font-code); background: var(--pi-code-
 .notice.warn { background: #fff1d6; color: #6b4a00; }
 .notice.stop { background: #fdf1f0; color: #b3261e; }
 
-.foot { flex: none; display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; color: var(--pi-muted); padding: 0 6px; min-height: 24px; }
+.foot { flex: none; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 2px 8px; font-size: 13px; font-weight: 500; color: var(--pi-muted); padding: 0 6px; min-height: 24px; }
 .foot-btn { font-weight: 500; padding: 2px 6px; margin-left: -6px; border-radius: 8px; transition: background var(--pi-move), color var(--pi-move); }
 .foot-btn:hover:not(:disabled) { background: rgba(21, 18, 43, 0.06); color: var(--pi-ink); }
 .foot-btn:disabled { opacity: 0.7; }
-.foot-right { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.foot-right { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 2px 8px; min-width: 0; margin-left: auto; }
+/* Each footer item stays whole; a window too narrow for one line moves whole items to a second row. */
+.foot-btn, .foot-right > * { white-space: nowrap; }
 .badge { background: var(--pi-accent); color: #fff; border-radius: 999px; padding: 1px 8px; font-size: 11px; font-weight: 600; animation: card-in var(--pi-move) both; }
 .preparing-chip { color: var(--pi-accent); font-weight: 600; }
 

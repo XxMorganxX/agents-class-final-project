@@ -163,6 +163,8 @@ export const PiConfigSchema = Section({
     idleBody: NonEmpty,
     /** NFR-2.3, US-17. */
     preparing: NonEmpty,
+    /** The same indicator in the footer, short so the footer stays one line beside the Haiku line (U6 verification). */
+    preparingShort: NonEmpty,
     /** NFR-3.1, US-28. */
     modelUnavailable: NonEmpty,
     /** US-27. */
@@ -638,7 +640,7 @@ Problems Pi found:
 - multiple-choice with architectureCompare: options are design approaches, correctIndex is the approach the Builder actually built, and claudeBuilt says what it built.
 - written-response: a prompt asking the student to explain the code in their own words, and a checklist of one to five short points a good answer states.
 - prediction: phase "before" (before teaching a new concept) or "after" (end of session); situation describes a concrete input or event; options (two to four) are optional, for a choice instead of free text.
-- system-design-graph: a title and Mermaid flowchart or sequence diagram text, with an optional caption.
+- system-design-graph: a title and Mermaid flowchart or sequence diagram text, with an optional caption. Draw flowcharts top-down (flowchart TD): the window is narrow, and a left-to-right chart shrinks until it can't be read.
 - data-graphic: a small bar or line chart ({ kind, title, points: [{ label, value }] }) or a table ({ kind: "table", title, columns, rows }).`,
 
   refuseExercise: `Not shown: exercises aren't allowed right now (the Builder is still working, or this turn's exercise limit is used). Show an explanation, a system-design-graph or a data-graphic instead, or teach nothing.`,
@@ -718,6 +720,7 @@ const VALUES: PiConfig = {
     idleHeading: "Cards appear here while Claude Code works.",
     idleBody: "Keep building. When Claude changes your code or finishes a turn, Pi picks one thing worth learning and shows it here.",
     preparing: "Preparing a card…",
+    preparingShort: "Preparing…",
     modelUnavailable: "Pi can't reach Haiku right now. Your answers are kept, and Pi tries again on the next change.",
     haikuCapReached: "This session's Haiku budget is used up, so Pi has stopped teaching. End session and your summary still work.",
     builderCapReached: "Pi has used this session's Claude Code checks, so it asks only questions it can confirm from the code.",

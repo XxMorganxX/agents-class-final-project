@@ -3,7 +3,7 @@
  * End session and the settings button. The top bar is the drag region of the frameless window;
  * every control in it opts out (styles.css).
  */
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import type { PiApi, WindowControl } from "../shared/schemas";
 import type { SegmentKind } from "./deck-view";
 
@@ -71,6 +71,15 @@ export function SettingsButton({ onClick }: { onClick(): void }) {
 
 /** A panel that slides up over the card: the drawer and the settings. */
 export function Sheet(props: { readonly title: string; onClose(): void; readonly children: ReactNode; readonly headerExtra?: ReactNode }) {
+  const { onClose } = props;
+  // A modal panel closes with Escape, as keyboard users expect of a dialog.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
   return (
     <div className="sheet-backdrop" onClick={props.onClose}>
       <section className="sheet" role="dialog" aria-modal="true" aria-label={props.title} onClick={(event) => event.stopPropagation()}>

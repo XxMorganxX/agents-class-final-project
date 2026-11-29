@@ -93,7 +93,7 @@ export function Deck(props: { readonly api: PiApi; readonly registry: CardRegist
           Earlier cards ({view.earlier.length})
         </button>
         <span className="foot-right">
-          {status?.preparing === true && view.current !== undefined ? <span className="preparing-chip">{CONFIG.windowText.preparing}</span> : null}
+          {status?.preparing === true && view.current !== undefined ? <span className="preparing-chip" role="status">{CONFIG.windowText.preparingShort}</span> : null}
           {fresh ? <span className="badge">New</span> : null}
           <span>{footerLine(view.queued.length, status)}</span>
         </span>

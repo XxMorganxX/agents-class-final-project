@@ -100,7 +100,7 @@
         "concept": "connection-registry",
         "fields": {
           "title": "How the hub keeps track of connections",
-          "mermaid": "flowchart LR\n  T[Browser tab] -->|connects| S[server.js]\n  S -->|hub.join| H[(byUser Map)]\n  H -->|one Set per user| U[Sockets of one user]\n  T -->|closes| L[hub.leave]\n  L -->|deletes the user when the Set is empty| H",
+          "mermaid": "flowchart TD\n  T[Browser tab] -->|connects| S[server.js]\n  S -->|hub.join| H[(byUser Map)]\n  H -->|one Set per user| U[Sockets of one user]\n  T -->|closes| L[hub.leave]\n  L -->|deletes the user when the Set is empty| H",
           "caption": "Every tab is its own socket; the Map groups them by user."
         }
       }

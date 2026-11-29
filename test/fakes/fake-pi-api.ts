@@ -51,6 +51,7 @@ export class FakePiApi implements PiApi {
   ];
   settingsView: SettingsView = { debug: false, repoPath: "/home/student/chat-app", hooks: "installed", videosInBuild: false };
   removeResult: Result<{ removed: number }, InstallerError> = ok({ removed: 3 });
+  installResult: Result<void, InstallerError> = ok(undefined);
   /** Called with the step when a step is run, so a test can change what it returns. */
   onStep: (step: SetupStep) => StepResult = (step) => this.setupResults.find((r) => r.step === step) ?? { step, status: "not-run" };
 
@@ -124,7 +125,7 @@ export class FakePiApi implements PiApi {
     },
     install: async (): Promise<Result<void, InstallerError>> => {
       this.record("hooks.install");
-      return ok(undefined);
+      return this.installResult;
     },
     remove: async (): Promise<Result<{ removed: number }, InstallerError>> => {
       this.record("hooks.remove");
