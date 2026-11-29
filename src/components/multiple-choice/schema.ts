@@ -21,7 +21,8 @@ export const ChoiceIndex = Type.Integer({ minimum: 0, maximum: OPTION_LETTERS.le
 /** The fields multiple-choice and quick-time share (quick-time is "multiple choice with a time limit"). */
 export const choiceQuestionProperties = {
   question: Text,
-  options: Type.Array(Text, { minItems: OPTION_LETTERS.length, maxItems: OPTION_LETTERS.length }),
+  /** Unique: a repeat of the right option would be graded wrong when picked. */
+  options: Type.Array(Text, { minItems: OPTION_LETTERS.length, maxItems: OPTION_LETTERS.length, uniqueItems: true }),
   correctIndex: ChoiceIndex,
   /** Why the right option is right; shown after a right answer or "Show me the answer". */
   explanation: Text,

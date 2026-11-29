@@ -60,9 +60,14 @@ export interface ChoiceQuestionCardProps {
   readonly onPick: (choice: number) => void;
   /** The option picked locally, before main has stored the response. */
   readonly localChoice?: number;
+  /**
+   * Skip, through the same once-guard as answering, so a pick after Skip (or a Skip after a pick)
+   * sends nothing before main has patched the card (FR-3.5).
+   */
+  readonly onSkip: () => void;
 }
 
-export function ChoiceQuestionCard({ card, act, head, skipLabel, locked = false, onPick, localChoice }: ChoiceQuestionCardProps) {
+export function ChoiceQuestionCard({ card, act, head, skipLabel, locked = false, onPick, localChoice, onSkip }: ChoiceQuestionCardProps) {
   const { fields, state } = card;
   const answered = isAnswered(state);
   const picked = sentChoice(state) ?? localChoice;
@@ -107,7 +112,7 @@ export function ChoiceQuestionCard({ card, act, head, skipLabel, locked = false,
       {state.phase === "answered" || state.phase === "closed" ? (
         <AnsweredControls state={state} act={act} />
       ) : state.phase === "open" && !locked && picked === undefined ? (
-        <Links items={[{ label: skipLabel, onClick: () => act("skip") }]} />
+        <Links items={[{ label: skipLabel, onClick: onSkip }]} />
       ) : null}
     </>
   );
@@ -128,6 +133,7 @@ export function MultipleChoiceCard({ card, respond, act }: CardProps<MultipleCho
       skipLabel="Not now"
       locked={send.sent}
       onPick={(choice) => send.once(() => respond({ choice }))}
+      onSkip={() => send.once(() => act("skip"))}
     />
   );
 }

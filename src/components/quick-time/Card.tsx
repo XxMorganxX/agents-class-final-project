@@ -2,7 +2,8 @@
  * C4 quick-time card (US-20), after the mock-up's "Quick-time, clock running" card: an orange tag, a
  * countdown ring, and multiple-choice options. The countdown length comes from config. It starts
  * when the card is on screen; when it runs out with no answer the card sends `{ timedOut: true }`
- * once, which grades as a skip, never as wrong.
+ * once, which grades as a skip, never as wrong. Skip stops the clock, so a skip is never followed
+ * by a timeout or an answer.
  */
 import { useEffect, useRef, useState } from "react";
 import { CONFIG } from "../../shared/config";
@@ -18,8 +19,9 @@ export function QuickTimeCard({ card, respond, act }: CardProps<QuickTimeFields,
   const answered = isAnswered(card.state) || sentChoice(card.state) !== undefined;
   const [left, setLeft] = useState(total);
   const [picked, setPicked] = useState<number | undefined>(undefined);
+  const [skipped, setSkipped] = useState(false);
   const sent = useRef(false);
-  const running = !answered && picked === undefined && left > 0;
+  const running = !answered && picked === undefined && !skipped && left > 0;
 
   // Measured from when the clock started, so a slow tick never stretches the countdown.
   const startedAt = useRef<number | null>(null);
@@ -46,6 +48,13 @@ export function QuickTimeCard({ card, respond, act }: CardProps<QuickTimeFields,
     respond({ choice });
   }
 
+  function skip() {
+    if (sent.current) return;
+    sent.current = true;
+    setSkipped(true);
+    act("skip");
+  }
+
   const share = (left / total) * PERCENT;
   return (
     <ChoiceQuestionCard
@@ -68,9 +77,10 @@ export function QuickTimeCard({ card, respond, act }: CardProps<QuickTimeFields,
         </div>
       }
       skipLabel="Skip"
-      locked={left <= 0 || picked !== undefined}
+      locked={left <= 0 || picked !== undefined || skipped}
       localChoice={picked}
       onPick={pick}
+      onSkip={skip}
     />
   );
 }

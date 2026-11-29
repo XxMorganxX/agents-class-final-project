@@ -155,3 +155,22 @@ describe("plain text only (US-10)", () => {
     expect(container.textContent).toContain("<b>x</b>");
   });
 });
+
+describe("multiple-choice card, skipped (verification of U4)", () => {
+  it("sends no answer after Not now, even before main has marked the card skipped (FR-3.5, US-22)", () => {
+    const { respond, act } = show();
+    fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+    fireEvent.click(option("B"));
+    expect(act.mock.calls).toEqual([["skip"]]);
+    expect(respond).not.toHaveBeenCalled();
+    expect(option("B").hasAttribute("disabled")).toBe(true);
+  });
+
+  it("doesn't skip after an answer was sent", () => {
+    const { respond, act } = show();
+    fireEvent.click(option("B"));
+    expect(screen.queryByRole("button", { name: "Not now" })).toBeNull();
+    expect(respond).toHaveBeenCalledTimes(1);
+    expect(act).not.toHaveBeenCalled();
+  });
+});

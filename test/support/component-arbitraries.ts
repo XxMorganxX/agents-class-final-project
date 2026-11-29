@@ -18,7 +18,8 @@ const noNegativeZero = (n: number) => n + 0;
 const optionCount = OPTION_LETTERS.length;
 
 export const arbChoiceIndex = fc.integer({ min: 0, max: optionCount - 1 });
-const arbOptions = fc.array(arbNonEmptyText, { minLength: optionCount, maxLength: optionCount });
+// Options are unique (the schemas say uniqueItems), so a repeat of the right option can't be graded wrong.
+const arbOptions = fc.uniqueArray(arbNonEmptyText, { minLength: optionCount, maxLength: optionCount });
 
 const choiceRequired = ["question", "options", "correctIndex", "explanation", "needsBuilderVerification", "codeRef"] as const;
 
@@ -113,7 +114,7 @@ export const arbPredictionFields: fc.Arbitrary<PredictionFields> = fc.record(
   {
     phase: fc.constantFrom("before" as const, "after" as const),
     situation: arbNonEmptyText,
-    options: fc.array(arbNonEmptyText, { minLength: 2, maxLength: optionCount }),
+    options: fc.uniqueArray(arbNonEmptyText, { minLength: 2, maxLength: optionCount }),
     codeRef: arbCodeRef,
   },
   { requiredKeys: ["phase", "situation", "codeRef"] },

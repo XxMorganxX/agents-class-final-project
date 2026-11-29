@@ -98,3 +98,28 @@ describe("written-response card (US-19)", () => {
     expect(container.textContent).toContain("<img src=x onerror=y>");
   });
 });
+
+describe("written-response card, recovery and skip (verification of U4)", () => {
+  it("shows the answer and why once Show me the answer reveals it (US-25)", () => {
+    show({
+      phase: "answered",
+      response: { text: answer },
+      grade: { kind: "checklist", verdict: "not-yet", hit: [], missed: fields.checklist },
+      offeredActions: ["dispute"],
+      revealed: { correctAnswer: "Each tab has its own socket in Sam's Set.", explanation: "Deleting Sam would cut off the other tabs." },
+    });
+    expect(screen.getByText("Each tab has its own socket in Sam's Set.")).toBeTruthy();
+    expect(screen.getByText("Deleting Sam would cut off the other tabs.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Show me the answer" })).toBeNull();
+  });
+
+  it("sends no answer after Not now", () => {
+    const { respond, act } = show();
+    fireEvent.change(screen.getByRole("textbox", { name: "Your answer" }), { target: { value: answer } });
+    fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+    const submit = screen.queryByRole("button", { name: "Check my answer" });
+    if (submit !== null) fireEvent.click(submit);
+    expect(act.mock.calls).toEqual([["skip"]]);
+    expect(respond).not.toHaveBeenCalled();
+  });
+});

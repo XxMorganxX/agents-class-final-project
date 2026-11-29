@@ -1,7 +1,7 @@
 # Spike Prototype: Pi, the learning sidecar
 
 **Branch:** `spike/prototype` (worktree `Final-Project-spike`). Throwaway. Never pushed, never merged without the team deciding to.
-**Status:** U1a and U1b done and independently verified 2026-11-29. U4 built 2026-11-29 (awaiting independent verification). Next: U3.
+**Status:** U1a and U1b done and independently verified 2026-11-29. U4 built and independently verified 2026-11-29. Next: U3.
 
 ## Goal
 
@@ -314,6 +314,10 @@ Confirmed in U4:
 - **D-36 (U4, card behaviour where the mock-up and the stories differ):** (1) a wrong multiple-choice pick is marked "Your answer" but the right option is **not** marked until Show me the answer reveals it (US-25); the mock-up's main card shows both at once (its revealed state). (2) The written-response card **lists the missed points** after grading (US-19 [test]: "lists the checklist points hit and missed"); the mock-up says only "One point is still missing". (3) The summary card's button is **Done** (`act("close")`), not the mock-up's "Close Pi", because quitting isn't a `CardAction`; U6 can relabel it if close on the summary quits.
 - **D-37 (U4, test tooling):** `test/gallery/` builds every card in its main states under the production CSP and screenshots it with Playwright (`npm run gallery`; set `PI_CHROMIUM` to a Chromium executable when Playwright's own browser isn't downloaded). Files are served by request routing on a fake origin, so no server process is started. Output goes to the gitignored `out/`. U6 can use it for `design/actual/`.
 
+Confirmed in the U4 verification:
+
+- **D-38 (U4 verification, C4 schemas):** option lists are `uniqueItems` (multiple-choice and quick-time `options`, prediction `options`). The design's table doesn't say so, but with a repeated option a student who picks the copy of the right answer is graded wrong (US-18 fairness). A component that repeats an option now fails its schema, so C10 regenerates it once (US-13). The shared test arbitraries make unique option lists.
+
 ## Defaults standing in for Functional Design
 
 Filled in by each unit as it implements a rule from the table above: rule #, config key, value, unit.
@@ -333,6 +337,7 @@ Filled in by each unit as it implements a rule from the table above: rule #, con
 | none (C8) | `builderEvents.testCommandPatterns`, `builderEvents.maxEndMessageChars`, `builderEvents.maxTestOutputChars`, `builderEvents.maxTestRunsPerTurn`, `builderEvents.maxTranscriptBytes` | npm/pnpm/yarn/bun test, npx vitest/jest/mocha/playwright test, bare vitest/jest/mocha/pytest/tox, `node … --test`, `python -m pytest/unittest`, go/cargo/dotnet/mvn/gradle test; 4 000 chars; 4 000 chars (the tail is kept); last 10 runs; 50 MB | U1b |
 | none (C17) | `eventLog.debugFileName`, `eventLog.maxMetaStringChars` | `debug-content.jsonl`; 200 chars | U1b |
 | none (C3 renderer) | `cards.fallbackFieldsMaxChars` | 2 000 chars | U1b |
+| none (C4 prediction, cost guard) | `cards.actualResultMaxChars` | 2 000 chars: the result field's `maxLength`, and `judgePrediction` sends the judge at most this much of any actual result (a typed one or a test run's output) | U4 verification |
 | 2, 8, 10 | none needed (logic only) | see the rules table | U5, U2, U5 |
 | none (paths) | `paths.appDataDirName`, `paths.claudeSettingsFile` | `.pi-sidecar`; `.claude/settings.json` | U1a verification |
 | NFR tunables | `agent.stepLimit`, `agent.runTimeoutMs`, `timeouts.generateJsonMs`, `retry.maxRetries`, `retry.backoffMs`, `timeouts.builderCallMs`, `latency.cardReadyMs`, `latency.builderCheckedCardReadyMs`, `cadence.quickTimeCountdownSeconds`, `hookServer.port`, `timeouts.hookScriptMs`, `eventLog.fileName`, `eventLog.debugByDefault` | 8; 30 000 ms; 15 000 ms; 2; 500, 1 500 ms; 45 000 ms; 15 000 ms; 60 000 ms; 20 s; 4780; 150 ms; `events.jsonl`; false | U1a |
@@ -417,6 +422,21 @@ Filled in by each unit as it implements a rule from the table above: rule #, con
     - U5: on `card:respond`, store the response in `state.response` (D-30) and grade only the first; for a prediction there is no `grade` (D-35), so call `judgePrediction` on `card:addActualResult` or a Builder test run; put `dispute` in `offeredActions` on graded cards and `show-answer` + `drill-down` after wrong or not-yet; `buildSummary` returns `SessionSummary` from `session-summary/schema.ts` (D-33). A quick-time `{ timedOut: true }` grades as `skipped`/`timeout`.
     - U6: call `registerCoreCards`, pass `addActualResult`, decide D-34, and use `npm run gallery` for `design/actual/`. `cards.css` is imported by `card-parts/parts.tsx`; it adds tokens (`--pi-hot`, `--pi-right`, `--pi-wrong`, `--pi-partly`, `--pi-arrow`, …) beside those in `styles.css`.
 
+- 2026-11-29 (U4 verification, independent): re-ran the checks, read the U4 code against unit-of-work.md, components.md, component-methods.md, the dependency rules and the acceptance criteria of US-14, US-15, US-18 to US-21 and US-23, then tried to break it. Every new test was run red first and failed for the expected reason (12 failures) before the fix.
+  - **Builder's claim re-checked (observed):** `npm run typecheck` exit 0, `npm run lint` exit 0, `npm test` exit 0 with 39 files and 600 tests, as reported.
+  - **Fixed:**
+    - **US-25 gap:** the written-response card never drew `state.revealed`. After "not yet" and **Show me the answer**, the link went away and nothing appeared. It now shows "The answer" with the answer and why.
+    - **Skip didn't lock the card (FR-3.5, US-22):** after **Not now** / **Skip**, and before main patched the card, the options and Lock in / Check my answer still sent a response. On quick-time the countdown kept running and sent `{ timedOut: true }` after the skip, so one card could record a skip and then a timeout. Skip now goes through the same once-guard as answering on all four exercise cards, and quick-time's Skip stops the clock.
+    - **Repeated options (D-38):** a component could repeat an option, so picking the copy of the right answer was graded wrong. The schemas now refuse repeats. `judgePrediction` also compares the picked option's own text with the result, so options that differ only by case or spacing ("3" and " 3 ") judge correctly.
+    - **Cost guard:** the actual result is unbounded at the IPC schema and in the card's field, and it went to the judge in full. The field now has `maxLength` and the judge gets at most `cards.actualResultMaxChars` (new default above).
+    - **Prompt hardening (config only):** `checklistGradingSystem` and `predictionJudgeSystem` now tell the model to ignore instructions inside the student's answer, prediction or result.
+    - **Weak test:** the core-types "missing key" property deleted the alphabetically first key, which for system-design-graph, data-graphic and multiple-choice with `architectureCompare` is optional, and then added an unknown key. So only the unknown key made the value invalid. It now deletes a key the schema requires (for data-graphic's union, a key both variants require) and adds nothing.
+    - **Weak test:** the prediction side-by-side test never checked which half showed what. It now checks the prediction is in the first half and the result in the second.
+  - **New tests:** `card-parts/parts.test.tsx`, with property tests for `RichText` (every character except the paired backticks is kept, one `<code>` per pair, no markup) and for `AnsweredControls` (only offered actions; no Show me the answer once revealed; no Dispute on a skip or a disputed grade). Also `core-types.verify.test.ts` for limits: repeated options, Infinity and NaN, too many rows, answer and prediction lengths, and quick-time's response union. Plus judge, card and skip tests beside each type.
+  - **Checked and found sound:** cards render text only (no `dangerouslySetInnerHTML`, no links). The diagram is an `<img>` of a data-URL SVG. Graders are pure apart from the one injected `TutorModel` call. Written-response grades against the snapshot (US-23). A blank answer gets no model call. Quick-time's countdown comes from config. Prompts and caps are in config. The renderer imports follow D-24, D-27 and D-29.
+  - **Observed checks after the fixes:** `npm run typecheck` exit 0. `npm run lint` exit 0 (`--max-warnings 0`). `npm test` exit 0 with **41 files and 622 tests passed**. `npm run gallery` and `npm run test:e2e` were not re-run: there is no new card state in the gallery, and nothing in the window shell, the preload or `src/renderer` changed.
+  - **Left open (see Open questions):** the IPC bound on `card:addActualResult`, the `CodeRef` line order, whitespace-only text, extra table cells, and a text response on an option prediction.
+
 ## Open questions
 
 - `design/` (the Focus deck mock-up) is untracked in this worktree. Should the spike commit it so the branch is self-contained? Left untracked for now.
@@ -428,6 +448,8 @@ Filled in by each unit as it implements a rule from the table above: rule #, con
 - ~~Exact Electron pin~~: resolved in U1a. 45.3.2 (2026-11-13) is pinned, because 45.4.1 (2026-11-19) is under two weeks old. Its bundled Node is 24.22.2.
 
 - **U4, D-34:** how should the window handle Mermaid's measurement under the strict CSP (console noise and slightly tight labels today)? Left for U6.
+- **U5 / U1a (from the U4 verification):** IPC `card:addActualResult` takes `text: Type.String()` with no `maxLength`. The card and the judge now bound it, but a window message isn't bounded at the boundary. U5 should refuse a result over `cards.actualResultMaxChars` when it handles the request, or the IPC schema should take the bound. That is U1a's file, and it doesn't import config today.
+- **U4 nits left (from the U4 verification):** (1) model text fields are `minLength: 1`, so whitespace-only text passes and draws as an empty heading or option. Hardening needs a `\S` pattern and matching arbitraries. (2) A data-graphic table row with more cells than columns drops the extra cells without saying so. TypeBox can't tie row length to the column count, so C10 or the card would need a check. (3) The prediction response union accepts `{ text }` on a card that has options. It is judged as text, which works but isn't what the card offers. (4) `CodeRef` doesn't enforce `endLine >= startLine` (already noted for U3/C10). `lineRange` then shows "line N".
 
 ## Out of scope
 

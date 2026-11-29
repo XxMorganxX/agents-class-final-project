@@ -1,7 +1,8 @@
 /**
  * C4 written-response card ("Explain it back", US-19), after the mock-up's "Written response, after
  * grading" card: the question, the student's answer (kept on screen after sending), the verdict pill
- * with points hit and missed, and Drill down / Show me the answer / Dispute as C9 offers them.
+ * with points hit and missed, the revealed answer after Show me the answer (US-25), and Drill down /
+ * Show me the answer / Dispute as C9 offers them.
  */
 import { useState } from "react";
 import { CONFIG } from "../../shared/config";
@@ -95,6 +96,17 @@ export function WrittenResponseCard({ card, respond, act }: CardProps<WrittenRes
           <Points title="Still missing" points={grade.missed} />
         </>
       ) : null}
+      {state.revealed !== undefined ? (
+        <div className="fb">
+          <b>The answer</b>
+          <p>
+            <RichText text={state.revealed.correctAnswer} />
+          </p>
+          <p>
+            <RichText text={state.revealed.explanation} />
+          </p>
+        </div>
+      ) : null}
       <SkippedNote state={state} />
       {state.phase === "answered" || state.phase === "closed" ? (
         <AnsweredControls state={state} act={act} />
@@ -103,7 +115,7 @@ export function WrittenResponseCard({ card, respond, act }: CardProps<WrittenRes
           <BigButton disabled={draft.trim() === ""} onClick={() => send.once(() => respond({ text: draft }))}>
             Check my answer
           </BigButton>
-          <Links items={[{ label: "Not now", onClick: () => act("skip") }]} />
+          <Links items={[{ label: "Not now", onClick: () => send.once(() => act("skip")) }]} />
         </>
       ) : null}
     </>

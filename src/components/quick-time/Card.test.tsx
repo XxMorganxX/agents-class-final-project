@@ -97,3 +97,22 @@ describe("quick-time card (US-20)", () => {
     expect(screen.getByRole("button", { name: "Drill down" })).toBeTruthy();
   });
 });
+
+describe("quick-time card, skipped (verification of U4)", () => {
+  it("stops the clock and sends no timeout after Skip (FR-3.5: one skip, not two records)", () => {
+    const { respond, act } = show();
+    tick(2_000);
+    fireEvent.click(screen.getByRole("button", { name: "Skip" }));
+    tick(seconds * 1_000);
+    expect(act.mock.calls).toEqual([["skip"]]);
+    expect(respond).not.toHaveBeenCalled();
+    expect(screen.getByRole("timer").textContent).toBe(String(seconds - 2));
+  });
+
+  it("sends no answer after Skip", () => {
+    const { respond } = show();
+    fireEvent.click(screen.getByRole("button", { name: "Skip" }));
+    fireEvent.click(option("C"));
+    expect(respond).not.toHaveBeenCalled();
+  });
+});

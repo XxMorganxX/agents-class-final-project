@@ -24,8 +24,19 @@ function filledRegistry(): ComponentRegistry {
   return registry;
 }
 
+/** The keys every value of a fields schema must have (for a union: the keys all its variants require). */
+function requiredKeys(schema: unknown): string[] {
+  const s = schema as { required?: string[]; anyOf?: unknown[] };
+  if (Array.isArray(s.required)) return s.required;
+  if (Array.isArray(s.anyOf)) {
+    const [first, ...rest] = s.anyOf.map(requiredKeys);
+    return (first ?? []).filter((key) => rest.every((keys) => keys.includes(key)));
+  }
+  return [];
+}
+
 /** Ways to break a valid fields object: drop a required key, add an unknown key, or replace it with a non-object. */
-function breakFields(fields: unknown, how: number, key: string): unknown {
+function breakFields(fields: unknown, how: number, key: string, required: readonly string[]): unknown {
   if (fields === null || typeof fields !== "object") return 42;
   const copy: Record<string, unknown> = { ...(fields as Record<string, unknown>) };
   switch (how) {
@@ -33,10 +44,11 @@ function breakFields(fields: unknown, how: number, key: string): unknown {
       copy["notAField"] = key;
       return copy;
     case 1: {
-      // Every core type requires its first key (title, question, prompt, phase, kind, durationMs...).
-      const first = Object.keys(copy).sort()[0];
-      if (first !== undefined) delete copy[first];
-      return Object.keys(copy).length === 0 ? null : { ...copy, notAField: key };
+      // Only the missing key makes it invalid: nothing unknown is added.
+      const dropped = required[key.length % required.length];
+      if (dropped === undefined) throw new Error("a core type with no required field");
+      delete copy[dropped];
+      return copy;
     }
     default:
       return [copy];
@@ -106,10 +118,12 @@ describe.each(TYPES)("%s fields and response (property tests)", (type) => {
     );
   });
 
-  it("rejects fields with an unknown key, a missing key or the wrong shape", () => {
+  it("rejects fields with an unknown key, a missing required key or the wrong shape", () => {
+    const required = requiredKeys(def.fields);
+    expect(required.length, type).toBeGreaterThan(0);
     fc.assert(
       fc.property(arbitraries.fields, fc.integer({ min: 0, max: 2 }), fc.string({ maxLength: 8 }), (fields, how, key) => {
-        expect(registry.validateFields(type, breakFields(fields, how, key)).ok).toBe(false);
+        expect(registry.validateFields(type, breakFields(fields, how, key, required)).ok).toBe(false);
       }),
     );
   });

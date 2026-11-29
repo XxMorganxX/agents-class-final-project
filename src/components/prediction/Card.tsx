@@ -54,7 +54,14 @@ function ActualResultField({ state, add }: { readonly state: CardState; add(resu
       <label className="field-label" htmlFor="pi-actual-result">
         What actually happened?
       </label>
-      <textarea id="pi-actual-result" className="ans" value={text} readOnly={send.sent} onChange={(event) => setText(event.target.value)} />
+      <textarea
+        id="pi-actual-result"
+        className="ans"
+        maxLength={CONFIG.cards.actualResultMaxChars}
+        value={text}
+        readOnly={send.sent}
+        onChange={(event) => setText(event.target.value)}
+      />
       <BigButton disabled={text.trim() === "" || send.sent} onClick={() => send.once(() => add({ text }))}>
         Add the result
       </BigButton>
@@ -154,7 +161,7 @@ export function PredictionCard({ card, respond, act, addActualResult }: CardProp
           <BigButton disabled={!canLock} onClick={lockIn}>
             {lockLabel}
           </BigButton>
-          <Links items={[{ label: "Not now", onClick: () => act("skip") }]} />
+          <Links items={[{ label: "Not now", onClick: () => send.once(() => act("skip")) }]} />
         </>
       ) : (
         <>

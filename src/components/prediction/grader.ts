@@ -4,10 +4,11 @@
  * test run Claude already did. Pi never runs code to get it.
  *
  * - An empty result: no-result (never right or wrong).
- * - An option prediction whose result names one of the options (trimmed, case-insensitive): judged
- *   without a model.
- * - A free-text prediction identical to the result (ignoring case and spacing): right, without a model.
- * - Anything else: one `generateJson` judge call with the config prompts.
+ * - A prediction (the picked option's text, or the student's words) identical to the result,
+ *   ignoring case and spacing: right, without a model.
+ * - An option prediction whose result names a different option: wrong, without a model.
+ * - Anything else: one `generateJson` judge call with the config prompts, sent at most
+ *   `cards.actualResultMaxChars` of the result.
  */
 import type { ActualResultView } from "../../shared/schemas";
 import { CONFIG, type PiConfig } from "../../shared/config";
@@ -48,13 +49,13 @@ export async function judgePrediction(input: JudgePredictionInput): Promise<Resu
   const actualText = normalize(actual.text);
   if (actualText === "") return outcome("no-result");
 
-  if ("choice" in prediction && fields.options !== undefined) {
-    const named = fields.options.findIndex((option) => normalize(option) === actualText);
-    if (named !== -1) return outcome(named === prediction.choice ? "right" : "wrong");
-  }
+  // The pick is right when its own option says what happened; another option saying it makes it wrong.
   if (normalize(predicted) === actualText) return outcome("right");
+  if ("choice" in prediction && fields.options?.some((option) => normalize(option) === actualText) === true) return outcome("wrong");
 
-  const user = fillTemplate(config.prompts.predictionJudgeUser, { situation: fields.situation, prediction: predicted, actual: actual.text });
+  // A test run's output or a typed result can be long; the judge gets at most the configured length.
+  const actualForJudge = actual.text.slice(0, config.cards.actualResultMaxChars);
+  const user = fillTemplate(config.prompts.predictionJudgeUser, { situation: fields.situation, prediction: predicted, actual: actualForJudge });
   const judged = await model.generateJson(
     PredictionJudgement,
     { system: config.prompts.predictionJudgeSystem, user, maxTokens: config.maxTokens.predictionJudge },

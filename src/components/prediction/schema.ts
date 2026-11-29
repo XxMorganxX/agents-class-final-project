@@ -21,7 +21,7 @@ export const PredictionFields = Type.Object(
     phase: PredictionPhase,
     situation: Text,
     /** Without options the student writes a short prediction. */
-    options: Type.Optional(Type.Array(Text, { minItems: 2, maxItems: OPTION_LETTERS.length })),
+    options: Type.Optional(Type.Array(Text, { minItems: 2, maxItems: OPTION_LETTERS.length, uniqueItems: true })),
     codeRef: CodeRef,
   },
   { additionalProperties: false },

@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { cardView, snapshotOf } from "../../../test/support/card-view";
+import { CONFIG } from "../../shared/config";
 import type { CardState } from "../../shared/schemas";
 import { PredictionCard } from "./Card";
 import type { PredictionFields } from "./schema";
@@ -112,5 +113,36 @@ describe("prediction card, adding the actual result (US-21, US-29)", () => {
   it("shows a skipped prediction as skipped", () => {
     show(freeText, { phase: "answered", grade: { kind: "skipped", reason: "student" } });
     expect(screen.getByText(/Skipped/)).toBeTruthy();
+  });
+});
+
+describe("prediction card, verification of U4", () => {
+  it("puts the locked-in prediction and the actual result in the two halves of the side-by-side (US-21)", () => {
+    const { container } = show(sentences, {
+      phase: "answered",
+      response: { choice: 1 },
+      actualResult: { text: "Every socket in the room, including Ana's", source: "student" },
+      grade: { kind: "prediction", outcome: "right" },
+    });
+    const halves = container.querySelectorAll(".two > div");
+    expect(halves).toHaveLength(2);
+    expect(halves[0]!.textContent).toContain("Every socket in the room");
+    expect(halves[1]!.textContent).toContain("Every socket in the room, including Ana's");
+  });
+
+  it("sends no prediction after Not now", () => {
+    const { respond, act } = show(numbers);
+    fireEvent.click(screen.getByRole("button", { name: "3" }));
+    fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+    const lock = screen.queryByRole("button", { name: /^Lock in/ });
+    if (lock !== null) fireEvent.click(lock);
+    expect(act.mock.calls).toEqual([["skip"]]);
+    expect(respond).not.toHaveBeenCalled();
+  });
+
+  it("bounds the actual result the student can type", () => {
+    show(numbers, { phase: "answered", response: { choice: 2 } });
+    const field = screen.getByRole("textbox", { name: "What actually happened?" });
+    expect(field.getAttribute("maxLength") ?? field.getAttribute("maxlength")).toBe(String(CONFIG.cards.actualResultMaxChars));
   });
 });

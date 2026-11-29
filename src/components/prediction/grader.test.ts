@@ -98,3 +98,21 @@ describe("judgePrediction (FD rule 3, US-21, US-29)", () => {
     }
   });
 });
+
+describe("judgePrediction, verification of U4", () => {
+  it("calls a pick right when its option says the same as the result, even if an earlier option says it too", async () => {
+    const fields = { ...withOptions, options: ["3", "2", "3 sockets", " 3 "] };
+    const result = await judgePrediction({ fields, prediction: { choice: 3 }, actual: fromTests("3"), model: new FakeTutorModel({}), signal: signal() });
+    expect(result).toEqual({ ok: true, value: { kind: "prediction", outcome: "right" } });
+  });
+
+  it("sends the judge at most the configured length of the actual result (cost guard)", async () => {
+    const model = new FakeTutorModel({ json: [{ value: { outcome: "wrong" } }] });
+    const max = CONFIG.cards.actualResultMaxChars;
+    const long = `${"x".repeat(max)}TAIL-THAT-MUST-NOT-BE-SENT`;
+    await judgePrediction({ fields: freeText, prediction: { text: "two" }, actual: { text: long, source: "student" }, model, signal: signal() });
+    if (model.lastRequest?.method !== "generateJson") throw new Error("expected a generateJson call");
+    expect(model.lastRequest.request.user).not.toContain("TAIL-THAT-MUST-NOT-BE-SENT");
+    expect(model.lastRequest.request.user).toContain("x".repeat(max));
+  });
+});
