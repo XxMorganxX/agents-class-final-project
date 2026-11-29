@@ -166,6 +166,8 @@ describe("IPC channels", () => {
         "hooks:remove",
         "settings:get",
         "settings:setDebug",
+        // U6 (D-73): the frameless window's own buttons.
+        "window:control",
       ].sort(),
     );
   });

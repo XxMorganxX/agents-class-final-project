@@ -156,6 +156,33 @@ export const PiConfigSchema = Section({
     /** A Builder test run as a prediction's actual result (FR-5.3): `{{command}}`, `{{exitCode}}`, `{{output}}`. */
     testRunResult: NonEmpty,
   }),
+  /** What the window says outside the cards (C20, U6). Plain text; nothing here reaches a model. */
+  windowText: Section({
+    idleMeta: NonEmpty,
+    idleHeading: NonEmpty,
+    idleBody: NonEmpty,
+    /** NFR-2.3, US-17. */
+    preparing: NonEmpty,
+    /** NFR-3.1, US-28. */
+    modelUnavailable: NonEmpty,
+    /** US-27. */
+    haikuCapReached: NonEmpty,
+    builderCapReached: NonEmpty,
+    /** US-32: reported once. */
+    logWriteFailed: NonEmpty,
+    /** After End session, until the summary shows (US-29). */
+    wrappingUpHeading: NonEmpty,
+    wrappingUpBody: NonEmpty,
+    /** After the summary card is closed. */
+    finishedHeading: NonEmpty,
+    finishedBody: NonEmpty,
+    setupHeading: NonEmpty,
+    setupIntro: NonEmpty,
+    /** Settings: what debug logging writes (NFR-4.2). */
+    debugHelp: NonEmpty,
+    /** Outside demo mode while U2's setup checks aren't built: every step fails with this. */
+    setupUnavailable: SetupMessage(),
+  }),
   /** FD rule 7: fixed reservation per call kind, settled to actual usage after the call. */
   budget: Section({
     reserveUsd: Section({
@@ -342,6 +369,16 @@ export const PiConfigSchema = Section({
     generateJsonUsd: Usd,
     /** The sandboxed Claude Code settings file demo mode installs into, in app-data (never ~/.claude). */
     settingsFileName: NonEmpty,
+    /**
+     * The scripted Claude Code turns (U6 demo driver): the pause between the hook events of one turn,
+     * the pause before the next turn once the student has closed every card, and how often the driver
+     * checks whether the student is done.
+     */
+    eventGapMs: Count,
+    turnGapMs: Count,
+    pollMs: PositiveCount,
+    /** The transcript path the scripted Stop events name, in app-data. It doesn't exist, so a turn has no test runs. */
+    transcriptFileName: NonEmpty,
   }),
   window: Section({
     title: NonEmpty,
@@ -350,6 +387,10 @@ export const PiConfigSchema = Section({
     minWidth: PositiveCount,
     minHeight: PositiveCount,
     backgroundColor: Type.String({ pattern: "^#[0-9A-Fa-f]{6}$" }),
+    /** Where macOS draws its close, minimise and expand buttons, so they sit centred in Pi's top bar (U6). */
+    trafficLightPosition: Section({ x: Count, y: Count }),
+    /** At most this many progress segments show at once; the current card always stays in view. */
+    maxSegments: PositiveCount,
     /** Production CSP for the window (NFR-5.1). Nothing remote. */
     contentSecurityPolicy: CspDirectives,
     /** Added only while `npm start` serves the window from Vite's dev server (HMR socket, injected styles). */
@@ -672,6 +713,27 @@ const VALUES: PiConfig = {
     checklistRevealSeparator: "; ",
     testRunResult: "Claude ran `{{command}}` and it exited with code {{exitCode}}. Last output:\n{{output}}",
   },
+  windowText: {
+    idleMeta: "Waiting for Claude Code",
+    idleHeading: "Cards appear here while Claude Code works.",
+    idleBody: "Keep building. When Claude changes your code or finishes a turn, Pi picks one thing worth learning and shows it here.",
+    preparing: "Preparing a card…",
+    modelUnavailable: "Pi can't reach Haiku right now. Your answers are kept, and Pi tries again on the next change.",
+    haikuCapReached: "This session's Haiku budget is used up, so Pi has stopped teaching. End session and your summary still work.",
+    builderCapReached: "Pi has used this session's Claude Code checks, so it asks only questions it can confirm from the code.",
+    logWriteFailed: "Pi couldn't write its log file. Teaching goes on without it.",
+    wrappingUpHeading: "Wrapping up the session",
+    wrappingUpBody: "Pi is asking one last prediction for each concept you covered. Your summary comes once they're answered or skipped.",
+    finishedHeading: "Session finished",
+    finishedBody: "Your summary is in Earlier cards. Close Pi when you're ready.",
+    setupHeading: "Set up Pi",
+    setupIntro: "Pi checks four things before it starts teaching. Fix anything that fails, then continue.",
+    debugHelp: "Also writes prompts, model output and your answers to a separate log on this machine, for debugging. Off by default.",
+    setupUnavailable: {
+      missing: "Pi's setup checks, which aren't built in this prototype yet",
+      fixHint: "Start Pi in demo mode (PI_FAKE_MODEL=1 npm start) to try it with a scripted model.",
+    },
+  },
   budget: { reserveUsd: { agentRun: 0.01, generateJson: 0.003 } },
   hookServer: { host: "127.0.0.1", port: 4780, path: "/events/claude", tokenHeader: "x-pi-token", bodyLimitBytes: 1_048_576 },
   runtimeFile: { fileName: "runtime.json", mode: 0o600, tokenBytes: 32 },
@@ -760,14 +822,16 @@ const VALUES: PiConfig = {
   },
   spawn: { maxOutputBytes: 1_048_576 },
   video: { enabledByDefault: false, maxLengthSeconds: 45 },
-  demo: { envFlag: "PI_FAKE_MODEL", repoDir: ["resources", "demo-repo"], agentDelayMs: 900, builderDelayMs: 1_400, agentRunUsd: 0.004, generateJsonUsd: 0.0008, settingsFileName: "claude-settings.demo.json" },
+  demo: { envFlag: "PI_FAKE_MODEL", repoDir: ["resources", "demo-repo"], agentDelayMs: 900, builderDelayMs: 1_400, agentRunUsd: 0.004, generateJsonUsd: 0.0008, settingsFileName: "claude-settings.demo.json", eventGapMs: 700, turnGapMs: 1_500, pollMs: 250, transcriptFileName: "demo-transcript.jsonl" },
   window: {
     title: "Pi",
     width: 460,
-    height: 760,
+    height: 840,
     minWidth: 380,
     minHeight: 560,
     backgroundColor: "#EFECFA",
+    trafficLightPosition: { x: 20, y: 23 },
+    maxSegments: 12,
     contentSecurityPolicy: {
       "default-src": ["'self'"],
       "script-src": ["'self'"],

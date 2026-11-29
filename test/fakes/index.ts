@@ -6,3 +6,5 @@ export { InMemoryFileSystem, type RecordedWrite } from "./in-memory-file-system"
 export { RecordedSpawns, type SpawnCall } from "./recorded-spawns";
 export { testFlashcardType, testNoteType, TestFlashcardFields, TestFlashcardResponse } from "./test-component-type";
 export { RecordingFeedSink, type FeedCall } from "./recording-feed-sink";
+export { FakeIpcMain, FakeWindowContents } from "./fake-ipc";
+export { FakePiApi, FAKE_STATUS, PASSING_SETUP } from "./fake-pi-api";

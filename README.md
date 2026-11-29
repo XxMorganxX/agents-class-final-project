@@ -69,7 +69,8 @@ npm start            # opens the Pi window (Electron Forge + Vite dev server)
 | `npm run test:live` | Opt-in live suite in `test/live/`: real Haiku and real `claude -p`. Reads `.env` and costs money. Never part of `npm test` |
 
 - **Secrets:** copy `.env.example` to `.env` and set `ANTHROPIC_API_KEY`. Only the main process reads it.
-- **Demo mode:** `PI_FAKE_MODEL=1 npm start` runs the whole loop with a scripted fake model and Builder, so no key is needed (wired in by U6).
+- **Demo mode:** `PI_FAKE_MODEL=1 npm start` runs the whole loop with a scripted fake model and Builder, so no key is needed. Setup installs Pi's hooks into a sandbox file in Pi's app-data folder (never `~/.claude/settings.json`); after Continue, scripted Claude Code turns on the bundled `resources/demo-repo` play one at a time, each once you have closed every card. Set `PI_APP_DATA_DIR` to a temp folder for a fresh first launch.
+- **Without demo mode** the setup screen fails every step and says so, because U2's setup checks and hook installer aren't built yet (see the task log).
 - **Every prompt and tunable** lives in `src/shared/config.ts`. A test fails if one is written anywhere else.
 - **Pi never writes to the watched repo**, and tests never touch your real `~/.claude/settings.json`: each test worker gets a throwaway `HOME`.
 - **Adding a package:** npm 11.4.2 crashes with `Cannot read properties of null (reading 'edgesOut')` on some peer-dependency sets. If it does, add `--legacy-peer-deps` to that one `npm install`; `npm ci` works without it.

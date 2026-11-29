@@ -1,4 +1,9 @@
-/* Focus deck tokens (design/03-focus-deck.html). Fonts are bundled from @fontsource; nothing loads from the network. */
+/*
+ * The Focus deck (design/03-focus-deck.html), as the real window (U6). Tokens first; the lesson
+ * cards' own parts live in src/components/card-parts/cards.css. Fonts are bundled from @fontsource;
+ * nothing loads from the network. Spacing is on a 4/8 px grid; motion is 120-200 ms and off under
+ * prefers-reduced-motion.
+ */
 :root {
   --pi-surface: #efecfa;
   --pi-ink: #15122b;
@@ -10,26 +15,183 @@
   --pi-font-heading: "Bricolage Grotesque", sans-serif;
   --pi-font-body: "DM Sans", sans-serif;
   --pi-font-code: "JetBrains Mono", monospace;
+  --pi-shadow-card: 0 1px 2px rgba(21, 18, 43, 0.05), 0 6px 20px rgba(21, 18, 43, 0.07);
+  --pi-shadow-sheet: 0 -2px 6px rgba(21, 18, 43, 0.05), 0 -16px 40px rgba(21, 18, 43, 0.16);
+  --pi-ring: 0 0 0 3px rgba(75, 50, 224, 0.35);
+  --pi-move: 180ms cubic-bezier(0.2, 0, 0, 1);
 }
 
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
-body { background: var(--pi-surface); color: var(--pi-ink); font: 15px/22px var(--pi-font-body); }
-h3, p { margin: 0; }
+body {
+  background: var(--pi-surface);
+  color: var(--pi-ink);
+  font: 15px/22px var(--pi-font-body);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  user-select: none;
+}
+h2, h3, p { margin: 0; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; -webkit-appearance: none; appearance: none; }
+button:disabled { cursor: default; }
+:focus { outline: none; }
+:focus-visible { outline: none; box-shadow: var(--pi-ring); border-radius: 8px; }
+code, pre, textarea, input { user-select: text; }
+.card, .sheet-body { user-select: text; }
 
-.deck { height: 100%; display: flex; flex-direction: column; gap: 14px; padding: 16px; }
-.top { display: flex; align-items: center; gap: 14px; }
-.logo { font: 700 20px/1 var(--pi-font-heading); }
-.segs { flex: 1; display: flex; gap: 4px; }
-.segs i { flex: 1; height: 6px; border-radius: 3px; background: var(--pi-accent); }
+/* Styled scrollbars, no default chrome. */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--pi-line); border-radius: 4px; border: 2px solid transparent; background-clip: padding-box; }
+/* Keep a long card's scrollbar clear of its rounded corners. */
+.card::-webkit-scrollbar-track { margin: 20px 0; }
+
+/* ---------------------------------------------------------------- frame */
+
+.deck { position: relative; height: 100%; display: flex; flex-direction: column; gap: 12px; padding: 12px 16px 16px; }
+
+.top { flex: none; height: 36px; display: flex; align-items: center; gap: 14px; -webkit-app-region: drag; }
+.top.native-controls { padding-left: 70px; } /* room for macOS's own buttons (window.trafficLightPosition) */
+.top button, .top a, .top input { -webkit-app-region: no-drag; }
+.logo { font: 700 20px/1 var(--pi-font-heading); letter-spacing: -0.01em; }
+.segs { flex: 1; min-width: 0; display: flex; gap: 4px; }
+.segs i { flex: 1; height: 6px; border-radius: 3px; background: var(--pi-accent); transition: background var(--pi-move); }
 .segs i.cur { background: var(--pi-ink); }
 .segs i.wait { background: var(--pi-line); }
-.card { flex: 1; min-height: 0; overflow: auto; background: var(--pi-card); border-radius: 24px; padding: 24px; display: flex; flex-direction: column; gap: 16px; }
-.card h3 { font: 600 24px/30px var(--pi-font-heading); }
-.meta { font-size: 13px; color: var(--pi-muted); }
-.foot { display: flex; justify-content: space-between; font-size: 13px; font-weight: 500; color: var(--pi-muted); padding: 0 6px; }
+.end { font-size: 13px; font-weight: 600; color: var(--pi-accent); padding: 6px 4px; border-radius: 8px; transition: color var(--pi-move), background var(--pi-move); }
+.end:hover:not(:disabled) { background: rgba(75, 50, 224, 0.08); }
+.end:active:not(:disabled) { background: rgba(75, 50, 224, 0.14); }
+.end:disabled { color: var(--pi-muted); }
+.ended { font-size: 13px; font-weight: 600; color: var(--pi-muted); }
+.icon-btn { flex: none; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; color: var(--pi-muted); transition: background var(--pi-move), color var(--pi-move); }
+.icon-btn:hover { background: rgba(21, 18, 43, 0.06); color: var(--pi-ink); }
+.icon-btn:active { background: rgba(21, 18, 43, 0.1); }
+.icon-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.icon-btn svg .knob { fill: var(--pi-surface); }
 
-/* Shared card parts from the Focus deck mock-up (U1b: used by the fallback card; U4 cards reuse them). */
+.win-controls { display: flex; gap: 8px; }
+.win-btn { width: 14px; height: 14px; border-radius: 50%; background: var(--pi-line); display: grid; place-items: center; color: transparent; transition: background var(--pi-move), color var(--pi-move); }
+.win-btn svg { width: 8px; height: 8px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.win-controls:hover .win-btn { color: var(--pi-ink); }
+.win-btn.close:hover { background: #e5675f; }
+.win-btn:hover { background: var(--pi-accent); color: #fff; }
+
+/* ---------------------------------------------------------------- the one card */
+
+.card {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--pi-card);
+  border-radius: 24px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-shadow: var(--pi-shadow-card);
+  animation: card-in var(--pi-move) both;
+}
+.card h3 { font: 600 24px/30px var(--pi-font-heading); letter-spacing: -0.01em; }
+.meta { font-size: 13px; color: var(--pi-muted); }
+@keyframes card-in { from { opacity: 0; transform: translateY(6px) scale(0.995); } to { opacity: 1; transform: none; } }
+
+.card.idle h3 { margin-top: 8px; }
+.preparing { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--pi-accent); font-weight: 600; }
+.preparing .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--pi-accent); animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 0%, 100% { opacity: 0.35; transform: scale(0.85); } 50% { opacity: 1; transform: scale(1); } }
+
+/* Shared card parts from the mock-up (U1b: the fallback card; U4's cards reuse them). */
 .tag { align-self: flex-start; background: var(--pi-accent); color: #fff; border-radius: 999px; padding: 3px 12px; font-size: 12px; font-weight: 600; }
 pre { margin: 0; font: 11px/17px var(--pi-font-code); background: var(--pi-code-bg); border-radius: 12px; padding: 12px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
-.big { margin-top: auto; background: var(--pi-ink); color: #fff; border: 0; border-radius: 16px; padding: 15px; font: 600 16px/22px var(--pi-font-body); text-align: center; cursor: pointer; }
+.big { margin-top: auto; flex: none; background: var(--pi-ink); color: #fff; border: 0; border-radius: 16px; padding: 15px; font: 600 16px/22px var(--pi-font-body); text-align: center; cursor: pointer; transition: background var(--pi-move), transform var(--pi-move), opacity var(--pi-move); }
+.big:hover:not(:disabled) { background: #262044; }
+.big:active:not(:disabled) { transform: scale(0.99); }
+.big:disabled { opacity: 0.4; cursor: default; }
+/*
+ * cards.css resets every button inside a card to the card's font (`.card button { font: inherit }`,
+ * specificity 0-1-1), which also flattened the mock-up's own button type: the big button's 600
+ * weight, the code peek's mono 12 px and the chips. These restore it (0-2-0 wins).
+ */
+.card .big { font: 600 16px/22px var(--pi-font-body); }
+.card .peek { font: 500 12px/18px var(--pi-font-code); }
+.card .chip { font: 600 13px/18px var(--pi-font-body); }
+
+.lnk { font-size: 13px; font-weight: 600; color: var(--pi-accent); padding: 2px 0; border-radius: 4px; }
+.lnk:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 3px; }
+.lnk:disabled { color: var(--pi-muted); }
+
+/* ---------------------------------------------------------------- notices and footer */
+
+.notices { flex: none; display: flex; flex-direction: column; gap: 6px; }
+.notice { font-size: 13px; line-height: 18px; border-radius: 12px; padding: 8px 12px; animation: card-in var(--pi-move) both; }
+.notice.warn { background: #fff1d6; color: #6b4a00; }
+.notice.stop { background: #fdf1f0; color: #b3261e; }
+
+.foot { flex: none; display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; color: var(--pi-muted); padding: 0 6px; min-height: 24px; }
+.foot-btn { font-weight: 500; padding: 2px 6px; margin-left: -6px; border-radius: 8px; transition: background var(--pi-move), color var(--pi-move); }
+.foot-btn:hover:not(:disabled) { background: rgba(21, 18, 43, 0.06); color: var(--pi-ink); }
+.foot-btn:disabled { opacity: 0.7; }
+.foot-right { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.badge { background: var(--pi-accent); color: #fff; border-radius: 999px; padding: 1px 8px; font-size: 11px; font-weight: 600; animation: card-in var(--pi-move) both; }
+.preparing-chip { color: var(--pi-accent); font-weight: 600; }
+
+/* ---------------------------------------------------------------- sheets: drawer and settings */
+
+.sheet-backdrop { position: absolute; inset: 0; background: rgba(21, 18, 43, 0.18); display: flex; align-items: flex-end; padding: 56px 8px 0; animation: fade-in var(--pi-move) both; }
+.sheet { width: 100%; max-height: 100%; background: var(--pi-surface); border-radius: 24px 24px 0 0; box-shadow: var(--pi-shadow-sheet); display: flex; flex-direction: column; animation: sheet-in var(--pi-move) both; }
+.sheet-head { flex: none; display: flex; justify-content: space-between; align-items: center; padding: 16px 20px 8px; }
+.sheet-head h2 { font: 600 18px/24px var(--pi-font-heading); }
+.sheet-body { flex: 1; min-height: 0; overflow: auto; padding: 8px 12px 16px; display: flex; flex-direction: column; gap: 12px; }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sheet-in { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+.drawer-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.drawer-row { width: 100%; display: grid; grid-template-columns: 24px auto 1fr auto; align-items: center; gap: 10px; text-align: left; background: var(--pi-card); border-radius: 16px; padding: 12px 14px; box-shadow: var(--pi-shadow-card); transition: transform var(--pi-move), box-shadow var(--pi-move); }
+.drawer-row:hover { transform: translateY(-1px); box-shadow: 0 2px 4px rgba(21, 18, 43, 0.06), 0 10px 24px rgba(21, 18, 43, 0.1); }
+.drawer-row:active { transform: none; }
+.drawer-num { width: 24px; height: 24px; border-radius: 8px; background: var(--pi-surface); display: grid; place-items: center; font-size: 12px; font-weight: 600; color: var(--pi-muted); }
+.drawer-type { font-size: 12px; font-weight: 600; color: var(--pi-accent); }
+.drawer-concept { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drawer-mark { font-size: 12px; font-weight: 600; color: var(--pi-muted); }
+.card.in-drawer { flex: none; overflow: visible; animation: none; }
+
+.setting { background: var(--pi-card); border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; box-shadow: var(--pi-shadow-card); }
+.setting-row { width: 100%; display: flex; justify-content: space-between; align-items: center; }
+.setting-label { font-size: 12px; font-weight: 600; color: var(--pi-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.setting-value { font-weight: 500; }
+.setting-help { font-size: 13px; line-height: 18px; color: var(--pi-muted); }
+.sheet-body .big { margin-top: 4px; }
+.switch { position: relative; width: 40px; height: 24px; border-radius: 999px; background: var(--pi-line); transition: background var(--pi-move); }
+.switch span { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(21, 18, 43, 0.2); transition: transform var(--pi-move); }
+.switch.on { background: var(--pi-accent); }
+.switch.on span { transform: translateX(16px); }
+
+/* ---------------------------------------------------------------- setup */
+
+.chip { display: inline-flex; align-items: center; border: 1px solid var(--pi-line); background: #f6f4fd; border-radius: 999px; padding: 5px 14px; font-size: 13px; font-weight: 600; color: var(--pi-ink); transition: background var(--pi-move), border-color var(--pi-move), transform var(--pi-move); }
+.chip:hover:not(:disabled) { border-color: var(--pi-accent); background: var(--pi-surface); }
+.chip:active:not(:disabled) { transform: scale(0.98); }
+.chip:disabled { opacity: 0.5; }
+.chip.primary { background: var(--pi-ink); border-color: var(--pi-ink); color: #fff; }
+.chip.primary:hover:not(:disabled) { background: #262044; }
+
+.steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.step { display: flex; gap: 12px; padding: 12px 14px; border: 2px solid #e2def5; border-radius: 16px; transition: border-color var(--pi-move), background var(--pi-move); }
+.step.fail { border-color: #f0c9c5; background: #fdf8f7; }
+.step-mark { flex: none; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; font-size: 13px; font-weight: 700; background: var(--pi-surface); color: var(--pi-muted); }
+.step.pass .step-mark { background: #0b6b4f; color: #fff; }
+.step.fail .step-mark { background: #b3261e; color: #fff; }
+.step-body { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.step-body b { font-weight: 600; }
+.step-missing { font-size: 13px; line-height: 18px; color: #b3261e; font-weight: 500; }
+.step-hint { font-size: 13px; line-height: 18px; color: #3b3657; }
+.step-path { font: 500 12px/18px var(--pi-font-code); color: var(--pi-muted); overflow-wrap: anywhere; }
+.step-actions { display: flex; align-items: center; gap: 12px; margin-top: 4px; }
+.step-actions:empty { display: none; }
+.hook-preview { width: 100%; display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+.hook-entries { display: flex; flex-direction: column; gap: 6px; }
+.card.setup .links { display: flex; justify-content: center; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

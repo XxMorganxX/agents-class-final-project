@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { CONFIG } from "../../shared/config";
-import { contentSecurityPolicy, injectContentSecurityPolicy, isAllowedNavigation, mainWindowOptions } from "./window-options";
+import { contentSecurityPolicy, drawsOwnWindowControls, injectContentSecurityPolicy, isAllowedNavigation, mainWindowOptions } from "./window-options";
 
 describe("mainWindowOptions", () => {
   const options = mainWindowOptions({ preloadPath: "/app/.vite/build/preload.cjs", config: CONFIG });
@@ -24,6 +24,29 @@ describe("mainWindowOptions", () => {
     expect(options.alwaysOnTop ?? false).toBe(false);
     expect(options.movable ?? true).toBe(true);
     expect(options.title).toBe(CONFIG.window.title);
+  });
+
+  it("has no OS title bar on macOS: the native buttons sit inside Pi's top bar (frameless requirement)", () => {
+    const mac = mainWindowOptions({ preloadPath: "/p.cjs", config: CONFIG, platform: "darwin" });
+    expect(mac.titleBarStyle).toBe("hiddenInset");
+    expect(mac.trafficLightPosition).toEqual(CONFIG.window.trafficLightPosition);
+    expect(mac.frame ?? true).toBe(true);
+  });
+
+  it("is frameless on other platforms, where the window draws its own buttons", () => {
+    for (const platform of ["linux", "win32"] as const) {
+      const options = mainWindowOptions({ preloadPath: "/p.cjs", config: CONFIG, platform });
+      expect(options.frame).toBe(false);
+      expect(options.titleBarStyle).toBeUndefined();
+    }
+    expect(drawsOwnWindowControls("linux")).toBe(true);
+    expect(drawsOwnWindowControls("darwin")).toBe(false);
+  });
+
+  it("keeps the security settings whatever the platform", () => {
+    for (const platform of ["darwin", "linux", "win32"] as const) {
+      expect(mainWindowOptions({ preloadPath: "/p.cjs", config: CONFIG, platform }).webPreferences).toMatchObject({ contextIsolation: true, sandbox: true, nodeIntegration: false });
+    }
   });
 
   it("takes its size and background from config", () => {

@@ -1,0 +1,219 @@
+/**
+ * The Focus deck (C20, design/03-focus-deck.html): one card fills the window. Answer it or set it
+ * aside; earlier cards live in a drawer; progress segments sit in the top bar; the footer shows
+ * what is waiting and the Haiku budget. Cards draw themselves through the renderer registry (C3),
+ * so a new component type needs no change here (US-13). There is no free-text box to Pi.
+ */
+import { useEffect, useState } from "react";
+import { conceptTitle } from "../components/card-parts/parts";
+import type { CardRegistry } from "../components/registry/CardRegistry";
+import { CONFIG } from "../shared/config";
+import type { CardId, CardView, PiApi, StatusView } from "../shared/schemas";
+import { SettingsButton, Sheet, TopBar } from "./chrome";
+import { deckView } from "./deck-view";
+import { SettingsPanel } from "./SettingsPanel";
+import { StatusBar } from "./StatusBar";
+import { useFeed } from "./use-feed";
+
+const TYPE_LABEL: Readonly<Record<string, string>> = {
+  explanation: "Explanation",
+  "multiple-choice": "Multiple choice",
+  "written-response": "Explain it back",
+  "quick-time": "Quick-time",
+  "system-design-graph": "System design",
+  "data-graphic": "Data",
+  prediction: "Prediction",
+  "session-summary": "Session summary",
+};
+
+const SUMMARY_TYPE = "session-summary";
+const ignore = () => undefined;
+
+export function Deck(props: { readonly api: PiApi; readonly registry: CardRegistry; onOpenSetup(): void }) {
+  const { api, registry } = props;
+  const feed = useFeed(api);
+  const [dismissed, setDismissed] = useState<ReadonlySet<CardId>>(new Set());
+  const [sheet, setSheet] = useState<"drawer" | "settings" | undefined>(undefined);
+  const [seenCount, setSeenCount] = useState(0);
+  const [endRequested, setEndRequested] = useState(false);
+  const view = deckView(feed.cards, dismissed, CONFIG.window.maxSegments);
+  const status = feed.status;
+  const currentId = view.current?.cardId;
+
+  // The badge counts cards that arrived after the student started on the current one (US-16).
+  // Only when the current card changes: a card that arrives meanwhile keeps the badge on.
+  useEffect(() => setSeenCount(feed.cards.length), [currentId]);
+  const fresh = view.queued.length > 0 && feed.cards.length > seenCount;
+
+  const sessionEnded = status?.sessionEnded ?? false;
+  const position = currentId === undefined ? undefined : feed.cards.findIndex((c) => c.cardId === currentId) + 1;
+  const progressLabel = feed.cards.length === 0 ? "No cards yet" : position === undefined ? `All ${feed.cards.length} cards done` : `Card ${position} of ${feed.cards.length}, ${view.queued.length} waiting`;
+
+  const handlers = (card: CardView) => ({
+    respond: (response: unknown) => void api.respond(card.cardId, response).catch(ignore),
+    act: (action: Parameters<PiApi["act"]>[1]) => {
+      if (action === "close") setDismissed((previous) => new Set(previous).add(card.cardId));
+      void api.act(card.cardId, action).catch(ignore);
+    },
+    addActualResult: (result: { text: string }) => void api.addActualResult(card.cardId, result).catch(ignore),
+  });
+
+  return (
+    <>
+      <TopBar api={api} progress={{ segments: view.segments, label: progressLabel }}>
+        {sessionEnded ? (
+          <span className="ended">Session ended</span>
+        ) : (
+          <button
+            type="button"
+            className="end"
+            disabled={endRequested}
+            onClick={() => {
+              setEndRequested(true);
+              void api.endSession().catch(() => setEndRequested(false));
+            }}
+          >
+            End session
+          </button>
+        )}
+        <SettingsButton onClick={() => setSheet("settings")} />
+      </TopBar>
+      <StatusBar status={status} />
+      {view.current === undefined ? (
+        <main className="card idle" key="idle">
+          <IdleCard status={status} summaryDone={view.earlier.some((c) => c.type === SUMMARY_TYPE)} />
+        </main>
+      ) : (
+        <main className="card" key={view.current.cardId} data-card-type={view.current.type}>
+          <CardBody card={view.current} registry={registry} {...handlers(view.current)} />
+        </main>
+      )}
+      <footer className="foot">
+        <button type="button" className="foot-btn" disabled={view.earlier.length === 0} onClick={() => setSheet("drawer")}>
+          Earlier cards ({view.earlier.length})
+        </button>
+        <span className="foot-right">
+          {status?.preparing === true && view.current !== undefined ? <span className="preparing-chip">{CONFIG.windowText.preparing}</span> : null}
+          {fresh ? <span className="badge">New</span> : null}
+          <span>{footerLine(view.queued.length, status)}</span>
+        </span>
+      </footer>
+      {sheet === "drawer" ? <Drawer cards={view.earlier} registry={registry} handlers={handlers} onClose={() => setSheet(undefined)} /> : null}
+      {sheet === "settings" ? (
+        <SettingsPanel
+          api={api}
+          onClose={() => setSheet(undefined)}
+          onOpenSetup={() => {
+            setSheet(undefined);
+            props.onOpenSetup();
+          }}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function footerLine(waiting: number, status: StatusView | undefined): string {
+  const haiku = status?.budget.haikuUsd;
+  return haiku === undefined ? `${waiting} waiting` : `${waiting} waiting · Haiku $${haiku.used.toFixed(2)} of $${haiku.limit.toFixed(2)}`;
+}
+
+function CardBody(props: {
+  readonly card: CardView;
+  readonly registry: CardRegistry;
+  respond(response: unknown): void;
+  act(action: Parameters<PiApi["act"]>[1]): void;
+  addActualResult(result: { text: string }): void;
+}) {
+  const Card = props.registry.get(props.card.type);
+  return <Card card={props.card} respond={props.respond} act={props.act} addActualResult={props.addActualResult} />;
+}
+
+function IdleCard({ status, summaryDone }: { readonly status: StatusView | undefined; readonly summaryDone: boolean }) {
+  const text = CONFIG.windowText;
+  if (status?.sessionEnded === true) {
+    return (
+      <>
+        <span className="tag">{summaryDone ? "Done" : "End session"}</span>
+        <h3>{summaryDone ? text.finishedHeading : text.wrappingUpHeading}</h3>
+        <p className="fb">{summaryDone ? text.finishedBody : text.wrappingUpBody}</p>
+        {status.preparing ? <Preparing /> : null}
+      </>
+    );
+  }
+  return (
+    <>
+      <p className="meta">{status?.preparing === true ? <Preparing /> : text.idleMeta}</p>
+      <h3>{text.idleHeading}</h3>
+      <p className="fb">{text.idleBody}</p>
+    </>
+  );
+}
+
+function Preparing() {
+  return (
+    <span className="preparing" role="status">
+      <span className="dot" aria-hidden="true" />
+      {CONFIG.windowText.preparing}
+    </span>
+  );
+}
+
+function Drawer(props: {
+  readonly cards: readonly CardView[];
+  readonly registry: CardRegistry;
+  handlers(card: CardView): { respond(r: unknown): void; act(a: Parameters<PiApi["act"]>[1]): void; addActualResult(r: { text: string }): void };
+  onClose(): void;
+}) {
+  const [openId, setOpenId] = useState<CardId | undefined>(undefined);
+  const open = props.cards.find((c) => c.cardId === openId);
+  return (
+    <Sheet
+      title="Earlier cards"
+      onClose={props.onClose}
+      headerExtra={
+        open === undefined ? (
+          <h2>Earlier cards</h2>
+        ) : (
+          <button type="button" className="lnk" onClick={() => setOpenId(undefined)}>
+            ← All earlier cards
+          </button>
+        )
+      }
+    >
+      {open === undefined ? (
+        <ul className="drawer-list">
+          {props.cards.map((card, index) => (
+            <li key={card.cardId}>
+              <button type="button" className="drawer-row" onClick={() => setOpenId(card.cardId)}>
+                <span className="drawer-num">{index + 1}</span>
+                <span className="drawer-type">{TYPE_LABEL[card.type] ?? card.type}</span>
+                <span className="drawer-concept">{card.type === SUMMARY_TYPE ? "This session" : conceptTitle(card.concept)}</span>
+                <span className="drawer-mark">{gradeMark(card)}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="card in-drawer">
+          <CardBody card={open} registry={props.registry} {...props.handlers(open)} />
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
+function gradeMark(card: CardView): string {
+  const grade = card.state.grade;
+  if (grade === undefined) return card.isExercise ? "" : "Read";
+  switch (grade.kind) {
+    case "right-wrong":
+      return grade.correct ? "Right" : "Missed";
+    case "checklist":
+      return grade.verdict === "got-it" ? "Got it" : grade.verdict === "partly" ? "Partly" : "Not yet";
+    case "prediction":
+      return grade.outcome === "right" ? "Right" : grade.outcome === "wrong" ? "Missed" : "No result";
+    case "skipped":
+      return "Skipped";
+  }
+}

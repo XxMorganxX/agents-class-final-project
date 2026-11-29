@@ -144,6 +144,13 @@ export const SettingsView = Type.Object({
 });
 export type SettingsView = Static<typeof SettingsView>;
 
+/**
+ * U6 (D-73): the frameless window's own controls. macOS draws its native buttons inside Pi's top
+ * bar; on other platforms the window draws them and asks main through this request.
+ */
+export const WindowControl = Type.Union([Type.Literal("minimize"), Type.Literal("toggle-maximize"), Type.Literal("close")]);
+export type WindowControl = Static<typeof WindowControl>;
+
 // ---------------------------------------------------------------------------------------------
 // Requests (window -> main) and events (main -> window)
 // ---------------------------------------------------------------------------------------------
@@ -166,6 +173,7 @@ export const IpcRequest = Type.Union([
   Request("hooks:remove", {}),
   Request("settings:get", {}),
   Request("settings:setDebug", { on: Type.Boolean() }),
+  Request("window:control", { action: WindowControl }),
 ]);
 export type IpcRequest = Static<typeof IpcRequest>;
 export type IpcRequestChannel = IpcRequest["channel"];
@@ -207,6 +215,11 @@ export interface PiApi {
   settings: {
     get(): Promise<SettingsView>;
     setDebug(on: boolean): Promise<void>;
+  };
+  /** U6 (D-73): whether the window draws its own close, minimise and expand buttons, and those buttons. */
+  window: {
+    readonly drawsOwnControls: boolean;
+    control(action: WindowControl): Promise<void>;
   };
   onCardAdded(callback: (card: CardView<unknown>) => void): () => void;
   onCardUpdated(callback: (patch: CardPatch) => void): () => void;

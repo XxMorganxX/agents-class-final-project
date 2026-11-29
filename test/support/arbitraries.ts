@@ -136,7 +136,7 @@ export const arbHookPayload: fc.Arbitrary<HookPayload> = fc.oneof(
     .record({
       base: arbHookBase,
       tool_name: fc.constantFrom("Edit", "Write", "MultiEdit", "Bash", "Read"),
-      tool_input: fc.dictionary(fc.stringMatching(/^[a-z_]{1,10}$/), arbJson, { maxKeys: 3 }),
+      tool_input: fc.dictionary(fc.stringMatching(/^[a-z_]{1,10}$/).filter((key) => !POLLUTION_KEYS.has(key)), arbJson, { maxKeys: 3 }),
     })
     .map(({ base, ...rest }) => ({ ...base, hook_event_name: "PostToolUse" as const, ...rest })),
   fc
@@ -239,6 +239,7 @@ export const arbIpcRequest: fc.Arbitrary<IpcRequest> = fc.oneof(
   fc.constant({ channel: "hooks:remove" as const }),
   fc.constant({ channel: "settings:get" as const }),
   fc.record({ channel: fc.constant("settings:setDebug" as const), on: fc.boolean() }),
+  fc.record({ channel: fc.constant("window:control" as const), action: fc.constantFrom("minimize" as const, "toggle-maximize" as const, "close" as const) }),
 );
 
 export const arbIpcEvent: fc.Arbitrary<IpcEvent> = fc.oneof(

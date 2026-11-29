@@ -33,12 +33,12 @@ function BarChart({ fields }: { readonly fields: ChartFields }) {
 // The line chart's drawing box, in SVG user units; it scales to the card's width.
 const WIDTH = 320; // config-ok: SVG drawing units, not a tunable
 const HEIGHT = 160; // config-ok: SVG drawing units, not a tunable
-const PAD_X = 24;
-const PAD_TOP = 22;
-const PAD_BOTTOM = 26;
+const PAD_X = 24; // config-ok: SVG drawing units, not a tunable
+const PAD_TOP = 22; // config-ok: SVG drawing units, not a tunable
+const PAD_BOTTOM = 26; // config-ok: SVG drawing units, not a tunable
 const POINT_RADIUS = 4; // config-ok: SVG drawing units, not a tunable
 const LABEL_BASELINE = 8; // config-ok: SVG drawing units, not a tunable
-const VALUE_GAP = 9;
+const VALUE_GAP = 9; // config-ok: SVG drawing units, not a tunable
 
 function LineChart({ fields }: { readonly fields: ChartFields }) {
   const values = fields.points.map((point) => point.value);

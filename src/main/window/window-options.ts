@@ -4,10 +4,23 @@
  */
 import type { BrowserWindowConstructorOptions } from "electron";
 import type { PiConfig } from "../../shared/config";
+import { drawsOwnWindowControls } from "../../shared/window-chrome";
 
-export function mainWindowOptions(deps: { preloadPath: string; config: Readonly<PiConfig> }): BrowserWindowConstructorOptions {
+export { drawsOwnWindowControls };
+
+/**
+ * The window has no OS title bar (frameless requirement, 2026-11-29): on macOS `hiddenInset` keeps the
+ * native buttons, placed in Pi's top bar; elsewhere `frame: false`, and the window's own buttons go
+ * through `window:control` (D-73). Security settings are the same on every platform.
+ */
+export function mainWindowOptions(deps: { preloadPath: string; config: Readonly<PiConfig>; platform?: NodeJS.Platform }): BrowserWindowConstructorOptions {
   const { window } = deps.config;
+  const platform = deps.platform ?? process.platform;
+  const chrome: BrowserWindowConstructorOptions = drawsOwnWindowControls(platform)
+    ? { frame: false }
+    : { titleBarStyle: "hiddenInset", trafficLightPosition: { ...window.trafficLightPosition } };
   return {
+    ...chrome,
     title: window.title,
     width: window.width,
     height: window.height,
