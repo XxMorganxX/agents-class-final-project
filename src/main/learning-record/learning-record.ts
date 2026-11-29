@@ -49,9 +49,12 @@ export class LearningRecord {
 
   constructor(private readonly deps: LearningRecordDeps) {}
 
-  /** Only the Session Orchestrator calls this. Events are frozen as they go in. */
+  /**
+   * Only the Session Orchestrator calls this. Each event is copied and frozen all the way down as it
+   * goes in, so neither the caller's object (a grade also sits on the card) nor a reader can change it.
+   */
   append(event: LearningEvent): void {
-    this.list.push(Object.freeze({ ...event }));
+    this.list.push(deepFreeze(structuredClone(event)));
     this.deps.log.logEvent("learning-event", metadataOf(event));
   }
 
@@ -59,6 +62,14 @@ export class LearningRecord {
   events(): readonly LearningEvent[] {
     return [...this.list];
   }
+}
+
+function deepFreeze<T>(value: T): T {
+  if (typeof value === "object" && value !== null) {
+    for (const inner of Object.values(value)) deepFreeze(inner);
+    Object.freeze(value);
+  }
+  return value;
 }
 
 /** What the metadata log may hold about an event: no question text, no answer, no hit or missed points. */

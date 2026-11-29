@@ -1,7 +1,8 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { CONFIG } from "../../shared/config";
-import type { Grade } from "../../shared/schemas";
+import { check, type Grade } from "../../shared/schemas";
+import { SessionSummary } from "../../components/session-summary/schema";
 import type { BudgetSnapshot } from "../budget/budget-ledger";
 import { questionKeyOf } from "../builder-bridge/answer-key";
 import type { LearningEvent } from "./learning-record";
@@ -459,6 +460,7 @@ describe("learning record rules: properties", () => {
     fc.assert(
       fc.property(arbSession, (cards) => {
         const summary = buildSummary(eventsOf(cards), ZERO_BUDGET);
+        expect(check(SessionSummary, summary)).toMatchObject({ ok: true });
         expect(summary.concepts.map((c) => c.concept)).toEqual(conceptsCovered(eventsOf(cards)));
         for (const weak of summary.stillWeak) expect(summary.concepts.find((c) => c.concept === weak)?.label).not.toBe("solid");
         expect(summary.disputes.length).toBe(cards.filter((c) => c.disputed && gradeOf(c) !== undefined).length);

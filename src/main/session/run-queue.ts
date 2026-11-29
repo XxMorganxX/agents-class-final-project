@@ -76,6 +76,8 @@ export class RunQueue<T> {
     }
     this.running = false;
     this.changed();
+    // A status listener may have queued another item and started a new loop; that loop resolves the waiters.
+    if (this.running) return;
     const waiters = this.idleWaiters;
     this.idleWaiters = [];
     for (const resolve of waiters) resolve();

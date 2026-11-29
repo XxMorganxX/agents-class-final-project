@@ -113,6 +113,33 @@ describe("RunQueue (Q8 A)", () => {
     expect(ran).toEqual([2]);
   });
 
+  it("onIdle waits for an item enqueued by the status callback as the loop ends", async () => {
+    const ran: Item[] = [];
+    let enqueuedLate = false;
+    const queue: RunQueue<Item> = new RunQueue<Item>({
+      run: async (item) => {
+        ran.push(item);
+        await new Promise((r) => setImmediate(r));
+      },
+      mergeable,
+      merge,
+      onChange: () => {
+        // The first time the queue goes idle, a listener queues one more item.
+        if (ran.length === 1 && !queue.busy && !enqueuedLate) {
+          enqueuedLate = true;
+          queue.enqueue({ kind: "student", id: 2 });
+        }
+      },
+    });
+    queue.enqueue({ kind: "student", id: 1 });
+    await queue.onIdle();
+    expect(ran).toEqual([
+      { kind: "student", id: 1 },
+      { kind: "student", id: 2 },
+    ]);
+    expect(queue.busy).toBe(false);
+  });
+
   it("onIdle resolves at once when nothing is queued", async () => {
     const queue = new RunQueue<Item>({ run: async () => undefined, mergeable, merge });
     await expect(queue.onIdle()).resolves.toBeUndefined();

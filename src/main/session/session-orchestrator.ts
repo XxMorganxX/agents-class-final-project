@@ -439,6 +439,13 @@ export class SessionOrchestrator {
   private showFromRun(item: RunItem, card: CardRecord): boolean {
     const def = this.deps.registry.get(card.type);
     if (def === undefined) return false;
+    // A Builder or recovery run still busy when End session was pressed: its card could no longer be
+    // answered (earlier cards refuse `session-ended`), so it never reaches the feed. A drill step
+    // then reveals its parent's answer through `noCard`.
+    if (this.sessionEnded && item.kind !== "end-session") {
+      this.deps.log.logEvent("card-dropped", { reason: "session-ended", componentType: card.type, cardId: card.cardId });
+      return false;
+    }
     if (item.kind === "builder") {
       const verdict = mayShow(def, this.turn, this.config);
       if (!verdict.allowed) {
@@ -516,6 +523,7 @@ export class SessionOrchestrator {
     if (!graded.ok && graded.error.kind === "invalid-response") {
       // The schema passed but the card can't take it (an option it doesn't offer): unlock the card.
       this.setState(entry, { ...entry.view.state, phase: "open", response: undefined });
+      this.maybeShowSummary();
       return err("invalid-response");
     }
     this.recordAnswer(entry);
@@ -540,6 +548,7 @@ export class SessionOrchestrator {
     this.setState(entry, { ...rest, phase: this.restingPhase(entry), grade, offeredActions: offered });
     this.stepFinished(entry);
     if (step !== "offer-choice") this.doStep(entry, step);
+    this.maybeShowSummary();
     return ok(grade);
   }
 
@@ -563,6 +572,7 @@ export class SessionOrchestrator {
     if (!judged.ok) {
       if (judged.error.kind === "invalid-response") {
         this.setState(entry, { ...entry.view.state, phase: this.restingPhase(entry) });
+        this.maybeShowSummary();
         return err("invalid-response");
       }
       return this.gradingFailed(entry, judged.error.error, { kind: "actual", actual });
@@ -709,7 +719,12 @@ export class SessionOrchestrator {
 
   private maybeShowSummary(): void {
     if (!this.endRunsDone || this.summaryShown) return;
-    for (const entry of this.cards.values()) if (entry.origin.kind === "end-session" && !this.afterCardDone(entry)) return;
+    for (const entry of this.cards.values()) {
+      if (entry.origin.kind === "end-session" && !this.afterCardDone(entry)) return;
+      // An answer still being graded (or waiting for a retry) would change the record after the
+      // summary was built. Grading always ends: graded, given up, or stopped by the Haiku cap.
+      if (entry.view.state.phase === "grading") return;
+    }
     this.summaryShown = true;
     const events = this.deps.record.events();
     const summary = buildSummary(events, this.deps.budget.snapshot(), { startedAt: this.startedAt, endedAt: this.now() }, this.config);

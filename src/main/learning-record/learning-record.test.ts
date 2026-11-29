@@ -37,6 +37,16 @@ describe("LearningRecord (C15 store)", () => {
     expect(Object.isFrozen(record.events()[0])).toBe(true);
   });
 
+  it("keeps a grade's points as appended, even if the caller or a reader changes its own copy", () => {
+    const { record } = setup();
+    const grade = { kind: "checklist" as const, verdict: "partly" as const, hit: ["adds a and b"], missed: ["returns the result"] };
+    record.append({ kind: "graded", cardId: "c1", grade, at: AT });
+    grade.hit.push("changed by the caller");
+    const stored = record.events()[0] as Extract<LearningEvent, { kind: "graded" }>;
+    expect(() => (stored.grade as { hit: string[] }).hit.push("changed by a reader")).toThrow();
+    expect(record.events()[0]).toMatchObject({ grade: { hit: ["adds a and b"], missed: ["returns the result"] } });
+  });
+
   it("mirrors each event to the log as metadata only: never the question or the hit and missed points (US-32)", async () => {
     const { record, lines } = setup();
     const question = "What does broadcast send to the sender?";
