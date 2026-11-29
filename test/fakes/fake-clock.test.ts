@@ -66,6 +66,25 @@ describe("FakeClock", () => {
     expect(fired).toBe(false);
   });
 
+  it("treats a NaN or negative delay as zero, like real timers, and keeps telling the time", async () => {
+    const clock = new FakeClock(0);
+    const fired: [string, number][] = [];
+    clock.setTimeout(() => fired.push(["nan", clock.now()]), Number.NaN);
+    clock.setTimeout(() => fired.push(["negative", clock.now()]), -5);
+    await clock.advance(0);
+    expect(fired).toEqual([
+      ["nan", 0],
+      ["negative", 0],
+    ]);
+    expect(clock.now()).toBe(0);
+  });
+
+  it("refuses to move time backwards", async () => {
+    const clock = new FakeClock(1_000);
+    await expect(clock.advance(-1)).rejects.toThrow(/backwards/);
+    expect(clock.now()).toBe(1_000);
+  });
+
   it("resolves sleep true when time passes and false when aborted", async () => {
     const clock = new FakeClock(0);
     const slept = clock.sleep(100);

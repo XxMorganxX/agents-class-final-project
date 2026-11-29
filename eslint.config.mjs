@@ -60,6 +60,8 @@ const P = {
   react: { regex: "^react(-dom)?(/.*)?$", message: "React belongs to the renderer." },
   node: { regex: `^(node:.*|(${NODE_BUILTINS})(/.*)?)$`, message: "No Node built-ins here: this code runs in the sandboxed window or in every process." },
   electron: { regex: "^electron(/.*)?$", message: "No Electron here: this code is shared by every process." },
+  // Covers namespace and default imports too, which would otherwise reach exec without naming it.
+  childProcess: { regex: "^(node:)?child_process$", message: "Start subprocesses through the injected SpawnFn; only src/main/ports.ts touches child_process (NFR-5.7)." },
 };
 
 const restrict = (...patterns) => [
@@ -69,8 +71,10 @@ const restrict = (...patterns) => [
 
 const SYNTAX = [
   "error",
-  { selector: "Property[key.name='shell'][value.value=true]", message: "Never start a subprocess through a shell (NFR-5.7)." },
+  // `shell` accepts true or a shell path; only a literal false is safe. Quoted keys count too.
+  { selector: "Property:matches([key.name='shell'], [key.value='shell']):not([value.value=false])", message: "Never start a subprocess through a shell (NFR-5.7)." },
   { selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']", message: "Render model text as plain text only (US-10)." },
+  { selector: "Property:matches([key.name='dangerouslySetInnerHTML'], [key.value='dangerouslySetInnerHTML'])", message: "Render model text as plain text only (US-10)." },
   { selector: "AssignmentExpression > MemberExpression.left[property.name=/^(innerHTML|outerHTML)$/]", message: "Render model text as plain text only (US-10)." },
   { selector: "CallExpression[callee.property.name='insertAdjacentHTML']", message: "Render model text as plain text only (US-10)." },
 ];
@@ -103,17 +107,22 @@ export default tseslint.config(
   },
   {
     files: ["src/main/**", "src/components/**/grader.ts"],
-    rules: { "no-restricted-imports": restrict(P.piSdk, P.videoPlugin, P.card, P.react, P.renderer) },
+    rules: { "no-restricted-imports": restrict(P.piSdk, P.videoPlugin, P.card, P.react, P.renderer, P.childProcess) },
   },
   {
     // The composition root alone may load the video plug-in (Q15 A).
     files: ["src/main/app.ts"],
-    rules: { "no-restricted-imports": restrict(P.piSdk, P.card, P.react, P.renderer) },
+    rules: { "no-restricted-imports": restrict(P.piSdk, P.card, P.react, P.renderer, P.childProcess) },
   },
   {
     // The only file that may import the pi SDK (tech-env §6, C12).
     files: ["src/main/tutor/pi-tutor-model.ts"],
-    rules: { "no-restricted-imports": restrict(P.videoPlugin, P.card, P.react, P.renderer) },
+    rules: { "no-restricted-imports": restrict(P.videoPlugin, P.card, P.react, P.renderer, P.childProcess) },
+  },
+  {
+    // nodeSpawn, the real SpawnFn, is the one place that starts a process (exec stays banned here too).
+    files: ["src/main/ports.ts"],
+    rules: { "no-restricted-imports": restrict(P.piSdk, P.videoPlugin, P.card, P.react, P.renderer) },
   },
   {
     files: ["src/renderer/**", "src/components/**/Card.tsx"],
@@ -133,6 +142,6 @@ export default tseslint.config(
   },
   {
     files: ["src/plugins/video/**"],
-    rules: { "no-restricted-imports": restrict(P.piSdk, P.card, P.react, P.renderer) },
+    rules: { "no-restricted-imports": restrict(P.piSdk, P.card, P.react, P.renderer, P.childProcess) },
   },
 );

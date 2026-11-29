@@ -19,6 +19,22 @@ describeFileSystemContract("NodeFileSystem", async () => {
 const node = process.execPath;
 const options = { cwd: tmpdir(), timeoutMs: 10_000 };
 
+describe("NodeFileSystem.writeFile with a mode", () => {
+  it("applies the mode before writing, so an old wider mode never exposes the new contents", async () => {
+    // A read-only file can only be overwritten if the mode is applied first; this pins the order.
+    const root = await mkdtemp(join(tmpdir(), "pi-fs-mode-"));
+    try {
+      const fs = new NodeFileSystem();
+      await fs.writeFile(`${root}/runtime.json`, "old", { mode: 0o444 });
+      await fs.writeFile(`${root}/runtime.json`, "new token", { mode: 0o600 });
+      expect(await fs.readText(`${root}/runtime.json`)).toBe("new token");
+      expect(((await fs.stat(`${root}/runtime.json`))?.mode ?? 0) & 0o777).toBe(0o600);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+});
+
 describe("nodeSpawn", () => {
   it("returns exit code, stdout and stderr", async () => {
     const result = await nodeSpawn(node, ["-e", "process.stdout.write('out'); process.stderr.write('err'); process.exit(3)"], options);
@@ -77,6 +93,14 @@ describe("nodeSpawn", () => {
     expect((await pending).kind).toBe("aborted");
   });
 
+  it("SIGKILLs a child that ignores SIGTERM once the grace period ends", async () => {
+    const started = Date.now();
+    const stubborn = "process.on('SIGTERM', () => {}); process.stdout.write('ready'); setInterval(() => {}, 1000)";
+    const result = await nodeSpawn(node, ["-e", stubborn], { ...options, timeoutMs: 300, killGraceMs: 200 });
+    expect(result.kind).toBe("timeout");
+    expect(Date.now() - started).toBeLessThan(5_000);
+  });
+
   it("caps captured output at maxOutputBytes", async () => {
     const result = await nodeSpawn(node, ["-e", "process.stdout.write('x'.repeat(10000))"], { ...options, maxOutputBytes: 100 });
     expect(result.kind === "exited" && result.stdout.length).toBe(100);
@@ -124,6 +148,23 @@ describe("timeoutSignal", () => {
     const { signal } = timeoutSignal(clock, 1_000, parent.signal);
     parent.abort();
     expect(signal.aborted).toBe(true);
+  });
+
+  it("leaves no timer behind once the parent aborts", () => {
+    const clock = new FakeClock();
+    const parent = new AbortController();
+    timeoutSignal(clock, 1_000, parent.signal);
+    parent.abort();
+    expect(clock.pendingTimerCount()).toBe(0);
+  });
+
+  it("sets no timer when the parent has already aborted", () => {
+    const clock = new FakeClock();
+    const parent = new AbortController();
+    parent.abort();
+    const { signal } = timeoutSignal(clock, 1_000, parent.signal);
+    expect(signal.aborted).toBe(true);
+    expect(clock.pendingTimerCount()).toBe(0);
   });
 
   it("never aborts once cancelled", async () => {

@@ -15,6 +15,15 @@ describe("fillTemplate", () => {
   it("throws when a placeholder has no value, naming it", () => {
     expect(() => fillTemplate("Hello {{name}}", {})).toThrow(/name/);
   });
+
+  it("never fills a placeholder from Object.prototype (constructor, toString)", () => {
+    expect(() => fillTemplate("{{constructor}}", {})).toThrow(/constructor/);
+    expect(() => fillTemplate("{{toString}}", {})).toThrow(/toString/);
+  });
+
+  it("inserts a value literally, even one with $& or $1 replacement patterns", () => {
+    expect(fillTemplate("[{{a}}]", { a: "$& $1 $$" })).toBe("[$& $1 $$]");
+  });
 });
 
 describe("templatePlaceholders", () => {

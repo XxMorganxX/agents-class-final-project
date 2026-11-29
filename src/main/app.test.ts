@@ -2,7 +2,7 @@ import { userInfo } from "node:os";
 import { describe, expect, it } from "vitest";
 import { FakeBuilderBridge, FakeClock, FakeTutorModel, InMemoryFileSystem, RecordedSpawns } from "../../test/fakes";
 import { CONFIG, type PiConfig } from "../shared/config";
-import { createApp, defaultSettingsPath, describeStartupError, resolvePorts, type AppOverrides } from "./app";
+import { createApp, defaultAppDataDir, defaultSettingsPath, describeStartupError, resolvePorts, type AppOverrides } from "./app";
 import { NodeFileSystem, nodeSpawn, systemClock } from "./ports";
 
 function fakes(overrides: Omit<AppOverrides, "fs" | "spawn"> = {}): AppOverrides & { fs: InMemoryFileSystem; spawns: RecordedSpawns } {
@@ -116,6 +116,17 @@ describe("resolvePorts", () => {
     expect(ports.fs).toBe(options.fs);
     expect(ports.spawn).toBe(options.spawn);
     expect(ports.clock).toBe(options.clock);
+  });
+});
+
+describe("defaultAppDataDir", () => {
+  it("is the configured folder under HOME", () => {
+    expect(defaultAppDataDir()).toBe(`${process.env["HOME"] ?? ""}/${CONFIG.paths.appDataDirName}`);
+  });
+
+  it("follows the config it is given", () => {
+    const config = { ...CONFIG, paths: { ...CONFIG.paths, appDataDirName: ".pi-other" } };
+    expect(defaultAppDataDir(config)).toBe(`${process.env["HOME"] ?? ""}/.pi-other`);
   });
 });
 

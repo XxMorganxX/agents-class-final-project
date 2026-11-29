@@ -42,6 +42,48 @@ export function guardedNumbers(config: Readonly<PiConfig>): Set<number> {
   return found;
 }
 
+/**
+ * Small-integer tunables (1 to 3: exercise limit per turn, retries, follow-ups, retests, video cap)
+ * can't be guarded everywhere, so each maps to the stems of its key's words. A small literal is a
+ * leak when it is compared with, or assigned to, a name that contains one of those stems:
+ * `exercisesThisTurn >= 2` is a leak, `parts.length > 1` is not.
+ */
+export function smallTunableStems(config: Readonly<PiConfig>): Map<number, Set<string>> {
+  const stems = new Map<number, Set<string>>();
+  const walk = (value: unknown, key: string): void => {
+    if (typeof value === "number" && value !== 0 && UNGUARDED_SMALL_INTEGERS.has(value)) {
+      const words = key.split(/(?=[A-Z])/).map((word) => word.toLowerCase());
+      const set = stems.get(value) ?? new Set<string>();
+      for (const word of words) {
+        const stem = word.endsWith("ies") ? word.slice(0, -3) : word.endsWith("s") ? word.slice(0, -1) : word;
+        if (stem.length >= 4) set.add(stem);
+      }
+      stems.set(value, set);
+    } else if (value !== null && typeof value === "object" && !Array.isArray(value)) {
+      for (const [childKey, child] of Object.entries(value)) walk(child, childKey);
+    }
+  };
+  for (const [section, value] of Object.entries(config)) if (!NOT_TUNABLES.has(section)) walk(value, section);
+  return stems;
+}
+
+const RELATIONAL = new Set([
+  ts.SyntaxKind.LessThanToken,
+  ts.SyntaxKind.LessThanEqualsToken,
+  ts.SyntaxKind.GreaterThanToken,
+  ts.SyntaxKind.GreaterThanEqualsToken,
+]);
+
+/** The expression or name a small literal is compared with or assigned to, if any. */
+function counterpartOf(literal: ts.Node, source: ts.SourceFile): string | undefined {
+  const parent = literal.parent;
+  if (ts.isBinaryExpression(parent) && RELATIONAL.has(parent.operatorToken.kind)) {
+    return (parent.left === literal ? parent.right : parent.left).getText(source);
+  }
+  if (ts.isVariableDeclaration(parent) && parent.initializer === literal) return parent.name.getText(source);
+  return undefined;
+}
+
 const normalize = (text: string) => text.replace(/\s+/g, " ").trim();
 
 function promptFragments(config: Readonly<PiConfig>): { name: string; fragment: string }[] {
@@ -56,6 +98,7 @@ function promptFragments(config: Readonly<PiConfig>): { name: string; fragment: 
 
 export function findConfigLeaks(files: readonly SourceFile[], config: Readonly<PiConfig>): ConfigLeak[] {
   const numbers = guardedNumbers(config);
+  const smallStems = smallTunableStems(config);
   const fragments = promptFragments(config);
   const leaks: ConfigLeak[] = [];
 
@@ -71,7 +114,9 @@ export function findConfigLeaks(files: readonly SourceFile[], config: Readonly<P
       if (ts.isNumericLiteral(node)) {
         const value = Number(node.text.replace(/_/g, ""));
         const line = lineOf(node);
-        if (numbers.has(value) && !allowed(line)) leaks.push({ path: file.path, line, kind: "number", value: String(value) });
+        const counterpart = smallStems.has(value) ? counterpartOf(node, source)?.toLowerCase() : undefined;
+        const namedSmallLimit = counterpart !== undefined && [...(smallStems.get(value) ?? [])].some((stem) => counterpart.includes(stem));
+        if ((numbers.has(value) || namedSmallLimit) && !allowed(line)) leaks.push({ path: file.path, line, kind: "number", value: String(value) });
       } else if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isTemplateExpression(node)) {
         const text = normalize(
           ts.isTemplateExpression(node) ? [node.head.text, ...node.templateSpans.map((span) => span.literal.text)].join(" ") : node.text,

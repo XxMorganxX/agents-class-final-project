@@ -34,7 +34,9 @@ export class FakeClock implements Clock {
 
   setTimeout(callback: () => void, ms: number): TimerHandle {
     const id = this.nextId++;
-    this.timers.push({ id, dueAt: this.current + Math.max(0, ms), callback });
+    // Real timers treat NaN and negative delays as 0; a NaN due time would corrupt now().
+    const delay = Number.isFinite(ms) ? Math.max(0, ms) : 0;
+    this.timers.push({ id, dueAt: this.current + delay, callback });
     return { id };
   }
 
@@ -52,6 +54,7 @@ export class FakeClock implements Clock {
 
   /** Moves time forward by `ms`, firing every timer that falls due on the way. */
   async advance(ms: number): Promise<void> {
+    if (!(ms >= 0)) throw new Error(`FakeClock can't move backwards (advance(${ms}))`);
     const target = this.current + ms;
     await settle();
     for (;;) {

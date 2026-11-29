@@ -6,7 +6,8 @@ const PLACEHOLDER = /\{\{([A-Za-z][A-Za-z0-9]*)\}\}/g;
 
 export function fillTemplate(template: string, values: Readonly<Record<string, string>>): string {
   return template.replace(PLACEHOLDER, (_match, name: string) => {
-    const value = values[name];
+    // Own properties only: `{{constructor}}` must never pick up Object.prototype.constructor.
+    const value = Object.hasOwn(values, name) ? values[name] : undefined;
     if (value === undefined) {
       // A missing value is a programmer error: the caller and the template disagree.
       throw new Error(`Prompt template placeholder {{${name}}} has no value`);

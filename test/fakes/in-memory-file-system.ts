@@ -136,9 +136,9 @@ export class InMemoryFileSystem implements FileSystem {
 
   async rename(from: string, to: string): Promise<void> {
     this.maybeFail("rename", from);
-    const source = this.absolute(from);
-    const node = this.nodes.get(source);
-    if (node === undefined) throw this.error("ENOENT", "rename", from);
+    const source = this.resolveEntryOrMissing(from, "rename");
+    const node = source === undefined ? undefined : this.nodes.get(source);
+    if (source === undefined || node === undefined) throw this.error("ENOENT", "rename", from);
     if (node.kind === "directory") throw this.error("EISDIR", "rename", from);
     const target = this.resolveForWrite(to);
     this.nodes.delete(source);
@@ -148,9 +148,9 @@ export class InMemoryFileSystem implements FileSystem {
 
   async remove(path: string): Promise<void> {
     this.maybeFail("remove", path);
-    const abs = this.absolute(path);
-    const node = this.nodes.get(abs);
-    if (node === undefined) return;
+    const abs = this.resolveEntryOrMissing(path, "rm");
+    const node = abs === undefined ? undefined : this.nodes.get(abs);
+    if (node === undefined || abs === undefined) return;
     if (node.kind === "directory") throw this.error("EISDIR", "rm", path);
     this.nodes.delete(abs);
     this.writes.push({ op: "remove", path: abs });
@@ -180,9 +180,14 @@ export class InMemoryFileSystem implements FileSystem {
     return posix.normalize(path).replace(/(.)\/$/, "$1");
   }
 
-  /** Resolves every symlink on the way, including the last component. Throws ENOENT, ENOTDIR or ELOOP. */
+  /**
+   * Resolves every symlink on the way, including the last component. Throws ENOENT, ENOTDIR or ELOOP.
+   * Like realpath(3), `..` is resolved physically: after a symlink it goes to the parent of the
+   * link's target, not of the link. So the path is never normalized lexically before walking it.
+   */
   private resolve(path: string, hops = 0): string {
-    const parts = this.absolute(path).split("/").filter(Boolean);
+    if (!posix.isAbsolute(path)) throw new Error(`InMemoryFileSystem needs absolute paths, got "${path}"`);
+    const parts = path.split("/").filter((part) => part !== "" && part !== ".");
     let current = "/";
     for (let i = 0; i < parts.length; i++) {
       const part = parts[i] ?? "";
@@ -197,9 +202,9 @@ export class InMemoryFileSystem implements FileSystem {
       }
       if (node.kind === "symlink") {
         if (hops >= MAX_SYMLINK_HOPS) throw this.error("ELOOP", "resolve", path);
-        const target = posix.isAbsolute(node.target) ? node.target : posix.join(current, node.target);
+        const target = posix.isAbsolute(node.target) ? node.target : `${current}/${node.target}`;
         const rest = parts.slice(i + 1).join("/");
-        return this.resolve(rest ? posix.join(target, rest) : target, hops + 1);
+        return this.resolve(rest ? `${target}/${rest}` : target, hops + 1);
       }
       if (node.kind === "file" && i < parts.length - 1) throw this.error("ENOTDIR", "resolve", path);
       current = next;
@@ -209,13 +214,32 @@ export class InMemoryFileSystem implements FileSystem {
 
   /** Resolves the parent directory (which must exist) and follows a symlink at the last component. */
   private resolveForWrite(path: string): string {
-    const abs = this.absolute(path);
-    const parent = this.resolve(posix.dirname(abs));
-    const parentNode = this.nodes.get(parent);
-    if (parentNode?.kind !== "directory") throw this.error("ENOTDIR", "open", path);
-    const target = parent === "/" ? `/${posix.basename(abs)}` : `${parent}/${posix.basename(abs)}`;
+    const target = this.resolveEntry(path, "open");
     const node = this.nodes.get(target);
+    const parent = posix.dirname(target);
     return node?.kind === "symlink" ? this.resolveForWrite(posix.isAbsolute(node.target) ? node.target : posix.join(parent, node.target)) : target;
+  }
+
+  /** The entry itself (a symlink is not followed) inside its resolved parent directory, as rm and rename see it. */
+  private resolveEntry(path: string, op: string): string {
+    if (!posix.isAbsolute(path)) throw new Error(`InMemoryFileSystem needs absolute paths, got "${path}"`);
+    const trimmed = path.replace(/(.)\/+$/, "$1");
+    const name = posix.basename(trimmed);
+    if (trimmed === "/" || name === "." || name === "..") return this.resolve(trimmed);
+    // dirname keeps any `..` in the parent, so resolve() walks it physically.
+    const parent = this.resolve(posix.dirname(trimmed));
+    if (this.nodes.get(parent)?.kind !== "directory") throw this.error("ENOTDIR", op, path);
+    return parent === "/" ? `/${name}` : `${parent}/${name}`;
+  }
+
+  /** resolveEntry, but a missing parent directory gives undefined (rm -f and rename report ENOENT themselves). */
+  private resolveEntryOrMissing(path: string, op: string): string | undefined {
+    try {
+      return this.resolveEntry(path, op);
+    } catch (error) {
+      if (error instanceof FileSystemError && error.code === "ENOENT") return undefined;
+      throw error;
+    }
   }
 
   private ensureDirectory(path: string): void {

@@ -55,7 +55,6 @@ describe("process boundaries (dependency rule 2)", () => {
 
   it("lets main import graders, schemas and shared code", async () => {
     await expectAllowed("src/main/session/orchestrator.ts", 'import { grade } from "../../components/multiple-choice/grader";\nexport const x = grade;\n');
-    await expectAllowed("src/main/session/orchestrator.ts", 'import { spawn } from "node:child_process";\nexport const x = spawn;\n');
   });
 
   it("keeps shared code and component schemas free of Node, Electron and process code", async () => {
@@ -105,17 +104,36 @@ describe("prohibited libraries (technical-environment.md §6)", () => {
     "@sinclair/typebox",
   ])("blocks %s everywhere", (name) => expectBlocked("src/main/anything.ts", `import x from "${name}";\nexport const y = x;\n`));
 
-  it("blocks child_process.exec and execSync, but not spawn", async () => {
-    await expectBlocked("src/main/anything.ts", 'import { exec } from "node:child_process";\nexport const x = exec;\n');
-    await expectBlocked("src/main/anything.ts", 'import { execSync } from "child_process";\nexport const x = execSync;\n');
-    await expectAllowed("src/main/anything.ts", 'import { spawn } from "node:child_process";\nexport const x = spawn;\n');
+  it("blocks child_process.exec and execSync, even in ports.ts", async () => {
+    await expectBlocked("src/main/ports.ts", 'import { exec } from "node:child_process";\nexport const x = exec;\n');
+    await expectBlocked("src/main/ports.ts", 'import { execSync } from "child_process";\nexport const x = execSync;\n');
+    await expectAllowed("src/main/ports.ts", 'import { spawn } from "node:child_process";\nexport const x = spawn;\n');
+  });
+
+  it("lets only ports.ts touch child_process, so every subprocess goes through SpawnFn (NFR-5.7)", async () => {
+    await expectBlocked("src/main/session/orchestrator.ts", 'import { spawn } from "node:child_process";\nexport const x = spawn;\n');
+    // A namespace or default import would otherwise reach exec without naming it.
+    await expectBlocked("src/main/anything.ts", 'import * as cp from "node:child_process";\ncp.exec("ls");\n');
+    await expectBlocked("src/main/anything.ts", 'import cp from "child_process";\ncp.exec("ls");\n');
   });
 
   it("blocks shell: true", () =>
-    expectBlocked("src/main/anything.ts", 'import { spawn } from "node:child_process";\nspawn("ls", [], { shell: true });\n'));
+    expectBlocked("src/main/ports.ts", 'import { spawn } from "node:child_process";\nspawn("ls", [], { shell: true });\n'));
+
+  it("blocks a quoted shell key and a shell path, which also start a shell", async () => {
+    await expectBlocked("src/main/ports.ts", 'import { spawn } from "node:child_process";\nspawn("ls", [], { "shell": true });\n');
+    await expectBlocked("src/main/ports.ts", 'import { spawn } from "node:child_process";\nspawn("ls", [], { shell: "/bin/sh" });\n');
+    await expectAllowed("src/main/ports.ts", 'import { spawn } from "node:child_process";\nspawn("ls", [], { shell: false });\n');
+  });
 
   it("blocks dangerouslySetInnerHTML and innerHTML writes, so model text stays plain text (US-10)", async () => {
     await expectBlocked("src/components/explanation/Card.tsx", "export const C = (p: { t: string }) => <div dangerouslySetInnerHTML={{ __html: p.t }} />;\n");
     await expectBlocked("src/renderer/App.tsx", 'export function f(el: HTMLElement, t: string) { el.innerHTML = t; }\n');
   });
+
+  it("blocks dangerouslySetInnerHTML passed as a createElement prop", () =>
+    expectBlocked(
+      "src/renderer/App.tsx",
+      'import { createElement } from "react";\nexport const f = (t: string) => createElement("div", { dangerouslySetInnerHTML: { __html: t } });\n',
+    ));
 });

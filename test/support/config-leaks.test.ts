@@ -2,7 +2,7 @@
  * US-33: "A test fails if a prompt string or cap value appears outside the config module."
  * The scanner is tested on synthetic files first, then run on every file under src/.
  */
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { CONFIG } from "../../src/shared/config";
@@ -32,7 +32,23 @@ describe("findConfigLeaks", () => {
   });
 
   it("ignores small integers that ordinary code uses everywhere", () => {
-    expect(findConfigLeaks([file("src/main/x.ts", "const a = [0, 1, 2, 3].slice(1);\n")], CONFIG)).toEqual([]);
+    expect(findConfigLeaks([file("src/main/x.ts", "const a = [0, 1, 2, 3].slice(1);\nif (parts.length > 1) go();\n")], CONFIG)).toEqual([]);
+  });
+
+  it("flags a small limit compared against a name that matches its tunable, like the exercise limit per turn", () => {
+    const text = "if (exercisesThisTurn >= 2) drop();\nif (2 <= retries) stop();\nwhile (followUps < 2) ask();\n";
+    const leaks = findConfigLeaks([file("src/main/session/cadence.ts", text)], CONFIG);
+    expect(leaks.map((l) => `${l.line} ${l.value}`)).toEqual(["1 2", "2 2", "3 2"]);
+  });
+
+  it("flags a small limit declared as a constant named after its tunable", () => {
+    const leaks = findConfigLeaks([file("src/main/x.ts", "const MAX_RETESTS = 1;\nconst videoCap = 3;\nconst offset = 2;\n")], CONFIG);
+    expect(leaks.map((l) => `${l.line} ${l.value}`)).toEqual(["1 1", "2 3"]);
+  });
+
+  it("flags a small limit compared against a property access that names its tunable", () => {
+    const leaks = findConfigLeaks([file("src/main/x.ts", "if (turn.exercises.length >= 2) drop();\n")], CONFIG);
+    expect(leaks.map((l) => l.value)).toEqual(["2"]);
   });
 
   it("ignores numbers in comments and strings", () => {
@@ -64,17 +80,25 @@ describe("findConfigLeaks", () => {
 });
 
 function sourceFiles(dir: string): SourceFile[] {
+  if (!existsSync(dir)) return [];
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) return sourceFiles(path);
-    if (!/\.(ts|tsx|mts|mjs)$/.test(entry.name) || /\.test\.tsx?$/.test(entry.name) || entry.name.endsWith(".d.ts")) return [];
+    if (!/\.(ts|tsx|mts|cts|js|mjs|cjs)$/.test(entry.name) || /\.test\.tsx?$/.test(entry.name) || entry.name.endsWith(".d.ts")) return [];
     return [file(relative(process.cwd(), path), readFileSync(path, "utf8"))];
   });
 }
 
 describe("the source tree", () => {
   it("has no prompt string or tunable value outside src/shared/config.ts", () => {
-    const leaks = findConfigLeaks(sourceFiles("src"), CONFIG);
+    // resources/ holds pi-hook.mjs (U2), which runs under plain node and can't import config.
+    const leaks = findConfigLeaks([...sourceFiles("src"), ...sourceFiles("resources")], CONFIG);
     expect(leaks.map((l) => `${l.path}:${l.line} ${l.kind} ${l.value}`)).toEqual([]);
+  });
+
+  it("keeps the window background in config equal to the stylesheet's surface colour", () => {
+    const css = readFileSync("src/renderer/styles.css", "utf8");
+    const surface = /--pi-surface:\s*(#[0-9a-fA-F]{6})/.exec(css)?.[1];
+    expect(surface?.toLowerCase()).toBe(CONFIG.window.backgroundColor.toLowerCase());
   });
 });

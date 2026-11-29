@@ -29,4 +29,7 @@ export interface RecordSummaryForAgent {
   readonly alreadyAsked: readonly AlreadyAskedQuestion[];
 }
 
-export const EMPTY_RECORD_SUMMARY: RecordSummaryForAgent = Object.freeze({ concepts: [], alreadyAsked: [] });
+export const EMPTY_RECORD_SUMMARY: RecordSummaryForAgent = Object.freeze({
+  concepts: Object.freeze([]),
+  alreadyAsked: Object.freeze([]),
+});

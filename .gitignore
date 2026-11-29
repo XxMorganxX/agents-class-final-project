@@ -1,3 +1,6 @@
+# Pi's app-data folder (answers and learning state; tech-env §7), in case one lands in a checkout
+.pi-sidecar/
+
 # Secrets
 .env
 .env.local

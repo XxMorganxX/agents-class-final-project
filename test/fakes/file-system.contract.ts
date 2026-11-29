@@ -150,6 +150,28 @@ export function describeFileSystemContract(name: string, make: () => Promise<Fil
         expect(fs.realpath(`${root}/real/../real/file.ts`)).toBe(`${realRoot}/real/file.ts`);
       }));
 
+    it("resolves '..' after a symlink against the link's target, as the OS does (guardPath relies on it)", () =>
+      withFs(async ({ fs, root, symlink }) => {
+        const realRoot = fs.realpath(root);
+        await fs.mkdir(`${root}/outside/inner`);
+        await fs.writeFile(`${root}/outside/secret.txt`, "x");
+        await fs.mkdir(`${root}/repo`);
+        await symlink(`${root}/outside/inner`, `${root}/repo/link`);
+        // Lexically this is <root>/repo/secret.txt; physically it is <root>/outside/secret.txt.
+        expect(fs.realpath(`${root}/repo/link/../secret.txt`)).toBe(`${realRoot}/outside/secret.txt`);
+      }));
+
+    it("removes and renames a file reached through a symlinked directory", () =>
+      withFs(async ({ fs, root, symlink }) => {
+        await fs.mkdir(`${root}/real`);
+        await fs.writeFile(`${root}/real/a.txt`, "a");
+        await fs.writeFile(`${root}/real/b.txt`, "b");
+        await symlink(`${root}/real`, `${root}/dir`);
+        await fs.rename(`${root}/dir/a.txt`, `${root}/dir/c.txt`);
+        await fs.remove(`${root}/dir/b.txt`);
+        expect((await fs.readdir(`${root}/real`)).map((e) => e.name)).toEqual(["c.txt"]);
+      }));
+
     it("follows symlinks in stat and readText", () =>
       withFs(async ({ fs, root, symlink }) => {
         await fs.writeFile(`${root}/target.txt`, "through the link");

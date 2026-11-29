@@ -1,3 +1,4 @@
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { CONFIG, validateConfig, type PiConfig } from "./config";
 import { templatePlaceholders } from "./template";
@@ -141,6 +142,76 @@ describe("validateConfig", () => {
 
   it("rejects something that isn't an object at all", () => {
     expect(validateConfig(null).ok).toBe(false);
+  });
+
+  it("rejects a timeout longer than a timer can wait, because setTimeout would fire it at once", () => {
+    // Node and browsers clamp delays above 2^31 - 1 ms to 1 ms, so this would time out every call.
+    expect(problemPaths(withChange((c) => (c.timeouts.generateJsonMs = 3_000_000_000)))).toContain("timeouts.generateJsonMs");
+    expect(problemPaths(withChange((c) => (c.retry.backoffMs = [500, 3_000_000_000])))).toContain("retry.backoffMs.1");
+  });
+
+  it("rejects a hook script name that doesn't contain the entry marker, or Pi could never find its own hooks", () => {
+    expect(problemPaths(withChange((c) => (c.hookInstaller.scriptFileName = "hook.mjs")))).toContain("hookInstaller.entryMarker");
+  });
+
+  it("rejects a hook script abort that isn't shorter than the hook entry's timeout (US-07)", () => {
+    expect(problemPaths(withChange((c) => (c.timeouts.hookScriptMs = 1_000)))).toContain("timeouts.hookScriptMs");
+  });
+
+  it("rejects a minimum window size larger than the window", () => {
+    const paths = problemPaths(
+      withChange((c) => {
+        c.window.minWidth = c.window.width + 1;
+        c.window.minHeight = c.window.height + 1;
+      }),
+    );
+    expect(paths).toEqual(expect.arrayContaining(["window.minWidth", "window.minHeight"]));
+  });
+
+  it("names the exact path of any numeric value set negative (US-33, every tunable)", () => {
+    const paths = numericLeafPaths(CONFIG);
+    expect(paths.length).toBeGreaterThan(30);
+    for (const path of paths) {
+      expect(problemPaths(withChange((c) => setAt(c, path, -1))), path).toContain(path);
+    }
+  });
+
+  it("never throws, whatever it is given", () => {
+    fc.assert(
+      fc.property(fc.anything(), (value) => {
+        expect(typeof validateConfig(value).ok).toBe("boolean");
+      }),
+    );
+  });
+});
+
+/** Dotted paths of every number in the config outside the content sections. */
+function numericLeafPaths(config: Readonly<PiConfig>): string[] {
+  const paths: string[] = [];
+  const walk = (value: unknown, path: string): void => {
+    if (typeof value === "number") paths.push(path);
+    else if (value !== null && typeof value === "object") {
+      for (const [key, child] of Object.entries(value)) walk(child, `${path}.${key}`);
+    }
+  };
+  for (const [section, value] of Object.entries(config)) {
+    if (!["concepts", "prompts", "promptPlaceholders"].includes(section)) walk(value, section);
+  }
+  return paths;
+}
+
+function setAt(target: unknown, path: string, value: unknown): void {
+  const keys = path.split(".");
+  const last = keys.pop() ?? "";
+  let node = target as Record<string, unknown>;
+  for (const key of keys) node = node[key] as Record<string, unknown>;
+  node[last] = value;
+}
+
+describe("paths", () => {
+  it("names Pi's app-data folder and the Claude Code settings file in config", () => {
+    expect(CONFIG.paths.appDataDirName).toBe(".pi-sidecar");
+    expect(CONFIG.paths.claudeSettingsFile).toEqual([".claude", "settings.json"]);
   });
 });
 

@@ -22,7 +22,9 @@ function Section<P extends TProperties>(properties: P) {
   return Type.Object(properties, { additionalProperties: false });
 }
 
-const PositiveMs = Type.Integer({ minimum: 1 });
+/** setTimeout clamps any delay above 2^31 - 1 ms to 1 ms, so a longer timeout would fire at once. */
+const MAX_TIMER_MS = 2_147_483_647;
+const PositiveMs = Type.Integer({ minimum: 1, maximum: MAX_TIMER_MS });
 const Count = Type.Integer({ minimum: 0 });
 const PositiveCount = Type.Integer({ minimum: 1 });
 const Usd = Type.Number({ minimum: 0 });
@@ -142,6 +144,13 @@ export const PiConfigSchema = Section({
   eventLog: Section({
     fileName: NonEmpty,
     debugByDefault: Type.Boolean(),
+  }),
+  /** Folder and file names under the user's home folder (the main process joins them to HOME). */
+  paths: Section({
+    /** Pi's app-data folder when Electron doesn't supply one (tech-env §7: `.pi-sidecar/`). */
+    appDataDirName: NonEmpty,
+    /** The user-level Claude Code settings file the installer edits, as path segments (FR-1.4). */
+    claudeSettingsFile: Type.Array(NonEmpty, { minItems: 1 }),
   }),
   /** Read-only `claude -p` calls (NFR-5.5). */
   builder: Section({
@@ -347,6 +356,7 @@ const VALUES: PiConfig = {
     postToolUseMatcher: "Edit|Write|MultiEdit",
   },
   eventLog: { fileName: "events.jsonl", debugByDefault: false },
+  paths: { appDataDirName: ".pi-sidecar", claudeSettingsFile: [".claude", "settings.json"] },
   builder: { command: "claude", allowedTools: "Read,Grep,Glob", permissionMode: "dontAsk", outputFormat: "json" },
   repoTools: {
     maxReadLines: 400,
@@ -425,6 +435,26 @@ export function validateConfig(config: unknown): Result<PiConfig, ConfigProblem[
   }
   if (value.recovery.maxRetests > 1) {
     problems.push({ path: "recovery.maxRetests", message: "must be 0 or 1 (US-25: at most one retest)" });
+  }
+  if (!value.hookInstaller.scriptFileName.includes(value.hookInstaller.entryMarker)) {
+    problems.push({
+      path: "hookInstaller.entryMarker",
+      message: "must appear in hookInstaller.scriptFileName, or isPiEntry can't find Pi's own hook entries",
+    });
+  }
+  if (value.timeouts.hookScriptMs >= value.hookInstaller.entryTimeoutSeconds * 1_000) {
+    problems.push({
+      path: "timeouts.hookScriptMs",
+      message: "must be shorter than hookInstaller.entryTimeoutSeconds, so the hook script always exits on its own (US-07)",
+    });
+  }
+  for (const [min, size] of [
+    ["minWidth", "width"],
+    ["minHeight", "height"],
+  ] as const) {
+    if (value.window[min] > value.window[size]) {
+      problems.push({ path: `window.${min}`, message: `must not exceed window.${size}` });
+    }
   }
 
   const seen = new Map<string, number>();

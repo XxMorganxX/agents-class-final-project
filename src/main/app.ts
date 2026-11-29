@@ -43,13 +43,13 @@ export interface App {
   stop(): Promise<void>;
 }
 
-export function defaultAppDataDir(): string {
-  return join(homedir(), ".pi-sidecar");
+export function defaultAppDataDir(config: Readonly<PiConfig> = CONFIG): string {
+  return join(homedir(), config.paths.appDataDirName);
 }
 
 /** The user-level Claude Code settings file (FR-1.4). Resolved from HOME, which tests replace. */
-export function defaultSettingsPath(): string {
-  return join(homedir(), ".claude", "settings.json");
+export function defaultSettingsPath(config: Readonly<PiConfig> = CONFIG): string {
+  return join(homedir(), ...config.paths.claudeSettingsFile);
 }
 
 export interface Ports {
@@ -70,7 +70,7 @@ export function resolvePorts(overrides: Pick<AppOverrides, "fs" | "spawn" | "clo
 export function createApp(overrides: AppOverrides = {}): App {
   // Later units build their components from these ports (U1b onward).
   const { fs } = resolvePorts(overrides);
-  const appDataDir = overrides.appDataDir ?? defaultAppDataDir();
+  const appDataDir = overrides.appDataDir ?? defaultAppDataDir(overrides.config ?? CONFIG);
 
   let state: "created" | "started" | "stopped" = "created";
 

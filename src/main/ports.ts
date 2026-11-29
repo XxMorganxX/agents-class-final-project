@@ -93,9 +93,21 @@ export class NodeFileSystem implements FileSystem {
   }
 
   async writeFile(path: string, data: string | Uint8Array, options?: { mode?: number }): Promise<void> {
-    await writeFile(path, data, options?.mode === undefined ? undefined : { mode: options.mode });
-    // writeFile's mode only applies when the file is created; make it hold on overwrite too.
-    if (options?.mode !== undefined) await chmod(path, options.mode);
+    const mode = options?.mode;
+    if (mode === undefined) {
+      await writeFile(path, data);
+      return;
+    }
+    // writeFile's mode only applies when the file is created. Narrow an existing file first, so new
+    // contents (a runtime token) are never readable under the old mode, then fix the mode after
+    // creation in case the umask changed it.
+    try {
+      await chmod(path, mode);
+    } catch (error) {
+      if (!isNotFound(error)) throw error;
+    }
+    await writeFile(path, data, { mode });
+    await chmod(path, mode);
   }
 
   async appendFile(path: string, data: string): Promise<void> {
@@ -327,13 +339,20 @@ export function sleepOn(clock: Clock, ms: number, signal?: AbortSignal): Promise
  */
 export function timeoutSignal(clock: Clock, ms: number, parent?: AbortSignal): { signal: AbortSignal; cancel(): void } {
   const controller = new AbortController();
-  const onParentAbort = () => controller.abort(parent?.reason);
+  if (parent?.aborted) {
+    controller.abort(parent.reason);
+    return { signal: controller.signal, cancel: () => undefined };
+  }
+  // Whichever ends first (the parent or the timer) cleans up the other, so no timer is left pending.
+  const onParentAbort = () => {
+    clock.clearTimeout(handle);
+    controller.abort(parent?.reason);
+  };
   const handle = clock.setTimeout(() => {
     parent?.removeEventListener("abort", onParentAbort);
     controller.abort(new Error(`timed out after ${ms} ms`));
   }, ms);
-  if (parent?.aborted) controller.abort(parent.reason);
-  else parent?.addEventListener("abort", onParentAbort, { once: true });
+  parent?.addEventListener("abort", onParentAbort, { once: true });
   return {
     signal: controller.signal,
     cancel: () => {
