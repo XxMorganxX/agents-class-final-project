@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { FakeBuilderBridge, FakeClock, FakeTutorModel, InMemoryFileSystem, RecordedSpawns } from "../../test/fakes";
 import { testFlashcardType } from "../../test/fakes/test-component-type";
 import { FIXTURE_REPO_ROOT, recordedSession, recordedTranscript, recordedTranscriptPath, synthetic } from "../../test/fixtures/hooks";
+import { CORE_COMPONENT_TYPE_NAMES } from "../components/core-types";
 import { CONFIG, type PiConfig } from "../shared/config";
 import { createApp, defaultAppDataDir, defaultSettingsPath, describeStartupError, resolvePorts, type AppOverrides } from "./app";
 import { NodeFileSystem, nodeSpawn, systemClock } from "./ports";
@@ -154,11 +155,23 @@ describe("createApp shared core (U1b wiring)", () => {
     expect((await lines()).filter((l) => l.kind === "cap-reached")).toEqual([{ at: "2026-11-29T12:00:00.000Z", kind: "cap-reached", cap: "videos" }]);
   });
 
-  it("starts with an empty component registry that later units fill", async () => {
+  it("registers the eight core lesson component types, and still takes a test-only type (U4, US-13)", async () => {
     const { app } = await started();
-    expect(app.core.registry.list()).toEqual([]);
+    expect(app.core.registry.list()).toEqual([...CORE_COMPONENT_TYPE_NAMES]);
     app.core.registry.register(testFlashcardType());
-    expect(app.core.registry.list()).toEqual(["test-flashcard"]);
+    expect(app.core.registry.list()).toEqual([...CORE_COMPONENT_TYPE_NAMES, "test-flashcard"]);
+  });
+
+  it("grades written responses with the validated config the app was started with (U4)", async () => {
+    const { app } = await started({ config: invalidConfig((c) => (c.grading.partlyMinRatio = 1)) });
+    const model = new FakeTutorModel({ json: [{ value: { hit: ["a"], missed: ["b"] } }] });
+    const grade = await app.core.registry.get("written-response")!.grade!({
+      fields: { prompt: "Why?", checklist: ["a", "b"], codeRef: { filePath: "server/hub.js", startLine: 1, endLine: 2 } },
+      response: { text: "a" },
+      model,
+      signal: new AbortController().signal,
+    });
+    expect(grade).toEqual({ ok: true, value: { kind: "checklist", verdict: "not-yet", hit: ["a"], missed: ["b"] } });
   });
 
   it("writes the log only inside the app-data folder, never in the repo", async () => {

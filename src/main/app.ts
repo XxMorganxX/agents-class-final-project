@@ -11,10 +11,14 @@
  * event log (C17) and the hook intake (C8). It is built in start(), after the config is validated,
  * so nothing is built from an unchecked value.
  *
+ * U4 registers the eight core lesson component types (C4) in the registry, graded with that same
+ * validated config. The window registers the matching cards (`components/core-cards.ts`, U6).
+ *
  * This module never imports Electron, so tests and the e2e harness can build the same graph with fakes.
  */
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { registerCoreComponentTypes } from "../components/core-types";
 import { ComponentRegistry } from "../components/registry/component-registry";
 import { CONFIG, validateConfig, type PiConfig } from "../shared/config";
 import { err, ok, type Result } from "../shared/result";
@@ -96,6 +100,7 @@ export function createApp(overrides: AppOverrides = {}): App {
 
   function buildCore(config: Readonly<PiConfig>): SharedCore {
     const registry = new ComponentRegistry();
+    registerCoreComponentTypes(registry, config);
     const ledger = new BudgetLedger(config.caps);
     // U6 replaces this with the window's debug setting (NFR-4.2); off by default.
     const log = new EventLog({ dir: appDataDir, debug: () => config.eventLog.debugByDefault, fs, clock, config });

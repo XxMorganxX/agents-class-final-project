@@ -13,7 +13,10 @@
     "src/components/**/schema.ts",
     "src/components/**/Card.tsx",
     "src/components/registry/definition.ts",
-    "src/components/registry/CardRegistry.tsx"
+    "src/components/registry/CardRegistry.tsx",
+    "src/components/card-parts/**/*.tsx",
+    "src/components/core-cards.ts",
+    "src/components/system-design-graph/mermaid-render.ts"
   ],
   "exclude": ["**/*.test.ts", "**/*.test.tsx"]
 }

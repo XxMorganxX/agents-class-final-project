@@ -13,6 +13,11 @@ export interface CardProps<F = unknown, R = unknown> {
   readonly card: CardView<F>;
   respond(response: R): void;
   act(action: CardAction): void;
+  /**
+   * Adds the actual result to a prediction card (US-21, US-29; IPC `card:addActualResult`). Optional,
+   * because only the prediction card uses it; the card hides its result field without it (U4, D-31).
+   */
+  addActualResult?(result: { text: string }): void;
 }
 
 // Each type's card takes its own field and response types; the registry holds them side by side.

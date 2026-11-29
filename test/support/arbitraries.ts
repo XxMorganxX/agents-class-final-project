@@ -170,6 +170,7 @@ export const arbCardState: fc.Arbitrary<CardState> = fc.record(
     revealed: fc.record({ correctAnswer: arbText, explanation: arbText }),
     actualResult: fc.record({ text: arbText, source: fc.constantFrom("student" as const, "builder-test-run" as const) }),
     notice: fc.constantFrom("grading-will-retry" as const),
+    response: arbJson,
   },
   { requiredKeys: ["phase", "disputed", "offeredActions"] },
 );

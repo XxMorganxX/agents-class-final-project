@@ -98,6 +98,25 @@ describe("process boundaries (dependency rule 2)", () => {
     await expectAllowed("src/components/registry/component-registry.ts", 'import type { TutorModel } from "../../main/tutor/tutor-model";\nexport type X = TutorModel;\n');
   });
 
+  it("lets cards use the shared card parts, and keeps those parts out of main and shared code (U4, D-29)", async () => {
+    await expectAllowed("src/components/quick-time/Card.tsx", 'import { Tag } from "../card-parts/parts";\nexport const x = Tag;\n');
+    await expectAllowed("src/renderer/Feed.tsx", 'import { Tag } from "../components/card-parts/parts";\nexport const x = Tag;\n');
+    await expectBlocked("src/main/session/orchestrator.ts", 'import { Tag } from "../../components/card-parts/parts";\nexport const x = Tag;\n');
+    await expectBlocked("src/components/multiple-choice/grader.ts", 'import { Tag } from "../card-parts/parts";\nexport const x = Tag;\n');
+    await expectBlocked("src/components/prediction/schema.ts", 'import { Tag } from "../card-parts/parts";\nexport const x = Tag;\n');
+    await expectBlocked("src/components/card-parts/parts.tsx", 'import { gradeChoice } from "../multiple-choice/grader";\nexport const x = gradeChoice;\n');
+    await expectBlocked("src/components/card-parts/parts.tsx", 'import { createApp } from "../../main/app";\nexport const x = createApp;\n');
+  });
+
+  it("keeps each half of U4's registration in its own process (U4)", async () => {
+    await expectAllowed("src/renderer/App.tsx", 'import { registerCoreCards } from "../components/core-cards";\nexport const x = registerCoreCards;\n');
+    await expectAllowed("src/main/app.ts", 'import { registerCoreComponentTypes } from "../components/core-types";\nexport const x = registerCoreComponentTypes;\n');
+    await expectBlocked("src/renderer/App.tsx", 'import { coreComponentTypes } from "../components/core-types";\nexport const x = coreComponentTypes;\n');
+    await expectBlocked("src/main/app.ts", 'import { registerCoreCards } from "../components/core-cards";\nexport const x = registerCoreCards;\n');
+    await expectBlocked("src/components/core-types.ts", 'import { useState } from "react";\nexport const x = useState;\n');
+    await expectBlocked("src/components/core-cards.ts", 'import { gradeChoice } from "./multiple-choice/grader";\nexport const x = gradeChoice;\n');
+  });
+
   it("keeps preload away from main and renderer code", async () => {
     await expectBlocked("src/preload/preload.ts", 'import { createApp } from "../main/app";\nexport const x = createApp;\n');
     await expectAllowed("src/preload/preload.ts", 'import { contextBridge } from "electron";\nimport { IPC_EVENT_CHANNELS } from "../shared/schemas";\nexport const x = [contextBridge, IPC_EVENT_CHANNELS];\n');

@@ -1,0 +1,7 @@
+/* Gallery layout only: the mock-up's board, cells sized like the Pi window's card. */
+html, body, #root { height: auto; }
+body { background: #d9d4f0; }
+.gallery { display: grid; grid-template-columns: repeat(4, 420px); gap: 28px 24px; padding: 32px; align-items: start; }
+.cell { margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.cell figcaption { font: 600 13px/18px var(--pi-font-body); color: #3b3657; }
+.cell .card { min-height: 600px; flex: none; overflow: visible; box-shadow: 0 12px 32px rgba(21, 18, 43, 0.12); }

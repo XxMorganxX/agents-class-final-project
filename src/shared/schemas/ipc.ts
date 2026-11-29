@@ -31,6 +31,11 @@ export const CardState = Type.Object({
   phase: Type.Union([Type.Literal("open"), Type.Literal("grading"), Type.Literal("answered"), Type.Literal("closed")]),
   grade: Type.Optional(Grade),
   disputed: Type.Boolean(),
+  /**
+   * The student's first response, as sent (U4, D-30): the card shows it after grading ("Your
+   * answer", the kept written answer, the locked-in prediction). Its shape is the type's response schema.
+   */
+  response: Type.Optional(Type.Unknown()),
   /** For example Show me the answer and Drill down after a wrong answer (US-25). */
   offeredActions: Type.Array(CardAction),
   revealed: Type.Optional(Type.Object({ correctAnswer: Type.String(), explanation: Type.String() })),

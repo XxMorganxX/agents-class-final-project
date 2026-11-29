@@ -161,10 +161,22 @@ export const PiConfigSchema = Section({
     /** A larger transcript isn't read; the turn then has its end message from the Stop payload and no test runs. */
     maxTranscriptBytes: PositiveCount,
   }),
-  /** Renderer-side card limits (C3 renderer half). */
+  /** Card limits: the fallback card (C3 renderer half) and the lesson component schemas (C4). */
   cards: Section({
     /** The plain-text fallback card shows at most this much of an unknown card's fields. */
     fallbackFieldsMaxChars: PositiveCount,
+    /** Most checklist points a written-response card may carry (FD rule 4; each one is graded). */
+    checklistMaxPoints: PositiveCount,
+    /** Longest written answer the student can send; it goes to the grading call, so it bounds the cost. */
+    writtenAnswerMaxChars: PositiveCount,
+    /** Longest free-text prediction ("a short prediction", US-21). */
+    predictionTextMaxChars: PositiveCount,
+    /** Most rows a data-graphic card may carry (a "small chart", FR-2.7). */
+    dataGraphicMaxRows: PositiveCount,
+    /** Most columns a data-graphic table may carry. */
+    dataTableMaxColumns: Type.Integer({ minimum: 2 }),
+    /** Prediction options this short or shorter draw as the mock-up's big number tiles; longer ones as A-D rows. */
+    predictionTileMaxChars: PositiveCount,
   }),
   /** Folder and file names under the user's home folder (the main process joins them to HOME). */
   paths: Section({
@@ -391,7 +403,15 @@ const VALUES: PiConfig = {
     maxTestRunsPerTurn: 10,
     maxTranscriptBytes: 50_000_000,
   },
-  cards: { fallbackFieldsMaxChars: 2_000 },
+  cards: {
+    fallbackFieldsMaxChars: 2_000,
+    checklistMaxPoints: 5,
+    writtenAnswerMaxChars: 2_000,
+    predictionTextMaxChars: 280,
+    dataGraphicMaxRows: 12,
+    dataTableMaxColumns: 5,
+    predictionTileMaxChars: 4,
+  },
   paths: { appDataDirName: ".pi-sidecar", claudeSettingsFile: [".claude", "settings.json"] },
   builder: { command: "claude", allowedTools: "Read,Grep,Glob", permissionMode: "dontAsk", outputFormat: "json" },
   repoTools: {

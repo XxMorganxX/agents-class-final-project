@@ -62,8 +62,9 @@ const P = {
   // Dependency rule 2 is an allowlist: the window may import only shared code, components/*/schema.ts,
   // components/*/Card.tsx, the registry's contract and renderer half, and its own files. These two
   // patterns close everything else under src/components/; main, preload and the video plug-in are closed by their own patterns.
+  // card-parts/ is the cards' shared renderer-only kit (U4, D-29), so the window may import it too.
   componentFiles: {
-    regex: "(^|/)components/(?!registry/)[^/]+/(?!(schema(\\.ts)?|Card(\\.tsx)?)$)[^/]+$",
+    regex: "(^|/)components/(?!registry/|card-parts/)[^/]+/(?!(schema(\\.ts)?|Card(\\.tsx)?)$)[^/]+$",
     message: "From a component folder the window may import only schema.ts and Card.tsx (dependency rule 2).",
   },
   registryFiles: {
@@ -73,13 +74,18 @@ const P = {
   // The same allowlist for relative imports from inside src/components/ (a Card.tsx reaching into a
   // sibling folder as "../other/helpers" has no "components/" in its specifier).
   siblingComponentFiles: {
-    regex: "^\\.\\./(?!registry/)[^/]+/(?!(schema(\\.ts)?|Card(\\.tsx)?)$)[^/]+$",
+    regex: "^\\.\\./(?!registry/|card-parts/)[^/]+/(?!(schema(\\.ts)?|Card(\\.tsx)?)$)[^/]+$",
     message: "From a component folder the window may import only schema.ts and Card.tsx (dependency rule 2).",
   },
   siblingRegistryFiles: {
     regex: "^\\.\\./registry/(?!(definition(\\.ts)?|CardRegistry(\\.tsx)?)$)[^/]+$",
     message: "From the registry the window may import only definition.ts and CardRegistry.tsx (dependency rule 2).",
   },
+  // U4: the cards' shared kit and the renderer half of the core registration are window code; the
+  // main half of the registration imports graders, so the window never imports it.
+  cardParts: { regex: "(^|/)card-parts(/|$)", message: "The shared card parts are window code; main and shared code never import them (dependency rule 2)." },
+  coreCards: { regex: "(^|/)core-cards(\\.ts)?$", message: "The core cards are window code; main never imports them (dependency rule 2)." },
+  coreTypes: { regex: "(^|/)core-types(\\.ts)?$", message: "The core types carry the graders; only main imports them (dependency rule 2)." },
   react: { regex: "^react(-dom)?(/.*)?$", message: "React belongs to the renderer." },
   node: { regex: `^(node:.*|(${NODE_BUILTINS})(/.*)?)$`, message: "No Node built-ins here: this code runs in the sandboxed window or in every process." },
   electron: { regex: "^electron(/.*)?$", message: "No Electron here: this code is shared by every process." },
@@ -129,13 +135,13 @@ export default tseslint.config(
     },
   },
   {
-    files: ["src/main/**", "src/components/**/grader.ts", "src/components/registry/component-registry.ts"],
-    rules: { "no-restricted-imports": restrict(P.piSdk, P.videoPlugin, P.card, P.cardRegistry, P.react, P.renderer, P.childProcess) },
+    files: ["src/main/**", "src/components/**/grader.ts", "src/components/registry/component-registry.ts", "src/components/core-types.ts"],
+    rules: { "no-restricted-imports": restrict(P.piSdk, P.videoPlugin, P.card, P.cardRegistry, P.cardParts, P.coreCards, P.react, P.renderer, P.childProcess) },
   },
   {
     // The composition root alone may load the video plug-in (Q15 A).
     files: ["src/main/app.ts"],
-    rules: { "no-restricted-imports": restrict(P.piSdk, P.card, P.cardRegistry, P.react, P.renderer, P.childProcess) },
+    rules: { "no-restricted-imports": restrict(P.piSdk, P.card, P.cardRegistry, P.cardParts, P.coreCards, P.react, P.renderer, P.childProcess) },
   },
   {
     // The only file that may import the pi SDK (tech-env §6, C12).
@@ -148,18 +154,25 @@ export default tseslint.config(
     rules: { "no-restricted-imports": restrict(P.piSdk, P.videoPlugin, P.card, P.react, P.renderer) },
   },
   {
-    files: ["src/renderer/**", "src/components/**/Card.tsx", "src/components/registry/CardRegistry.tsx"],
+    files: [
+      "src/renderer/**",
+      "src/components/**/Card.tsx",
+      "src/components/registry/CardRegistry.tsx",
+      "src/components/card-parts/**",
+      "src/components/core-cards.ts",
+      "src/components/system-design-graph/mermaid-render.ts",
+    ],
     languageOptions: { globals: { ...globals.browser } },
     rules: {
-      "no-restricted-imports": restrict(P.piSdk, P.videoPlugin, P.main, P.preload, P.grader, P.registryMain, P.componentFiles, P.registryFiles, P.node, P.electron),
+      "no-restricted-imports": restrict(P.piSdk, P.videoPlugin, P.main, P.preload, P.grader, P.registryMain, P.coreTypes, P.componentFiles, P.registryFiles, P.node, P.electron),
     },
   },
   {
     // Window code inside src/components/ also gets the relative-path form of the allowlist.
-    files: ["src/components/**/Card.tsx", "src/components/registry/CardRegistry.tsx"],
+    files: ["src/components/**/Card.tsx", "src/components/registry/CardRegistry.tsx", "src/components/card-parts/**"],
     rules: {
       "no-restricted-imports": restrict(
-        P.piSdk, P.videoPlugin, P.main, P.preload, P.grader, P.registryMain, P.componentFiles, P.registryFiles,
+        P.piSdk, P.videoPlugin, P.main, P.preload, P.grader, P.registryMain, P.coreTypes, P.componentFiles, P.registryFiles,
         P.siblingComponentFiles, P.siblingRegistryFiles, P.node, P.electron,
       ),
     },
@@ -167,7 +180,7 @@ export default tseslint.config(
   {
     files: ["src/shared/**", "src/components/**/schema.ts", "src/components/registry/definition.ts"],
     rules: {
-      "no-restricted-imports": restrict(P.piSdk, P.videoPlugin, P.main, P.preload, P.renderer, P.grader, P.card, P.cardRegistry, P.registryMain, P.react, P.node, P.electron),
+      "no-restricted-imports": restrict(P.piSdk, P.videoPlugin, P.main, P.preload, P.renderer, P.grader, P.card, P.cardRegistry, P.registryMain, P.cardParts, P.coreCards, P.coreTypes, P.react, P.node, P.electron),
     },
   },
   {

@@ -10,7 +10,8 @@
     "src/shared/**/*.ts",
     "src/components/**/schema.ts",
     "src/components/**/grader.ts",
-    "src/components/registry/**/*.ts"
+    "src/components/registry/**/*.ts",
+    "src/components/core-types.ts"
   ],
   "exclude": ["**/*.test.ts", "**/*.test.tsx"]
 }

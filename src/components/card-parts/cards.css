@@ -1,0 +1,131 @@
+/*
+ * Lesson card styles (U4), taken from the Focus deck mock-up (design/03-focus-deck.html). The tokens
+ * (--pi-*) and the shared .card, .tag, pre, .big and .meta rules live in src/renderer/styles.css;
+ * this file adds the per-card parts. Nothing here loads from the network.
+ */
+:root {
+  --pi-hot: #c2410c;
+  --pi-hot-track: #f1e4dc;
+  --pi-right: #0b6b4f;
+  --pi-right-soft: #e3f3ec;
+  --pi-wrong: #b3261e;
+  --pi-wrong-soft: #fdf1f0;
+  --pi-partly: #6b4a00;
+  --pi-partly-soft: #fff1d6;
+  --pi-option-line: #e2def5;
+  --pi-peek-bg: #f6f4fd;
+  --pi-answer-bg: #faf9fe;
+  --pi-feedback: #3b3657;
+  --pi-arrow: #8e86b8;
+  --pi-focus: 0 0 0 3px rgba(75, 50, 224, 0.35);
+  --pi-ease: 160ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.card button { font: inherit; color: inherit; cursor: pointer; }
+.card button:disabled { cursor: default; }
+.card button:focus-visible,
+.card textarea:focus-visible,
+.card input:focus-visible { outline: none; box-shadow: var(--pi-focus); }
+.card code { font-family: var(--pi-font-code); font-size: 0.82em; }
+
+.tag.hot { background: var(--pi-hot); }
+.card .meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.fb { color: var(--pi-feedback); }
+.fb b { font-weight: 600; }
+.note { font-size: 13px; line-height: 18px; color: var(--pi-partly); background: var(--pi-partly-soft); border-radius: 12px; padding: 8px 12px; }
+.status { font-size: 13px; color: var(--pi-muted); }
+
+/* "View the code, lines 12-18" */
+.peek { align-self: flex-start; border: 1px solid var(--pi-line); background: var(--pi-peek-bg); border-radius: 999px; padding: 5px 14px; font: 500 12px/18px var(--pi-font-code); transition: background var(--pi-ease), border-color var(--pi-ease); }
+.peek:hover { background: var(--pi-surface); border-color: var(--pi-accent); }
+.code-caption { font: 500 12px/18px var(--pi-font-code); color: var(--pi-muted); }
+.terms { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 14px; line-height: 20px; }
+.terms dt { font-weight: 600; }
+.terms dd { margin: 0; color: var(--pi-feedback); }
+
+/* A-D option rows */
+.opts { display: flex; flex-direction: column; gap: 10px; }
+.card .opt { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border: 2px solid var(--pi-option-line); border-radius: 16px; background: var(--pi-card); min-height: 56px; text-align: left; transition: border-color var(--pi-ease), background var(--pi-ease), transform var(--pi-ease); }
+.opt:not(:disabled):hover { border-color: var(--pi-line); background: var(--pi-answer-bg); }
+.opt:not(:disabled):active { transform: scale(0.99); }
+.opt b { flex: none; width: 28px; height: 28px; border-radius: 8px; background: var(--pi-surface); display: grid; place-items: center; font-size: 13px; }
+.opt span { flex: 1; }
+.opt em { font-style: normal; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.opt.picked { border-color: var(--pi-accent); }
+.opt.wrong { border-color: var(--pi-wrong); background: var(--pi-wrong-soft); }
+.opt.wrong em { color: var(--pi-wrong); }
+.card .opt.right { border-color: var(--pi-right); background: var(--pi-right); color: #fff; }
+.opt.right b { background: #fff; color: var(--pi-right); }
+
+/* Big dark button and the link row under it */
+.card .big { color: #fff; transition: background var(--pi-ease), transform var(--pi-ease), opacity var(--pi-ease); }
+.card .big:not(:disabled):hover { background: #262044; }
+.card .big:not(:disabled):active { transform: scale(0.99); }
+.card .big:disabled { opacity: 0.4; }
+.opts + .links, .fb + .links { margin-top: auto; }
+.links { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px 24px; }
+.card .lnk { border: 0; background: none; padding: 2px 0; font-size: 13px; font-weight: 600; color: var(--pi-accent); border-radius: 4px; }
+.card .lnk:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* Quick-time countdown ring */
+.ring { flex: none; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; transition: background 1s linear; }
+.ring b { width: 40px; height: 40px; border-radius: 50%; background: var(--pi-card); display: grid; place-items: center; font: 700 16px/1 var(--pi-font-heading); color: var(--pi-hot); }
+
+/* Written answer */
+.ans { width: 100%; min-height: 84px; resize: vertical; border: 2px solid var(--pi-option-line); border-radius: 12px; padding: 10px 12px; background: var(--pi-answer-bg); font: 15px/22px var(--pi-font-body); color: var(--pi-ink); transition: border-color var(--pi-ease); }
+.ans:focus { border-color: var(--pi-accent); }
+.field-label { font-size: 13px; font-weight: 600; color: var(--pi-muted); }
+.points { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+
+/* Pills */
+.pill { flex: none; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.pill.partly { background: var(--pi-partly-soft); color: var(--pi-partly); }
+.pill.solid { background: var(--pi-right-soft); color: var(--pi-right); }
+.pill.none { background: var(--pi-surface); color: var(--pi-muted); }
+.pill.wrong { background: var(--pi-wrong-soft); color: var(--pi-wrong); }
+
+/* Prediction number tiles */
+.nums { display: grid; grid-template-columns: repeat(auto-fit, minmax(56px, 1fr)); gap: 8px; }
+.card .num { height: 60px; border: 2px solid var(--pi-option-line); border-radius: 16px; background: var(--pi-card); text-align: center; font: 700 22px/1 var(--pi-font-heading); transition: border-color var(--pi-ease), background var(--pi-ease), transform var(--pi-ease); }
+.card .num:not(:disabled):hover { border-color: var(--pi-line); }
+.card .num:not(:disabled):active { transform: scale(0.97); }
+.card .num.sel { border-color: var(--pi-accent); background: var(--pi-accent); color: #fff; }
+
+/* Two-up boxes: prediction beside result, pick beside what Claude built, summary stats */
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.two > div { background: var(--pi-surface); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; font-size: 12px; line-height: 16px; color: var(--pi-muted); min-width: 0; overflow-wrap: anywhere; }
+.two b { font: 700 22px/28px var(--pi-font-heading); color: var(--pi-ink); }
+.two .text { font: 500 15px/20px var(--pi-font-body); color: var(--pi-ink); }
+
+/* System design graph */
+.diagram { display: block; width: 100%; height: auto; max-height: 360px; object-fit: contain; }
+
+/* Data graphic */
+.bars { display: grid; grid-template-columns: minmax(32px, auto) 1fr auto; gap: 12px 10px; align-items: center; font-weight: 500; }
+.bars span { overflow-wrap: anywhere; }
+.bv { height: 26px; border-radius: 8px; background: var(--pi-accent); min-width: 2px; }
+.line-chart { width: 100%; height: auto; overflow: visible; }
+.line-chart polyline { fill: none; stroke: var(--pi-accent); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+.line-chart circle { fill: var(--pi-card); stroke: var(--pi-accent); stroke-width: 2; }
+.line-chart .axis { stroke: var(--pi-line); stroke-width: 1; }
+.line-chart text { font: 500 11px var(--pi-font-body); fill: var(--pi-muted); }
+.line-chart text.value { fill: var(--pi-ink); font-weight: 600; }
+.data-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; line-height: 18px; }
+.data-table th { text-align: left; font-weight: 600; color: var(--pi-muted); padding: 6px 8px; border-bottom: 2px solid var(--pi-option-line); }
+.data-table td { padding: 6px 8px; border-bottom: 1px solid var(--pi-option-line); overflow-wrap: anywhere; }
+.data-table td.num-cell { text-align: right; font-variant-numeric: tabular-nums; }
+.table-wrap { overflow-x: auto; }
+
+/* Session summary rows */
+.srow { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.srow small { display: block; font-size: 12px; color: var(--pi-muted); }
+.summary-lines { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--pi-feedback); }
+
+/* Scroll inside a long card instead of clipping it. */
+.card::-webkit-scrollbar { width: 8px; }
+.card::-webkit-scrollbar-thumb { background: var(--pi-line); border-radius: 4px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .card *, .card { transition: none !important; }
+}
