@@ -72,11 +72,13 @@ export interface AskBuilderDeps {
  * paths the guard allows are named to the Builder, so it is never pointed at a secret. The result is
  * JSON the model reads: verdict, the Builder's answer and the receipt id for `show_component`.
  */
+export const ASK_BUILDER = "ask_builder";
+
 export function createAskBuilderTool(deps: AskBuilderDeps): AgentTool<typeof AskBuilderParams> {
   const config = deps.config ?? CONFIG;
   const access = new RepoAccess(deps.repoRoot, { fs: deps.fs, log: deps.log, config });
   return {
-    name: "ask_builder",
+    name: ASK_BUILDER,
     description: config.prompts.toolAskBuilder,
     parameters: AskBuilderParams,
     async execute(params: Static<typeof AskBuilderParams>, signal: AbortSignal) {

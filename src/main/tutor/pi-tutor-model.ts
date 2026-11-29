@@ -141,14 +141,17 @@ export class PiTutorModel implements TutorModel {
         } finally {
           limit.cancel();
         }
-        if (reply.stopReason === "aborted" || (reply.stopReason === "error" && limit.signal.aborted)) return err(this.abortedError(signal));
-        if (reply.stopReason === "error") return err(classifyModelError(reply.errorMessage));
-        if (reply.stopReason === "length") return err({ kind: "bad-output", retriable: false, message: "the reply was cut off at maxTokens" });
+        // A failed reply still cost what it used, and the budget charges it (ModelError.usage).
+        const usage = usageOf(reply);
+        const failed = (error: ModelError) => err({ ...error, usage });
+        if (reply.stopReason === "aborted" || (reply.stopReason === "error" && limit.signal.aborted)) return failed(this.abortedError(signal));
+        if (reply.stopReason === "error") return failed(classifyModelError(reply.errorMessage));
+        if (reply.stopReason === "length") return failed({ kind: "bad-output", retriable: false, message: "the reply was cut off at maxTokens" });
         const parsed = parseJsonReply(textOf(reply));
-        if (!parsed.ok) return err({ kind: "bad-output", retriable: false, message: parsed.error });
+        if (!parsed.ok) return failed({ kind: "bad-output", retriable: false, message: parsed.error });
         const checked = check(schema, parsed.value);
-        if (!checked.ok) return err({ kind: "bad-output", retriable: false, message: checked.error.map((e) => `${e.path}: ${e.message}`).join("; ") });
-        return ok({ value: checked.value, usage: usageOf(reply) });
+        if (!checked.ok) return failed({ kind: "bad-output", retriable: false, message: checked.error.map((e) => `${e.path}: ${e.message}`).join("; ") });
+        return ok({ value: checked.value, usage });
       },
       this.deps.retry,
       clock,
@@ -272,12 +275,14 @@ export class PiTutorModel implements TutorModel {
 
     const toolCalls: ToolCallLog[] = logs.map(({ log }) => Object.freeze({ ...log }));
     const done = (stopReason: AgentStopReason) => ok({ stopReason, toolCalls, usage, finalText: stopReason === "no-action" ? finalText : "" });
+    // A failed run was still billed for its turns, and the budget charges them (ModelError.usage).
+    const failed = (error: ModelError) => err({ ...error, usage });
     if (ended) return done("tool-ended");
     if (stepLimitHit) return done("step-limit");
-    if (timedOut) return err({ kind: "timeout", retriable: false, message: `the agent run passed its ${request.timeoutMs} ms limit` });
-    if (signal.aborted) return err(this.abortedError(signal));
-    if (thrown !== undefined) return err(classifyModelError(thrown instanceof Error ? thrown.message : String(thrown)));
-    if (assistant?.stopReason === "error" || assistant?.stopReason === "aborted") return err(classifyModelError(assistant.errorMessage));
+    if (timedOut) return failed({ kind: "timeout", retriable: false, message: `the agent run passed its ${request.timeoutMs} ms limit` });
+    if (signal.aborted) return failed(this.abortedError(signal));
+    if (thrown !== undefined) return failed(classifyModelError(thrown instanceof Error ? thrown.message : String(thrown)));
+    if (assistant?.stopReason === "error" || assistant?.stopReason === "aborted") return failed(classifyModelError(assistant.errorMessage));
     return done("no-action");
   }
 

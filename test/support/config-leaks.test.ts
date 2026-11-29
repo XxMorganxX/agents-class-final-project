@@ -75,7 +75,8 @@ describe("findConfigLeaks", () => {
 
   it("guards the caps, timeouts, step limit, exercise limit, countdown and latency limits", () => {
     const guarded = guardedNumbers(CONFIG);
-    for (const value of [0.25, 15, 45_000, 15_000, 30_000, 8, 20, 60_000]) expect(guarded.has(value), String(value)).toBe(true);
+    // 60 000 is both the agent run timeout and the Builder-checked latency limit (U3 verification).
+    for (const value of [0.25, 15, 45_000, 15_000, 8, 20, 60_000, CONFIG.agent.runTimeoutMs]) expect(guarded.has(value), String(value)).toBe(true);
   });
 });
 

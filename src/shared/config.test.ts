@@ -170,6 +170,16 @@ describe("validateConfig", () => {
     );
   });
 
+  it("rejects an agent run timeout shorter than the Builder-checked latency limit (U3 verification)", () => {
+    // Otherwise a run that asks the Builder is cut off as a model failure before its card's 60 s are up.
+    expect(problemPaths(withChange((c) => (c.agent.runTimeoutMs = c.latency.builderCheckedCardReadyMs - 1)))).toContain("agent.runTimeoutMs");
+    expect(CONFIG.agent.runTimeoutMs).toBeGreaterThanOrEqual(CONFIG.latency.builderCheckedCardReadyMs);
+  });
+
+  it("rejects a Builder call timeout longer than the Builder-checked latency limit (U3 verification)", () => {
+    expect(problemPaths(withChange((c) => (c.timeouts.builderCallMs = c.latency.builderCheckedCardReadyMs + 1)))).toContain("timeouts.builderCallMs");
+  });
+
   it("rejects a hook server host other than loopback", () => {
     expect(problemPaths(withChange((c) => ((c.hookServer as { host: string }).host = "0.0.0.0")))).toContain("hookServer.host");
   });

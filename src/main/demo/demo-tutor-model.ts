@@ -110,7 +110,7 @@ export class DemoTutorModel implements TutorModel {
     const kind = this.triggerKind(request.message);
     const firstLine = request.message.split("\n")[0] ?? "";
     const concept = conceptIds(this.config).find((id) => new RegExp(`(^|[\\s:])${id}([\\s.(]|$)`).test(firstLine));
-    const exercisesAllowed = kind !== "builder-activity" || messageAllowsExercises(request.message);
+    const exercisesAllowed = kind !== "builder-activity" || messageAllowsExercises(request.message, this.config);
     const list = kind === "end-session" ? this.afters : kind === "student-response" ? this.followUps : this.lessons;
     const ordered = concept === undefined ? [...list] : [...list.filter((l) => l.component.concept === concept), ...list.filter((l) => l.component.concept !== concept)];
 

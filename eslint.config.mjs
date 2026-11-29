@@ -195,4 +195,10 @@ export default tseslint.config(
     files: ["src/plugins/video/**"],
     rules: { "no-restricted-imports": restrict(P.piSdk, P.card, P.react, P.renderer, P.childProcess) },
   },
+  {
+    // V8's linear-time engine (the `l` flag), so model-supplied grep and find patterns can't freeze
+    // the main process (U3 verification). Only this file turns it on and uses it.
+    files: ["src/main/repo-tools/linear-regexp.ts"],
+    rules: { "no-invalid-regexp": ["error", { allowConstructorFlags: ["l"] }] },
+  },
 );

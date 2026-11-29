@@ -12,11 +12,13 @@
 import { posix } from "node:path";
 import { Type, type Static } from "typebox";
 import { CONFIG, type PiConfig } from "../../shared/config";
+import { fillTemplate } from "../../shared/template";
 import type { EventLog } from "../event-log/event-log";
 import type { FileSystem } from "../ports";
 import type { AgentTool, AgentToolResult } from "../tutor/tutor-model";
-import { globToRegExp, isSecretSegment } from "./glob";
+import { globSource, isSecretSegment } from "./glob";
 import { guardPath, type GuardRefusal } from "./guard-path";
+import { linearEngineAvailable, linearMatcher, literalMatcher, type TextMatcher } from "./linear-regexp";
 import { currentRepoRoot, type RepoRootSource } from "./repo-root";
 
 export const REPO_TOOL_NAMES = ["read", "grep", "find", "ls"] as const;
@@ -156,6 +158,21 @@ export function splitLines(text: string): string[] {
   return lines;
 }
 
+/**
+ * grep's line matcher. The model's pattern runs on V8's linear engine, never a backtracking RegExp,
+ * so no pattern can freeze the main process (linear-regexp.ts). Without that engine it is plain text.
+ */
+function grepMatcher(params: Static<typeof GrepParams>): TextMatcher | undefined {
+  const options = { ignoreCase: params.ignoreCase === true };
+  if (params.literal === true || !linearEngineAvailable()) return literalMatcher(params.pattern, options);
+  return linearMatcher(params.pattern, options);
+}
+
+/** A model-supplied glob, on the linear engine; undefined when it can't run there. */
+function globMatcher(pattern: string): TextMatcher | undefined {
+  return linearMatcher(globSource(pattern));
+}
+
 function cut(line: string, max: number): string {
   return line.length > max ? `${line.slice(0, max)}…` : line;
 }
@@ -178,10 +195,12 @@ export function createRepoTools(root: RepoRootSource, deps: RepoToolDeps): Agent
       const first = Math.max(1, params.offset ?? 1);
       const count = Math.min(params.limit ?? limits.maxReadLines, limits.maxReadLines);
       const shown = lines.slice(first - 1, first - 1 + count);
-      if (shown.length === 0) return { text: `${located.value.relativePath} has ${lines.length} lines; nothing at line ${first}.` };
+      const path = located.value.relativePath;
+      const total = String(lines.length);
+      if (shown.length === 0) return { text: fillTemplate(config.toolMessages.readPastEnd, { path, total, line: String(first) }) };
       const last = first + shown.length - 1;
       const body = shown.map((line, index) => `${first + index}\t${cut(line, limits.maxLineChars)}`).join("\n");
-      return { text: `${located.value.relativePath} (lines ${first}-${last} of ${lines.length})\n${body}` };
+      return { text: `${fillTemplate(config.toolMessages.readHeader, { path, first: String(first), last: String(last), total })}\n${body}` };
     },
   };
 
@@ -190,13 +209,10 @@ export function createRepoTools(root: RepoRootSource, deps: RepoToolDeps): Agent
     description: config.prompts.toolGrep,
     parameters: GrepParams,
     async execute(params: Static<typeof GrepParams>) {
-      let pattern: RegExp;
-      try {
-        const source = params.literal === true ? params.pattern.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&") : params.pattern;
-        pattern = new RegExp(source, params.ignoreCase === true ? "i" : "");
-      } catch {
-        return error(config.toolMessages.badPattern);
-      }
+      const matches = grepMatcher(params);
+      if (matches === undefined) return error(config.toolMessages.badPattern);
+      const nameFilter = params.glob === undefined ? undefined : globMatcher(params.glob);
+      if (params.glob !== undefined && nameFilter === undefined) return error(config.toolMessages.badGlob);
       const located = access.locate(params.path ?? "", "grep");
       if (!located.ok) return error(refusalText(located.reason, config));
       const info = await access.fs.stat(located.value.absolutePath).catch(() => undefined);
@@ -204,22 +220,21 @@ export function createRepoTools(root: RepoRootSource, deps: RepoToolDeps): Agent
         info?.kind === "file"
           ? [{ absolutePath: located.value.absolutePath, relativePath: located.value.relativePath }]
           : await access.walk(located.value, limits.maxFilesScanned);
-      const nameFilter = params.glob === undefined ? undefined : globToRegExp(params.glob);
-      const matches: string[] = [];
+      const found: string[] = [];
       for (const file of files) {
-        if (matches.length >= limits.maxGrepMatches) break;
-        if (nameFilter !== undefined && !nameFilter.test(posix.basename(file.relativePath)) && !nameFilter.test(file.relativePath)) continue;
+        if (found.length >= limits.maxGrepMatches) break;
+        if (nameFilter !== undefined && !nameFilter(posix.basename(file.relativePath)) && !nameFilter(file.relativePath)) continue;
         const text = await access.readSmallText(file.absolutePath);
         if (text === undefined) continue;
         const lines = splitLines(text);
-        for (let i = 0; i < lines.length && matches.length < limits.maxGrepMatches; i++) {
+        for (let i = 0; i < lines.length && found.length < limits.maxGrepMatches; i++) {
           const line = cut(lines[i] ?? "", limits.maxLineChars);
-          if (pattern.test(line)) matches.push(`${file.relativePath}:${i + 1}: ${line}`);
+          if (matches(line)) found.push(`${file.relativePath}:${i + 1}: ${line}`);
         }
       }
-      if (matches.length === 0) return { text: config.toolMessages.noMatches };
-      const stopped = matches.length >= limits.maxGrepMatches ? `\n(stopped at ${limits.maxGrepMatches} match${limits.maxGrepMatches === 1 ? "" : "es"})` : "";
-      return { text: matches.join("\n") + stopped };
+      if (found.length === 0) return { text: config.toolMessages.noMatches };
+      const stopped = found.length >= limits.maxGrepMatches ? `\n${fillTemplate(config.toolMessages.grepStopped, { limit: String(limits.maxGrepMatches) })}` : "";
+      return { text: found.join("\n") + stopped };
     },
   };
 
@@ -230,7 +245,8 @@ export function createRepoTools(root: RepoRootSource, deps: RepoToolDeps): Agent
     async execute(params: Static<typeof FindParams>) {
       const located = access.locate(params.path ?? "", "find");
       if (!located.ok) return error(refusalText(located.reason, config));
-      const matcher = globToRegExp(params.pattern);
+      const matcher = globMatcher(params.pattern);
+      if (matcher === undefined) return error(config.toolMessages.badGlob);
       const byName = !params.pattern.includes("/");
       const startRelative = located.value.relativePath;
       const files = await access.walk(located.value, limits.maxFilesScanned);
@@ -238,7 +254,7 @@ export function createRepoTools(root: RepoRootSource, deps: RepoToolDeps): Agent
         .map((file) => file.relativePath)
         .filter((path) => {
           const fromStart = startRelative === "" ? path : posix.relative(startRelative, path);
-          return matcher.test(path) || matcher.test(fromStart) || (byName && matcher.test(posix.basename(path)));
+          return matcher(path) || matcher(fromStart) || (byName && matcher(posix.basename(path)));
         })
         .sort()
         .slice(0, limits.maxFindResults);

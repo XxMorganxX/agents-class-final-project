@@ -5,7 +5,8 @@
  * sees the refusal text from config so it can pick again in the same run:
  * - FR-3.3: exercises only when the turn state allows them (C9 still has the last word, `mayShow`).
  * - FR-3.2, FR-5.1, US-12: a concept new this session starts with a "before" prediction, shown
- *   before anything explains it; a missed concept is explained before it is asked again.
+ *   before anything explains it; a missed concept is explained before it is asked again, except by
+ *   the recovery of the card just answered (FR-4.3 drill-down and retest, FR-4.2 follow-up).
  * - FR-5: "before" predictions only for new concepts; "after" predictions only at End session, and
  *   End session shows nothing else.
  * - FR-3.5, US-22: a question asked or skipped this session isn't asked again (FD rule 2 key).
@@ -30,11 +31,21 @@ export interface LessonContext {
   readonly summary: RecordSummaryForAgent;
   readonly exercisesAllowed: boolean;
   readonly triggerKind: Trigger["kind"];
+  /**
+   * For a student-response run: the concept of the card answered. Its follow-up, drill-down question
+   * or retest may ask straight after the miss (FR-4.2, FR-4.3); "explain first" (FR-3.2) is for
+   * coming back to a missed concept later (US-12), not for the recovery itself (U3 verification).
+   */
+  readonly followUpConcept?: ConceptId;
 }
 
 /** FR-3.2: a concept the record doesn't list yet is new. */
 export function nextLessonHintFor(summary: RecordSummaryForAgent, concept: ConceptId): NextLessonHint {
   return summary.concepts.find((entry) => entry.concept === concept)?.nextLessonHint ?? "diagnose-first";
+}
+
+function isRecovery(candidate: LessonCandidate, context: LessonContext): boolean {
+  return context.triggerKind === "student-response" && context.followUpConcept === candidate.concept;
 }
 
 /** The refusal text for the model, or undefined when the component may go on to C10. */
@@ -57,7 +68,7 @@ export function lessonOrderProblem(candidate: LessonCandidate, context: LessonCo
     if (candidate.predictionPhase !== "before") return fillTemplate(prompts.refuseDiagnoseFirst, values);
   } else if (candidate.predictionPhase === "before") {
     return fillTemplate(prompts.refuseBeforePhase, values);
-  } else if (hint === "explain-first" && candidate.isExercise) {
+  } else if (hint === "explain-first" && candidate.isExercise && !isRecovery(candidate, context)) {
     return fillTemplate(prompts.refuseExplainFirst, values);
   }
   return repeat();

@@ -293,3 +293,43 @@ describe("proposalFrom", () => {
     expect(proposalFrom({ type: "data-graphic", concept: "broadcast", fields: null })).toEqual({ type: "data-graphic", concept: "broadcast", fields: null, needsBuilderVerification: false });
   });
 });
+
+describe("CardPipeline Builder check notice (U3 verification)", () => {
+  it("says when it starts a Builder check, so the agent can give the run the 60 s limit", async () => {
+    const { pipeline, clock } = setup({ verdicts: [{ verdict: "agrees" }] });
+    const started: number[] = [];
+    const result = await pipeline.propose(multipleChoice(), { triggerAt: clock.nowIso(), regenerate: async () => null, signal: new AbortController().signal, onBuilderCheck: () => started.push(clock.now()) });
+    expect(result.ok).toBe(true);
+    expect(started).toHaveLength(1);
+  });
+});
+
+describe("CardPipeline problem texts (U3 verification, US-33)", () => {
+  it("tells the regeneration what is wrong in config's words", async () => {
+    const { pipeline, ctx, regenerations } = setup();
+    await pipeline.propose(explanation({ codeRef: { filePath: "src/hub.js", startLine: 4, endLine: 3 } }), ctx(null));
+    expect(regenerations[0]).toContainEqual({ path: "fields.codeRef", message: CONFIG.agentText.codeRefProblems.badRange });
+    const second = setup();
+    await second.pipeline.propose(proposalFrom({ type: "no-such-type", concept: "broadcast", fields: {} }), second.ctx(null));
+    expect(second.regenerations[0]).toContainEqual({ path: "type", message: CONFIG.agentText.unknownComponentType });
+  });
+});
+
+describe("CardPipeline receipts from before the trigger (U3 verification, US-24)", () => {
+  it("checks again when the receipt is older than the trigger, because the code may have changed since", async () => {
+    const { pipeline, ctx, fakeBuilder, clock } = setup({ verdicts: [{ verdict: "agrees" }, { verdict: "agrees" }] });
+    const asked = await fakeBuilder.checkAnswerKey({ question: mcQuestion, key: mcKey, filePaths: ["src/hub.js"] }, new AbortController().signal);
+    await clock.advance(5_000);
+    const result = await pipeline.propose(multipleChoice({ verificationReceiptId: asked.ok ? asked.value.receiptId : "" }), ctx());
+    expect(result.ok).toBe(true);
+    expect(fakeBuilder.calls).toHaveLength(2);
+    expect(result.ok && result.value.receipt?.receiptId).not.toBe(asked.ok ? asked.value.receiptId : "");
+  });
+
+  it("doesn't drop a card on an old 'disagrees' receipt; it asks again", async () => {
+    const { pipeline, ctx, fakeBuilder, clock } = setup({ verdicts: [{ verdict: "disagrees" }, { verdict: "agrees" }] });
+    const asked = await fakeBuilder.checkAnswerKey({ question: mcQuestion, key: mcKey, filePaths: [] }, new AbortController().signal);
+    await clock.advance(5_000);
+    expect((await pipeline.propose(multipleChoice({ verificationReceiptId: asked.ok ? asked.value.receiptId : "" }), ctx())).ok).toBe(true);
+  });
+});

@@ -247,5 +247,7 @@ describe("the guard on the real file system", () => {
     expect((await read.execute({ path: "out/b.txt" } as never, signal)).isError).toBe(true);
     expect((await read.execute({ path: ".env" } as never, signal)).isError).toBe(true);
     expect((await read.execute({ path: "src/../../outside/b.txt" } as never, signal)).isError).toBe(true);
+    // The refusals are logged asynchronously into the temp folder; finish before afterEach removes it.
+    await log.flush();
   });
 });

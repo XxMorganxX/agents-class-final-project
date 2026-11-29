@@ -3,7 +3,8 @@
  * `claude -p`, whether an answer key is right for the code in the student's repo.
  *
  * - Read-only: `--allowedTools Read,Grep,Glob --permission-mode dontAsk`, run in the repo with an
- *   argument array (SpawnFn has no shell at all).
+ *   argument array (SpawnFn has no shell at all). `--settings` turns hooks off and denies reading
+ *   secret files (`builderSettings`, D-53).
  * - Pi's API key is left out of the environment (`builderEnvironment`), so Claude Code uses the
  *   student's own login and never bills Pi's key (U1a open issue).
  * - Each call reserves one Builder call in C16 first; at the cap nothing runs. A call that never
@@ -43,6 +44,17 @@ export function builderEnvironment(source: Readonly<Record<string, string | unde
     if (typeof value === "string" && !stripped.has(name)) env[name] = value;
   }
   return env;
+}
+
+/**
+ * Pure: the settings the Builder's run gets through `builder.settingsFlag`: no hooks (Pi's own hooks
+ * would report the Builder's run as the student's Claude Code; a project hook could write in the
+ * repo), and no reading of the files Pi's own guard calls secret (`**` so any depth matches;
+ * a pattern ending in "/" names a folder).
+ */
+export function builderSettings(config: Readonly<PiConfig> = CONFIG): { disableAllHooks: true; permissions: { deny: string[] } } {
+  const deny = config.repoTools.secretPatterns.map((pattern) => (pattern.endsWith("/") ? `Read(**/${pattern}**)` : `Read(**/${pattern})`));
+  return { disableAllHooks: config.builder.disableAllHooks, permissions: { deny } };
 }
 
 /** The text of `claude -p --output-format json`, and whether Claude Code marked it an error. */
@@ -108,7 +120,7 @@ export class ClaudeCliBuilderBridge implements BuilderBridge {
     if (!reservation.ok) return err("cap-reached");
 
     const prompt = fillTemplate(this.config.prompts.builderAnswerKeyCheck, {
-      filePaths: request.filePaths.length > 0 ? request.filePaths.join(", ") : "the files the question is about",
+      filePaths: request.filePaths.length > 0 ? request.filePaths.join(", ") : this.config.builder.anyFilesText,
       question: request.question,
       key: request.key,
     });
@@ -119,7 +131,18 @@ export class ClaudeCliBuilderBridge implements BuilderBridge {
     try {
       result = await this.deps.spawn(
         builder.command,
-        ["-p", prompt, "--allowedTools", builder.allowedTools, "--permission-mode", builder.permissionMode, "--output-format", builder.outputFormat],
+        [
+          "-p",
+          prompt,
+          "--allowedTools",
+          builder.allowedTools,
+          "--permission-mode",
+          builder.permissionMode,
+          "--output-format",
+          builder.outputFormat,
+          builder.settingsFlag,
+          JSON.stringify(builderSettings(this.config)),
+        ],
         {
           cwd: root,
           env: this.deps.env,

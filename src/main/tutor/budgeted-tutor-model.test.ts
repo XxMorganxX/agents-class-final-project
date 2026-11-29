@@ -80,3 +80,14 @@ describe("BudgetedTutorModel", () => {
     expect(reached).toEqual(["haikuUsd"]);
   });
 });
+
+describe("BudgetedTutorModel on failures that already spent (U3 verification, US-27)", () => {
+  it("charges what a failed call reports it spent, so failing runs can't get past the cap", async () => {
+    const spent: ModelError = { kind: "timeout", retriable: false, message: "late", usage: { inputTokens: 900, outputTokens: 200, usd: 0.0042 } };
+    const ledger = new BudgetLedger(CONFIG.caps);
+    const model = new BudgetedTutorModel(new FakeTutorModel({ json: [{ error: spent }], agent: [{ error: spent }] }), ledger);
+    expect((await model.generateJson(Reply, request, signal())).ok).toBe(false);
+    expect((await model.runAgent(agentRequest, signal())).ok).toBe(false);
+    expect(ledger.snapshot().used.haikuUsd).toBeCloseTo(0.0084, 6);
+  });
+});

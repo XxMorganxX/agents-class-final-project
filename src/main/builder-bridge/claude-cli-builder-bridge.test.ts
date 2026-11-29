@@ -46,7 +46,8 @@ describe("ClaudeCliBuilderBridge", () => {
     expect(recorded.calls).toHaveLength(1);
     const call = recorded.calls[0];
     expect(call?.command).toBe("claude");
-    expect(call?.args).toEqual(["-p", expect.any(String), "--allowedTools", "Read,Grep,Glob", "--permission-mode", "dontAsk", "--output-format", "json"]);
+    expect(call?.args.slice(0, 8)).toEqual(["-p", expect.any(String), "--allowedTools", "Read,Grep,Glob", "--permission-mode", "dontAsk", "--output-format", "json"]);
+    expect(call?.args.slice(8, 9)).toEqual(["--settings"]);
     expect(call?.options.cwd).toBe("/home/student/chat-app");
     expect(call?.options.timeoutMs).toBe(CONFIG.timeouts.builderCallMs);
     expect(call?.options).not.toHaveProperty("shell");

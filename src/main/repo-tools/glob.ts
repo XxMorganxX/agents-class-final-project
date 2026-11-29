@@ -6,8 +6,12 @@
 
 const REGEX_SPECIAL = /[.+^${}()|[\]\\]/g;
 
-/** A RegExp matching the whole of a repo-relative path (or one segment) against `pattern`. */
-export function globToRegExp(pattern: string, flags = ""): RegExp {
+/**
+ * The RegExp source matching the whole of a repo-relative path (or one segment) against `pattern`.
+ * It never needs backtracking features, so a model-supplied glob can run on V8's linear engine
+ * (repo-tools.ts, linear-regexp.ts).
+ */
+export function globSource(pattern: string): string {
   let source = "";
   for (let i = 0; i < pattern.length; i++) {
     const char = pattern[i] ?? "";
@@ -30,7 +34,12 @@ export function globToRegExp(pattern: string, flags = ""): RegExp {
       source += char.replace(REGEX_SPECIAL, "\\$&");
     }
   }
-  return new RegExp(`^${source}$`, flags);
+  return `^${source}$`;
+}
+
+/** A RegExp for a trusted glob (config's secret patterns). Model-supplied globs go through `globSource` and the linear engine. */
+export function globToRegExp(pattern: string, flags = ""): RegExp {
+  return new RegExp(globSource(pattern), flags);
 }
 
 /**

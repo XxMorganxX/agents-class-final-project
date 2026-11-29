@@ -232,6 +232,16 @@ export const PiConfigSchema = Section({
     notLoggedInPatterns: Type.Array(NonEmpty, { minItems: 1 }),
     /** The Builder's answer is cut to this length before Pi keeps it. */
     maxAnswerChars: PositiveCount,
+    /**
+     * Extra settings for the Builder's own run, passed with this flag as JSON (U3 verification). The
+     * run happens in the student's repo with the user's settings, where Pi's hooks live, so hooks are
+     * off: otherwise Pi hears its own answer-key prompt as the student's Claude Code, and a project
+     * hook could write in the repo. Read deny rules come from `repoTools.secretPatterns`.
+     */
+    settingsFlag: Type.Literal("--settings"),
+    disableAllHooks: Type.Literal(true),
+    /** Named in the Builder prompt when the agent named no file the guard allows. */
+    anyFilesText: NonEmpty,
   }),
   repoTools: Section({
     maxReadLines: PositiveCount,
@@ -288,6 +298,14 @@ export const PiConfigSchema = Section({
     noRepo: NonEmpty,
     unreadable: NonEmpty,
     badPattern: NonEmpty,
+    /** find's pattern, or grep's file-name glob, can't be matched in linear time. */
+    badGlob: NonEmpty,
+    /** read's header line: `{{path}}`, `{{first}}`, `{{last}}`, `{{total}}`. */
+    readHeader: NonEmpty,
+    /** read past the end: `{{path}}`, `{{total}}`, `{{line}}`. */
+    readPastEnd: NonEmpty,
+    /** grep stopped at its match limit: `{{limit}}`. */
+    grepStopped: NonEmpty,
     notAFolder: NonEmpty,
     noMatches: NonEmpty,
     noFiles: NonEmpty,
@@ -304,6 +322,45 @@ export const PiConfigSchema = Section({
     stepLimit: NonEmpty,
     invalidParameters: NonEmpty,
     toolFailed: NonEmpty,
+  }),
+  /**
+   * The words inside the agent's trigger message that steer it (C11: turn state, record summary,
+   * grades) and the problems C10 sends back with its one regeneration (U3 verification: they were
+   * literals in code). `{{name}}` placeholders are filled by their callers.
+   */
+  agentText: Section({
+    /** `{{left}}`: exercises still allowed this turn. */
+    exercisesAllowed: NonEmpty,
+    exercisesNotAllowed: NonEmpty,
+    noConceptsYet: NonEmpty,
+    conceptsSoFar: NonEmpty,
+    noQuestionsYet: NonEmpty,
+    alreadyAsked: NonEmpty,
+    /** A list in the message that is empty. */
+    none: NonEmpty,
+    /** A field of the message Pi doesn't have (the answered card). */
+    notAvailable: NonEmpty,
+    /** End session without a recorded "before" situation. */
+    noneRecorded: NonEmpty,
+    gradeRight: NonEmpty,
+    /** `{{answer}}`: the right answer. */
+    gradeWrong: NonEmpty,
+    /** `{{verdict}}`, `{{hit}}`, `{{missed}}`. */
+    gradeChecklist: NonEmpty,
+    /** `{{outcome}}`. */
+    gradePrediction: NonEmpty,
+    gradeSkipped: NonEmpty,
+    gradeTimedOut: NonEmpty,
+    unknownComponentType: NonEmpty,
+    codeRefProblems: Section({
+      outsideRepo: NonEmpty,
+      secretFile: NonEmpty,
+      notFound: NonEmpty,
+      noRepo: NonEmpty,
+      badRange: NonEmpty,
+      tooLong: NonEmpty,
+      unreadable: NonEmpty,
+    }),
   }),
   /** The fixed concept list (FR-3.1). The agent may tag only these ids. */
   concepts: Type.Array(ConceptDefinitionSchema, { minItems: 1 }),
@@ -460,7 +517,7 @@ Problems Pi found:
 
   toolRead: `Read a text file in the student's repo. path is relative to the repo root. Returns the lines with their 1-based line numbers, so you can cite exact lines in a codeRef. offset is the first line to return (default 1) and limit the number of lines. Secret files (.env*, *.pem, id_*, .git/) and paths outside the repo are refused.`,
 
-  toolGrep: `Search the student's repo for a pattern. pattern is a JavaScript regular expression unless literal is true. path limits the search to a folder or file (default: the whole repo) and glob to file names such as "*.js". Returns matching lines as path:line: text. Secret files and dependency folders are skipped.`,
+  toolGrep: `Search the student's repo for a pattern. pattern is a JavaScript regular expression (no back-references or lookaround) unless literal is true. path limits the search to a folder or file (default: the whole repo) and glob to file names such as "*.js". Returns matching lines as path:line: text. Secret files and dependency folders are skipped.`,
 
   toolFind: `Find files in the student's repo whose repo-relative path matches a glob pattern, such as "**/*.test.js" or "src/*.ts". path is the folder to search (default: the repo root). Returns repo-relative paths. Secret files and dependency folders are skipped.`,
 
@@ -531,7 +588,7 @@ const VALUES: PiConfig = {
     spawnKillGraceMs: 2_000,
   },
   retry: { maxRetries: 2, backoffMs: [500, 1_500] },
-  agent: { stepLimit: 8, runTimeoutMs: 30_000, excludedComponentTypes: ["session-summary"], maxFinalTextChars: 300, maxAlreadyAskedListed: 30 },
+  agent: { stepLimit: 8, runTimeoutMs: 60_000, excludedComponentTypes: ["session-summary"], maxFinalTextChars: 300, maxAlreadyAskedListed: 30 },
   cadence: {
     exercisesPerTurn: 2,
     liveExplanationsPerTurn: 2,
@@ -589,6 +646,9 @@ const VALUES: PiConfig = {
     strippedEnvVariables: ["ANTHROPIC_API_KEY"],
     notLoggedInPatterns: ["not logged in", "please run /login", "invalid api key", "authentication_error", "oauth token has expired"],
     maxAnswerChars: 1_200,
+    settingsFlag: "--settings",
+    disableAllHooks: true,
+    anyFilesText: "the files the question is about",
   },
   repoTools: {
     maxReadLines: 400,
@@ -633,7 +693,11 @@ const VALUES: PiConfig = {
     notFound: "Not found: no such file or folder in the repo.",
     noRepo: "Refused: no repo has been chosen yet.",
     unreadable: "Can't read that file: it is a folder, too large, or not text.",
-    badPattern: "That pattern is not a valid regular expression. Try literal: true.",
+    badPattern: "That pattern is not a valid regular expression, or it needs a back-reference or lookaround, which Pi's grep doesn't run. Try a simpler pattern or literal: true.",
+    badGlob: "That glob pattern can't be used. Use * within a folder name, ** across folders and ? for one character.",
+    readHeader: "{{path}} (lines {{first}}-{{last}} of {{total}})",
+    readPastEnd: "{{path}} has {{total}} lines; nothing at line {{line}}.",
+    grepStopped: "(stopped at {{limit}} matches)",
     notAFolder: "That is not a folder.",
     noMatches: "No matches.",
     noFiles: "No files match.",
@@ -650,6 +714,33 @@ const VALUES: PiConfig = {
     stepLimit: "Step limit reached. The run ends here.",
     invalidParameters: "Invalid parameters for this tool.",
     toolFailed: "The tool failed.",
+  },
+  agentText: {
+    exercisesAllowed: "exercises allowed: yes ({{left}} left this turn)",
+    exercisesNotAllowed: "exercises allowed: no (explanations, diagrams and data graphics only)",
+    noConceptsYet: "No concept has been taught yet this session: every concept is new (diagnose-first).",
+    conceptsSoFar: "Concepts so far (any concept not listed is new: diagnose-first):",
+    noQuestionsYet: "No question asked yet.",
+    alreadyAsked: "Already asked or skipped (don't ask these again):",
+    none: "none",
+    notAvailable: "(not available)",
+    noneRecorded: "(none recorded)",
+    gradeRight: "right",
+    gradeWrong: "wrong (the right answer is: {{answer}})",
+    gradeChecklist: "{{verdict}}; hit: {{hit}}; missed: {{missed}}",
+    gradePrediction: "prediction {{outcome}}",
+    gradeSkipped: "skipped",
+    gradeTimedOut: "skipped (the countdown ran out)",
+    unknownComponentType: "is not a component type the tool offers",
+    codeRefProblems: {
+      outsideRepo: "points outside the student's repo",
+      secretFile: "points at a secret file Pi never reads",
+      notFound: "names a file that doesn't exist",
+      noRepo: "can't be read: no repo is chosen",
+      badRange: "names lines that don't exist: startLine must be at least 1, endLine at least startLine and within the file",
+      tooLong: "covers too many lines; quote only the lines the card needs",
+      unreadable: "names a file Pi can't read as text",
+    },
   },
   concepts: CONCEPTS,
   prompts: PROMPTS,
@@ -682,6 +773,15 @@ export function validateConfig(config: unknown): Result<PiConfig, ConfigProblem[
       path: "latency.builderCheckedCardReadyMs",
       message: "must be at least latency.cardReadyMs (a Builder check only adds time)",
     });
+  }
+  if (value.agent.runTimeoutMs < value.latency.builderCheckedCardReadyMs) {
+    problems.push({
+      path: "agent.runTimeoutMs",
+      message: "must be at least latency.builderCheckedCardReadyMs, or a run that asks the Builder is cut off before its card's limit (the agent stops plain runs at latency.cardReadyMs itself)",
+    });
+  }
+  if (value.timeouts.builderCallMs > value.latency.builderCheckedCardReadyMs) {
+    problems.push({ path: "timeouts.builderCallMs", message: "must not exceed latency.builderCheckedCardReadyMs, the most a Builder-checked card may take" });
   }
   if (value.retry.backoffMs.length < value.retry.maxRetries) {
     problems.push({ path: "retry.backoffMs", message: `needs one delay per retry (${value.retry.maxRetries})` });

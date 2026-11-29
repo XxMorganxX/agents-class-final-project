@@ -20,6 +20,12 @@ export interface ModelError {
   readonly kind: ModelErrorKind;
   readonly retriable: boolean;
   readonly message: string;
+  /**
+   * What the call had already spent when it failed (a run that timed out after some turns, a reply
+   * that wasn't the schema's JSON). BudgetedTutorModel charges it, so failures count toward the
+   * Haiku cap (US-27; U3 verification). Absent when nothing was spent or it isn't known.
+   */
+  readonly usage?: TokenUsage;
 }
 
 export interface AgentToolResult {

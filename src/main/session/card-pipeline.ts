@@ -9,8 +9,9 @@
  *    in order, not too many, in an allowed file. On failure the agent's `regenerate` is asked once
  *    with the problems; a second failure drops the card (`invalid-twice`).
  * 3. Snapshot: the exact lines and the file's hash, taken in step 2 (Q14 A).
- * 4. Answer-key check (Q9 C): a receipt that covers the final question and key needs no call; a
- *    flagged card without one goes to the Builder Bridge, within what is left of the 60 s limit.
+ * 4. Answer-key check (Q9 C): a receipt from this trigger on that covers the final question and
+ *    key needs no call; a flagged card without one goes to the Builder Bridge, within what is left
+ *    of the 60 s limit.
  *    Disagrees, timeout, cap and any other Builder failure drop the card. The student sees nothing.
  * 5. Latency: a card not ready within 15 s of its trigger (60 s when Builder-checked) is dropped.
  *
@@ -71,6 +72,8 @@ export interface ProposeContext {
   /** One regeneration with the problems found. Null when none could be made. */
   regenerate(errors: SchemaError[]): Promise<ProposedComponent | null>;
   readonly signal: AbortSignal;
+  /** Called just before a Builder check starts, so the run gets the Builder-checked latency limit (C11). */
+  onBuilderCheck?(): void;
 }
 
 export interface CardPipelineDeps {
@@ -99,15 +102,20 @@ export function proposalFrom(component: { readonly type: ComponentType; readonly
   };
 }
 
-const CODE_REF_PROBLEM: Record<RepoReadError["reason"], string> = {
-  "outside-repo": "points outside the student's repo",
-  "secret-file": "points at a secret file Pi never reads",
-  "not-found": "names a file that doesn't exist",
-  "no-repo": "can't be read: no repo is chosen",
-  "bad-range": "names lines that don't exist: startLine must be at least 1, endLine at least startLine and within the file",
-  "too-long": "covers too many lines; quote only the lines the card needs",
-  unreadable: "names a file Pi can't read as text",
-};
+/** The problem C10 sends back with the regeneration, in config's words (agentText.codeRefProblems). */
+function codeRefProblem(reason: RepoReadError["reason"], config: Readonly<PiConfig>): string {
+  const texts = config.agentText.codeRefProblems;
+  const byReason: Record<RepoReadError["reason"], string> = {
+    "outside-repo": texts.outsideRepo,
+    "secret-file": texts.secretFile,
+    "not-found": texts.notFound,
+    "no-repo": texts.noRepo,
+    "bad-range": texts.badRange,
+    "too-long": texts.tooLong,
+    unreadable: texts.unreadable,
+  };
+  return byReason[reason];
+}
 
 const BRIDGE_DROP: Record<BridgeError, DropReason> = {
   timeout: "builder-timeout",
@@ -198,7 +206,7 @@ export class CardPipeline {
 
   private async validate(proposal: ProposedComponent): Promise<Validated> {
     const def = this.deps.registry.get(proposal.type);
-    if (def === undefined) return { ok: false, errors: [{ path: "type", message: "is not a component type the tool offers" }] };
+    if (def === undefined) return { ok: false, errors: [{ path: "type", message: this.config.agentText.unknownComponentType }] };
     const fields = this.deps.registry.validateFields(proposal.type, proposal.fields);
     if (!fields.ok) return { ok: false, errors: fields.error.map((e) => ({ path: e.path === "" ? "fields" : `fields.${e.path}`, message: e.message })) };
 
@@ -207,7 +215,7 @@ export class CardPipeline {
     const codeRef = def.refersToCode ? proposalFrom(proposal).codeRef : undefined;
     if (codeRef === undefined) return { ok: true, proposal };
     const snapshot = await this.deps.repo.readRange(codeRef);
-    if (!snapshot.ok) return { ok: false, errors: [{ path: "fields.codeRef", message: CODE_REF_PROBLEM[snapshot.error.reason] }] };
+    if (!snapshot.ok) return { ok: false, errors: [{ path: "fields.codeRef", message: codeRefProblem(snapshot.error.reason, this.config) }] };
     return { ok: true, proposal, snapshot: snapshot.value };
   }
 
@@ -217,7 +225,9 @@ export class CardPipeline {
     if (answerKey === undefined) return ok(undefined);
 
     const offered = proposal.verificationReceiptId === undefined ? undefined : this.deps.builder.getReceipt(proposal.verificationReceiptId);
-    if (offered !== undefined) {
+    // A receipt from before this trigger was about older code (receipt ids are easy to guess and
+    // last the session), so it covers nothing: the card is checked again (U3 verification).
+    if (offered !== undefined && !isBefore(offered.at, ctx.triggerAt)) {
       if (receiptCovers(offered, answerKey)) return ok(offered);
       // The agent's own check of this exact key said no: no second call.
       if (offered.verdict === "disagrees" && offered.answerKeyHash === hashAnswerKey(answerKey)) return err("builder-disagrees");
@@ -226,6 +236,7 @@ export class CardPipeline {
 
     const remaining = this.config.latency.builderCheckedCardReadyMs - this.elapsedSince(ctx.triggerAt);
     if (remaining <= 0) return err("latency-limit");
+    ctx.onBuilderCheck?.();
     const limit = timeoutSignal(this.deps.clock, remaining, ctx.signal);
     try {
       const checked = await this.deps.builder.checkAnswerKey(
@@ -250,6 +261,13 @@ export class CardPipeline {
     this.deps.log.logEvent("card-dropped", { reason, componentType: String(proposal.type) });
     return err(reason);
   }
+}
+
+/** `at` is earlier than `than`; an unreadable time counts as earlier, so it is never trusted. */
+function isBefore(at: Iso, than: Iso): boolean {
+  const a = Date.parse(at);
+  const b = Date.parse(than);
+  return !Number.isFinite(a) || (Number.isFinite(b) && a < b);
 }
 
 function normalizeRelative(path: string): string {

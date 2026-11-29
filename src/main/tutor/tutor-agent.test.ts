@@ -412,3 +412,100 @@ describe("AgentToolSet", () => {
     expect(set.list().map((t) => t.name)).toEqual(["read"]);
   });
 });
+
+describe("TutorAgent (U3 verification)", () => {
+  describe("the regenerated component meets the same teaching rules", () => {
+    it("drops a fix that moves the card to a concept new this session, instead of explaining it before its before prediction (US-12)", async () => {
+      const bad = explanationCall("connection-registry", { codeRef: { filePath: "src/hub.js", startLine: 3, endLine: 300 } });
+      const movedToNewConcept = explanationCall("broadcast").params;
+      const { run } = setup({ script: { agent: [step([bad])], json: [{ value: movedToNewConcept }] } });
+      expect(await run({ recordSummary: practice("connection-registry") })).toEqual({ kind: "dropped", reason: "invalid-twice" });
+    });
+
+    it("drops a fix that asks a question already asked or skipped (US-22)", async () => {
+      const question = "Who does broadcast skip?\nA. Nobody\nB. The sender\nC. Everyone\nD. The last user";
+      const bad = mcCall({ needsBuilderVerification: false, question: "Who is skipped?", codeRef: { filePath: "src/hub.js", startLine: 5, endLine: 500 } });
+      const repeated = mcCall({ needsBuilderVerification: false }).params;
+      const { run } = setup({ script: { agent: [step([bad])], json: [{ value: repeated }] } });
+      const outcome = await run({ recordSummary: { ...practice("broadcast"), alreadyAsked: [{ concept: "broadcast", question, questionKey: questionKeyOf(question), skipped: false }] } });
+      expect(outcome).toEqual({ kind: "dropped", reason: "invalid-twice" });
+    });
+  });
+
+  describe("drill-down after a miss (FR-4.3, US-25)", () => {
+    it("lets a drill-down ask its question on the missed concept, although its next lesson is explain-first", async () => {
+      const { run } = setup({ script: { agent: [step([mcCall({ needsBuilderVerification: false })])] } });
+      const outcome = await run({
+        trigger: { kind: "student-response", cardId: "card-7", grade: { kind: "right-wrong", correct: false, correctAnswer: "B", explanation: "e" }, nextStep: "drill-down-question" },
+        respondingTo: { cardId: "card-7", type: "multiple-choice", concept: "broadcast", fields: mcFields },
+        recordSummary: { concepts: [{ concept: "broadcast", label: "shaky", nextLessonHint: "explain-first" }], alreadyAsked: [] },
+      });
+      expect(outcome.kind === "shown" && outcome.card.type).toBe("multiple-choice");
+    });
+  });
+
+  describe("latency limits stop the run itself (US-17)", () => {
+    const quiet = { stopReason: "no-action" as const, toolCalls: [], usage: { inputTokens: 0, outputTokens: 0, usd: 0 }, finalText: "still thinking" };
+
+    it("stops a run that has nothing ready when 15 s pass, and drops it as latency-limit, not as a model failure", async () => {
+      const later: { clock?: FakeClock; signal?: AbortSignal } = {};
+      const { run, clock, lines } = setup({
+        model: (fake) => ({
+          generateJson: fake.generateJson.bind(fake),
+          runAgent: async (_request, signal) => {
+            later.signal = signal;
+            await later.clock?.advance(CONFIG.latency.cardReadyMs + 1);
+            return signal.aborted ? { ok: false, error: { kind: "timeout", retriable: false, message: "aborted" } } : { ok: true, value: quiet };
+          },
+        }),
+      });
+      later.clock = clock;
+      expect(await run({ triggerAt: clock.nowIso() })).toEqual({ kind: "dropped", reason: "latency-limit" });
+      expect(later.signal?.aborted).toBe(true);
+      expect((await lines()).some((l) => l.kind === "agent-run" && l.reason === "latency-limit")).toBe(true);
+    });
+
+    it("gives a run that asks the Builder until 60 s, then stops it", async () => {
+      const later: { clock?: FakeClock } = {};
+      const seen: boolean[] = [];
+      const { run, clock } = setup({
+        verdicts: [{ verdict: "agrees" }],
+        model: (fake) => ({
+          generateJson: fake.generateJson.bind(fake),
+          runAgent: async (request, signal) => {
+            const ask = request.tools.find((t) => t.name === "ask_builder");
+            await ask?.execute({ question: "Who does broadcast skip?", proposedKey: "B. The sender", filePaths: ["src/hub.js"] } as never, signal);
+            await later.clock?.advance(CONFIG.latency.cardReadyMs + 10_000);
+            seen.push(signal.aborted);
+            await later.clock?.advance(CONFIG.latency.builderCheckedCardReadyMs);
+            seen.push(signal.aborted);
+            return { ok: true, value: quiet };
+          },
+        }),
+      });
+      later.clock = clock;
+      expect(await run({ triggerAt: clock.nowIso() })).toEqual({ kind: "dropped", reason: "latency-limit" });
+      expect(seen).toEqual([false, true]);
+    });
+
+    it("leaves a run alone that shows its card in time", async () => {
+      const { run, clock } = setup({ script: { agent: [step([explanationCall()])] } });
+      const outcome = await run({ triggerAt: clock.nowIso() });
+      expect(outcome.kind).toBe("shown");
+      // No latency timer is left behind to fire later.
+      expect(clock.pendingTimerCount()).toBe(0);
+    });
+
+    it("tells the pipeline's Builder check to extend the limit, through the propose context", async () => {
+      const { pipeline, run, clock } = setup({ verdicts: [{ verdict: "agrees" }], script: { agent: [step([mcCall()])] } });
+      const calls: string[] = [];
+      const propose = pipeline.propose.bind(pipeline);
+      pipeline.propose = (proposal, ctx) => {
+        calls.push(typeof ctx.onBuilderCheck);
+        return propose(proposal, ctx);
+      };
+      expect((await run({ triggerAt: clock.nowIso() })).kind).toBe("shown");
+      expect(calls).toEqual(["function"]);
+    });
+  });
+});

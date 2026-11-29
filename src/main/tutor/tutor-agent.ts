@@ -13,7 +13,9 @@
  * - `failed`: the model failed after its retries (US-28).
  *
  * `show_component` applies the fixed teaching-order rules (lesson-order.ts) before C10, so the model
- * can choose again in the same run. Every run is logged as metadata (FR-0.6); the model's own words
+ * can choose again in the same run, and again to C10's one regeneration. The run itself stops at its
+ * latency limit (US-17: 15 s from the trigger, 60 s once a Builder check starts) and is then
+ * `dropped` as `latency-limit`, never a model failure. Every run is logged as metadata (FR-0.6); the model's own words
  * go only to the debug log (NFR-4.2), and the metadata `reason` is a fixed kind.
  */
 import type { Static, TSchema } from "typebox";
@@ -24,9 +26,9 @@ import { fillTemplate } from "../../shared/template";
 import type { CapKind } from "../../shared/schemas";
 import type { EventLog } from "../event-log/event-log";
 import type { RecordSummaryForAgent } from "../learning-record/agent-summary";
-import type { Clock } from "../ports";
+import type { Clock, TimerHandle } from "../ports";
 import { proposalFrom, type CardPipeline, type CardRecord, type DropReason, type ProposedComponent } from "../session/card-pipeline";
-import type { AgentToolSet } from "./agent-tools";
+import { ASK_BUILDER, type AgentToolSet } from "./agent-tools";
 import { lessonOrderProblem } from "./lesson-order";
 import { agentSystemPrompt, buildTriggerMessage } from "./trigger-message";
 import { ZERO_USAGE, type AgentTool, type ModelError, type RunAgentResult, type TutorModel } from "./tutor-model";
@@ -94,18 +96,27 @@ export class TutorAgent {
     const message = buildTriggerMessage(ctx, this.config);
     this.deps.log.logContent("prompt", message);
 
-    const tools = [...this.deps.tools.list(), this.showComponentTool(ctx, triggerAt, signal)];
+    const deadline = this.latencyDeadline(triggerAt, signal);
     let result: Awaited<ReturnType<TutorModel["runAgent"]>>;
     try {
+      const tools = [
+        ...this.deps.tools.list().map((tool) => (tool.name === ASK_BUILDER ? noticingBuilderCheck(tool, deadline.builderCheckStarted) : tool)),
+        this.showComponentTool(ctx, triggerAt, deadline.signal, deadline.builderCheckStarted),
+      ];
       result = await this.deps.model.runAgent(
         { system, message, tools, maxSteps: this.config.agent.stepLimit, timeoutMs: this.config.agent.runTimeoutMs },
-        signal,
+        deadline.signal,
       );
     } catch (cause) {
       result = { ok: false, error: { kind: "server", retriable: false, message: cause instanceof Error ? cause.message : String(cause) } };
+    } finally {
+      deadline.dispose();
     }
 
-    const outcome = this.outcomeOf(result);
+    const outcome = this.outcomeOf(result, deadline.passed());
+    if (outcome.kind === "dropped" && outcome.reason === "latency-limit" && deadline.passed()) {
+      this.deps.log.logEvent("card-dropped", { reason: "latency-limit", ms: this.deps.clock.now() - started });
+    }
     const run = result.ok ? result.value : undefined;
     if (run !== undefined && run.finalText !== "") this.deps.log.logContent("model-output", run.finalText);
     this.deps.log.logRun({
@@ -121,10 +132,12 @@ export class TutorAgent {
     return outcome;
   }
 
-  private outcomeOf(result: Awaited<ReturnType<TutorModel["runAgent"]>>): RunOutcome {
-    if (!result.ok) return result.error.kind === "cap-reached" ? { kind: "cap-reached", cap: "haikuUsd" } : { kind: "failed", error: result.error };
-    const shown = findShowDetails(result.value);
+  private outcomeOf(result: Awaited<ReturnType<TutorModel["runAgent"]>>, latencyPassed: boolean): RunOutcome {
+    const shown = result.ok ? findShowDetails(result.value) : undefined;
     if (shown !== undefined) return shown.kind === "shown" ? { kind: "shown", card: shown.card } : { kind: "dropped", reason: shown.reason };
+    // The latency limit stopped the run (US-17): a dropped card, not a model failure (US-28).
+    if (latencyPassed) return { kind: "dropped", reason: "latency-limit" };
+    if (!result.ok) return result.error.kind === "cap-reached" ? { kind: "cap-reached", cap: "haikuUsd" } : { kind: "failed", error: result.error };
     if (result.value.stopReason === "step-limit") return { kind: "step-limit" };
     const reason = result.value.finalText.trim().slice(0, this.config.agent.maxFinalTextChars);
     return { kind: "nothing-to-teach", reason };
@@ -148,12 +161,82 @@ export class TutorAgent {
     }
   }
 
+  /**
+   * The run's latency limit (US-17), as an abort signal the run uses: a run with nothing ready when
+   * `latency.cardReadyMs` has passed since the trigger is stopped then, not when the model is done.
+   * Once a Builder check starts (ask_builder, or C10's own check) the limit is
+   * `latency.builderCheckedCardReadyMs`. "Within" the limit includes the limit itself, as in C10.
+   * A caller's abort passes through.
+   */
+  private latencyDeadline(triggerAt: Iso, outer: AbortSignal) {
+    const { clock } = this.deps;
+    const latency = this.config.latency;
+    const controller = new AbortController();
+    const start = Date.parse(triggerAt);
+    const elapsed = () => (Number.isFinite(start) ? Math.max(0, clock.now() - start) : 0);
+    let passed = false;
+    let extended = false;
+    let timer: TimerHandle | undefined;
+    const expire = () => {
+      timer = undefined;
+      passed = true;
+      controller.abort();
+    };
+    const arm = (limitMs: number) => {
+      if (timer !== undefined) clock.clearTimeout(timer);
+      timer = undefined;
+      const left = limitMs - elapsed();
+      if (left < 0) expire();
+      else timer = clock.setTimeout(expire, left + 1);
+    };
+    const passOn = () => controller.abort();
+    if (outer.aborted) controller.abort();
+    else outer.addEventListener("abort", passOn, { once: true });
+    arm(latency.cardReadyMs);
+    return {
+      signal: controller.signal,
+      passed: () => passed,
+      builderCheckStarted: () => {
+        if (extended || passed) return;
+        extended = true;
+        arm(latency.builderCheckedCardReadyMs);
+      },
+      dispose: () => {
+        if (timer !== undefined) clock.clearTimeout(timer);
+        timer = undefined;
+        outer.removeEventListener("abort", passOn);
+      },
+    };
+  }
+
+  /** The fixed teaching-order problem with a component, or undefined. Unknown types and concepts are C10's to drop. */
+  private orderProblem(component: { type: string; concept: string; fields: unknown }, ctx: AgentRunContext): string | undefined {
+    const def = this.deps.registry.get(component.type);
+    if (def === undefined || !this.config.concepts.some((c) => c.id === component.concept)) return undefined;
+    const phase = (component.fields as { phase?: unknown } | null)?.phase;
+    return lessonOrderProblem(
+      {
+        type: component.type,
+        concept: component.concept,
+        isExercise: def.isExercise,
+        question: safeAnswerKey(def, component.fields)?.question,
+        predictionPhase: phase === "before" || phase === "after" ? phase : undefined,
+      },
+      {
+        summary: ctx.recordSummary,
+        exercisesAllowed: ctx.turn.exercisesAllowed,
+        triggerKind: ctx.trigger.kind,
+        ...(ctx.trigger.kind === "student-response" && ctx.respondingTo !== undefined ? { followUpConcept: ctx.respondingTo.concept } : {}),
+      },
+      this.config,
+    );
+  }
+
   /** show_component for this run: the registry's union (without excluded types), the order rules, then C10. */
-  private showComponentTool(ctx: AgentRunContext, triggerAt: Iso, runSignal: AbortSignal): AgentTool {
+  private showComponentTool(ctx: AgentRunContext, triggerAt: Iso, runSignal: AbortSignal, onBuilderCheck: () => void): AgentTool {
     const { registry, pipeline } = this.deps;
     const config = this.config;
     const excluded = new Set(config.agent.excludedComponentTypes);
-    const concepts = new Set(config.concepts.map((c) => c.id));
     // One run makes one attempt (US-11): pi ends a run on `terminate` only when every call in the
     // batch asks for it, so a second show_component in the same batch must be refused here.
     let attempted = false;
@@ -164,30 +247,21 @@ export class TutorAgent {
       parameters,
       execute: async (params: Static<TSchema>, signal: AbortSignal) => {
         const component = params as { type: string; concept: string; fields: unknown };
-        const def = registry.get(component.type);
         // An unknown concept goes straight to C10, which drops it (FR-3.1); the order rules don't apply.
-        if (def !== undefined && concepts.has(component.concept)) {
-          const phase = (component.fields as { phase?: unknown } | null)?.phase;
-          const problem = lessonOrderProblem(
-            {
-              type: component.type,
-              concept: component.concept,
-              isExercise: def.isExercise,
-              question: safeAnswerKey(def, component.fields)?.question,
-              predictionPhase: phase === "before" || phase === "after" ? phase : undefined,
-            },
-            { summary: ctx.recordSummary, exercisesAllowed: ctx.turn.exercisesAllowed, triggerKind: ctx.trigger.kind },
-            config,
-          );
-          if (problem !== undefined) return { text: problem, isError: true };
-        }
+        const problem = this.orderProblem(component, ctx);
+        if (problem !== undefined) return { text: problem, isError: true };
         if (attempted) return { text: config.toolMessages.alreadyAttempted, isError: true, endsRun: true };
         attempted = true;
         const proposal = proposalFrom(component);
         const result = await pipeline.propose(proposal, {
           triggerAt,
           signal: signal ?? runSignal,
-          regenerate: (errors) => this.regenerate(proposal, errors, signal ?? runSignal),
+          // The fix must meet the same teaching rules, or it could switch to a new concept or repeat a question.
+          regenerate: async (errors) => {
+            const fixed = await this.regenerate(proposal, errors, signal ?? runSignal);
+            return fixed !== null && this.orderProblem(fixed, ctx) === undefined ? fixed : null;
+          },
+          onBuilderCheck,
         });
         const details: ShowDetails = result.ok ? { kind: "shown", card: result.value } : { kind: "dropped", reason: result.error };
         return {
@@ -216,6 +290,17 @@ export class TutorAgent {
       return null;
     }
   }
+}
+
+/** The same tool, telling the run when a Builder check starts (the 60 s limit, US-17). */
+function noticingBuilderCheck(tool: AgentTool, started: () => void): AgentTool {
+  return {
+    ...tool,
+    execute: (params, signal) => {
+      started();
+      return tool.execute(params, signal);
+    },
+  };
 }
 
 function findShowDetails(run: RunAgentResult): ShowDetails | undefined {

@@ -3,7 +3,9 @@
  *
  * FD rule 7: before each call it reserves a fixed amount from config (`budget.reserveUsd.agentRun`
  * or `.generateJson`); after a success it settles the reservation to the call's actual `usage.usd`;
- * after a failure it releases it. A refused reservation returns `cap-reached` without calling the
+ * after a failure it settles to what the failure reports it spent (`ModelError.usage`, U3
+ * verification: a run that times out after three turns was still billed), or releases it when
+ * nothing was spent. A refused reservation returns `cap-reached` without calling the
  * model, and the ledger announces the cap once. Never throws.
  *
  * The ledger records an actual cost above its reservation (it was spent) and then counts the cap as
@@ -47,6 +49,7 @@ export class BudgetedTutorModel implements TutorModel {
       return err({ kind: "server", retriable: false, message: cause instanceof Error ? cause.message : String(cause) });
     }
     if (result.ok) this.budget.settle(reservation.value, result.value.usage.usd);
+    else if (result.error.usage !== undefined && result.error.usage.usd > 0) this.budget.settle(reservation.value, result.error.usage.usd);
     else this.budget.release(reservation.value);
     return result;
   }

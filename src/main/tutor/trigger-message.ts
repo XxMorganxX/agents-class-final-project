@@ -15,39 +15,42 @@ export function agentSystemPrompt(config: Readonly<PiConfig> = CONFIG): string {
   return fillTemplate(config.prompts.agentSystem, { conceptList });
 }
 
-/** "exercises allowed: yes (2 left this turn)" or "exercises allowed: no (explanations only)". */
-export function describeTurnState(turn: AgentTurnState): string {
-  return turn.exercisesAllowed ? `exercises allowed: yes (${turn.exercisesLeft} left this turn)` : "exercises allowed: no (explanations, diagrams and data graphics only)";
+/** The turn state in config's words (agentText.exercisesAllowed / exercisesNotAllowed). */
+export function describeTurnState(turn: AgentTurnState, config: Readonly<PiConfig> = CONFIG): string {
+  const text = config.agentText;
+  return turn.exercisesAllowed ? fillTemplate(text.exercisesAllowed, { left: String(turn.exercisesLeft) }) : text.exercisesNotAllowed;
 }
 
 /** Whether a trigger message says exercises are allowed (used by the demo model, which reads only the message). */
-export function messageAllowsExercises(message: string): boolean {
-  return message.includes("exercises allowed: yes");
+export function messageAllowsExercises(message: string, config: Readonly<PiConfig> = CONFIG): boolean {
+  return !message.includes(config.agentText.exercisesNotAllowed);
 }
 
 export function describeRecord(summary: RecordSummaryForAgent, config: Readonly<PiConfig> = CONFIG): string {
+  const text = config.agentText;
   const concepts =
     summary.concepts.length === 0
-      ? "No concept has been taught yet this session: every concept is new (diagnose-first)."
-      : `Concepts so far (any concept not listed is new: diagnose-first):\n${summary.concepts.map((c) => `- ${c.concept}: ${c.label}, next: ${c.nextLessonHint}`).join("\n")}`;
+      ? text.noConceptsYet
+      : `${text.conceptsSoFar}\n${summary.concepts.map((c) => `- ${c.concept}: ${c.label}, next: ${c.nextLessonHint}`).join("\n")}`;
   const asked = summary.alreadyAsked.slice(-config.agent.maxAlreadyAskedListed);
   const questions =
     asked.length === 0
-      ? "No question asked yet."
-      : `Already asked or skipped (don't ask these again):\n${asked.map((q) => `- [${q.concept}]${q.skipped ? " (skipped)" : ""} ${q.question.replace(/\s+/g, " ").trim()}`).join("\n")}`;
+      ? text.noQuestionsYet
+      : `${text.alreadyAsked}\n${asked.map((q) => `- [${q.concept}]${q.skipped ? " (skipped)" : ""} ${q.question.replace(/\s+/g, " ").trim()}`).join("\n")}`;
   return `${concepts}\n${questions}`;
 }
 
-export function describeGrade(grade: Grade): string {
+export function describeGrade(grade: Grade, config: Readonly<PiConfig> = CONFIG): string {
+  const text = config.agentText;
   switch (grade.kind) {
     case "right-wrong":
-      return grade.correct ? "right" : `wrong (the right answer is: ${grade.correctAnswer})`;
+      return grade.correct ? text.gradeRight : fillTemplate(text.gradeWrong, { answer: grade.correctAnswer });
     case "checklist":
-      return `${grade.verdict}; hit: ${grade.hit.join("; ") || "none"}; missed: ${grade.missed.join("; ") || "none"}`;
+      return fillTemplate(text.gradeChecklist, { verdict: grade.verdict, hit: grade.hit.join("; ") || text.none, missed: grade.missed.join("; ") || text.none });
     case "prediction":
-      return `prediction ${grade.outcome}`;
+      return fillTemplate(text.gradePrediction, { outcome: grade.outcome });
     case "skipped":
-      return grade.reason === "timeout" ? "skipped (the countdown ran out)" : "skipped";
+      return grade.reason === "timeout" ? text.gradeTimedOut : text.gradeSkipped;
   }
 }
 
@@ -56,19 +59,20 @@ const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0,
 export function buildTriggerMessage(ctx: AgentRunContext, config: Readonly<PiConfig> = CONFIG): string {
   const prompts = config.prompts;
   const recordSummary = describeRecord(ctx.recordSummary, config);
-  const turnState = describeTurnState(ctx.turn);
+  const turnState = describeTurnState(ctx.turn, config);
+  const none = config.agentText.none;
   const trigger = ctx.trigger;
   switch (trigger.kind) {
     case "builder-activity": {
       const max = config.builderEvents.maxEndMessageChars;
       return fillTemplate(prompts.triggerBuilderActivity, {
-        fileChanges: trigger.fileChanges.length === 0 ? "none" : trigger.fileChanges.join(", "),
-        prompts: trigger.prompts.length === 0 ? "none" : trigger.prompts.map((p) => JSON.stringify(cut(p, max))).join("; "),
+        fileChanges: trigger.fileChanges.length === 0 ? none : trigger.fileChanges.join(", "),
+        prompts: trigger.prompts.length === 0 ? none : trigger.prompts.map((p) => JSON.stringify(cut(p, max))).join("; "),
         turnEnded: trigger.turnEnded ? "yes" : "no",
-        endMessages: (trigger.endMessages ?? []).length === 0 ? "none" : (trigger.endMessages ?? []).map((m) => JSON.stringify(cut(m, max))).join("; "),
+        endMessages: (trigger.endMessages ?? []).length === 0 ? none : (trigger.endMessages ?? []).map((m) => JSON.stringify(cut(m, max))).join("; "),
         testRuns:
           trigger.testRuns.length === 0
-            ? "none"
+            ? none
             : trigger.testRuns.map((run) => `\n- ${JSON.stringify(run.command)} exited ${run.exitCode}; last output: ${JSON.stringify(run.output)}`).join(""),
         turnState,
         recordSummary,
@@ -79,9 +83,9 @@ export function buildTriggerMessage(ctx: AgentRunContext, config: Readonly<PiCon
       return fillTemplate(prompts.triggerStudentResponse, {
         cardId: trigger.cardId,
         concept: card?.concept ?? "unknown",
-        grade: describeGrade(trigger.grade),
+        grade: describeGrade(trigger.grade, config),
         nextStep: trigger.nextStep,
-        cardFields: card === undefined ? "(not available)" : JSON.stringify({ type: card.type, fields: card.fields }),
+        cardFields: card === undefined ? config.agentText.notAvailable : JSON.stringify({ type: card.type, fields: card.fields }),
         turnState,
         recordSummary,
       });
@@ -92,7 +96,7 @@ export function buildTriggerMessage(ctx: AgentRunContext, config: Readonly<PiCon
       return fillTemplate(prompts.triggerEndSession, {
         concept,
         conceptTitle: config.concepts.find((c) => c.id === concept)?.title ?? concept,
-        beforeSituation: ctx.beforeSituation ?? "(none recorded)",
+        beforeSituation: ctx.beforeSituation ?? config.agentText.noneRecorded,
         turnState,
         recordSummary,
       });

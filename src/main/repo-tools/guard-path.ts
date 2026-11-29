@@ -26,6 +26,13 @@ function isInside(root: string, path: string): boolean {
   return path === root || path.startsWith(root === "/" ? "/" : `${root}/`);
 }
 
+/** The part of an absolute `requested` path below `root`, as typed (no normalising), or undefined. */
+function partBelow(root: string, requested: string): string | undefined {
+  if (!posix.isAbsolute(requested)) return undefined;
+  const prefix = root.endsWith("/") ? root : `${root}/`;
+  return requested.startsWith(prefix) ? requested.slice(prefix.length) : undefined;
+}
+
 function tryRealpath(realpath: (p: string) => string, path: string): string | undefined {
   try {
     return realpath(path);
@@ -49,7 +56,10 @@ export function guardPath(
   const realRoot = tryRealpath(realpath, repoRoot);
   if (realRoot === undefined) return refuse("not-found");
 
-  if (requested.split("/").some((segment) => isSecretSegment(segment, secretPatterns))) return refuse("secret-file");
+  // The repo's own folder names are the student's choice ("id_card_app"), so only the requested part
+  // below the root is judged; an absolute path elsewhere is judged whole.
+  const requestedPart = partBelow(repoRoot, requested) ?? partBelow(realRoot, requested) ?? requested;
+  if (requestedPart.split("/").some((segment) => isSecretSegment(segment, secretPatterns))) return refuse("secret-file");
 
   const joined = posix.isAbsolute(requested) ? requested : requested === "" ? repoRoot : `${repoRoot}/${requested}`;
   const real = tryRealpath(realpath, joined);

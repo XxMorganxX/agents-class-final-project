@@ -248,3 +248,24 @@ describe("classifyModelError", () => {
     expect(classifyModelError("")).toMatchObject({ kind: "server", retriable: false });
   });
 });
+
+describe("PiTutorModel reports what a failed call spent (U3 verification, US-27)", () => {
+  it("a reply that isn't the schema's JSON still cost its tokens", async () => {
+    const { pi } = await fauxModel([fauxAssistantMessage("I think they got it.")]);
+    const result = await pi.generateJson(Judgement, { system: "s", user: "u", maxTokens: 50 }, signal());
+    expect(result.ok).toBe(false);
+    expect(!result.ok && result.error.usage?.outputTokens).toBeGreaterThan(0);
+  });
+
+  it("a run that times out after a turn reports that turn's tokens", async () => {
+    const read = tool("read", async () => ({ text: "1\texport const hub = new Map();" }));
+    const slow: FauxResponseStep = async () => {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      return fauxAssistantMessage("late");
+    };
+    const { pi } = await fauxModel([fauxAssistantMessage([fauxText("Let me read it."), fauxToolCall("read", { path: "src/hub.js" })]), slow]);
+    const result = await pi.runAgent(agentRequest([read], { timeoutMs: 150 }), signal());
+    expect(result).toEqual({ ok: false, error: expect.objectContaining({ kind: "timeout" }) });
+    expect(!result.ok && result.error.usage?.inputTokens).toBeGreaterThan(0);
+  });
+});

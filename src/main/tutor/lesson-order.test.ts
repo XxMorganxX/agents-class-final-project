@@ -79,3 +79,22 @@ describe("lessonOrderProblem", () => {
     );
   });
 });
+
+describe("lessonOrderProblem during a recovery (U3 verification, FR-4.3)", () => {
+  const afterMiss = summary({ broadcast: "explain-first" });
+
+  it("lets a drill-down or retest ask on the concept it is recovering, right after the miss", () => {
+    expect(lessonOrderProblem(candidate(), context({ summary: afterMiss, triggerKind: "student-response", followUpConcept: "broadcast" }))).toBeUndefined();
+  });
+
+  it("still explains first when a student-response run turns to a different missed concept", () => {
+    const missedBoth = summary({ broadcast: "explain-first", "connection-registry": "explain-first" });
+    const other = candidate({ concept: "connection-registry" });
+    expect(lessonOrderProblem(other, context({ summary: missedBoth, triggerKind: "student-response", followUpConcept: "broadcast" }))).toContain("connection-registry");
+  });
+
+  it("still refuses a repeat during a drill-down", () => {
+    const asked = summary({ broadcast: "explain-first" }, [{ concept: "broadcast", question: "Who does broadcast skip?" }]);
+    expect(lessonOrderProblem(candidate(), context({ summary: asked, triggerKind: "student-response", followUpConcept: "broadcast" }))).toBe(CONFIG.prompts.refuseRepeat);
+  });
+});
