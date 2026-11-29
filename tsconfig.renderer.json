@@ -11,7 +11,9 @@
     "src/renderer/**/*.tsx",
     "src/shared/**/*.ts",
     "src/components/**/schema.ts",
-    "src/components/**/Card.tsx"
+    "src/components/**/Card.tsx",
+    "src/components/registry/definition.ts",
+    "src/components/registry/CardRegistry.tsx"
   ],
   "exclude": ["**/*.test.ts", "**/*.test.tsx"]
 }

@@ -1,6 +1,8 @@
 import { userInfo } from "node:os";
 import { describe, expect, it } from "vitest";
 import { FakeBuilderBridge, FakeClock, FakeTutorModel, InMemoryFileSystem, RecordedSpawns } from "../../test/fakes";
+import { testFlashcardType } from "../../test/fakes/test-component-type";
+import { FIXTURE_REPO_ROOT, recordedSession, recordedTranscript, recordedTranscriptPath, synthetic } from "../../test/fixtures/hooks";
 import { CONFIG, type PiConfig } from "../shared/config";
 import { createApp, defaultAppDataDir, defaultSettingsPath, describeStartupError, resolvePorts, type AppOverrides } from "./app";
 import { NodeFileSystem, nodeSpawn, systemClock } from "./ports";
@@ -99,6 +101,86 @@ describe("createApp", () => {
     await app.start();
     await app.stop();
     expect(await app.start()).toEqual({ ok: false, error: { kind: "stopped" } });
+  });
+});
+
+describe("createApp shared core (U1b wiring)", () => {
+  async function started(overrides: Omit<AppOverrides, "fs" | "spawn"> = {}) {
+    const options = fakes({ repoRoot: FIXTURE_REPO_ROOT, ...overrides });
+    await options.fs.mkdir("/home/student/.claude/projects/-home-student-chat-app");
+    await options.fs.writeFile(recordedTranscriptPath(), recordedTranscript());
+    await options.fs.mkdir(FIXTURE_REPO_ROOT);
+    const seededWrites = options.fs.writes.length;
+    const app = createApp(options);
+    expect((await app.start()).ok).toBe(true);
+    const lines = async () => {
+      await app.core.log.flush();
+      return (await options.fs.readText(`/appdata/Pi/${CONFIG.eventLog.fileName}`)).trim().split("\n").map((l) => JSON.parse(l) as Record<string, unknown>);
+    };
+    return { app, options, lines, appWrites: () => options.fs.writes.slice(seededWrites).map((w) => w.path) };
+  }
+
+  it("isn't available before start, so nothing is built from an unchecked config", () => {
+    expect(() => createApp(fakes()).core).toThrow(/start/);
+  });
+
+  it("builds no core when the config is invalid", async () => {
+    const app = createApp(fakes({ config: invalidConfig((c) => (c.caps.haikuUsd = -1)) }));
+    await app.start();
+    expect(() => app.core).toThrow(/start/);
+  });
+
+  it("every recorded fixture goes through C8 to a typed event or a logged ignore", async () => {
+    const { app, lines } = await started();
+    const seen: string[] = [];
+    app.core.hookIntake.onEvent((event) => seen.push(event.kind));
+    for (const payload of [...recordedSession(), synthetic.promptFromOtherRepo()]) await app.core.hookIntake.accept(payload);
+    expect(seen).toEqual(["prompt-sent", "file-changed", "file-changed", "file-changed", "file-changed", "turn-ended"]);
+    const logged = await lines();
+    expect(logged.filter((l) => l.kind === "hook-ignored").map((l) => l.reason)).toEqual(["irrelevant-tool", "outside-repo"]);
+    for (const line of logged) expect(line.at).toBe("2026-11-29T12:00:00.000Z");
+  });
+
+  it("ignores hook events until a repo is chosen", async () => {
+    const { app } = await started({ repoRoot: undefined });
+    const [first] = recordedSession();
+    expect(await app.core.hookIntake.accept(first)).toEqual({ kind: "ignored", reason: "no-repo" });
+  });
+
+  it("gives the ledger the config caps and logs a cap the moment it is reached", async () => {
+    const { app, lines } = await started({ config: invalidConfig((c) => (c.caps.videos = 0)) });
+    expect(app.core.ledger.snapshot().limits).toEqual({ haikuUsd: 0.25, builderCalls: 15, videos: 0 });
+    expect(app.core.ledger.tryReserve("videos", 1).ok).toBe(false);
+    expect((await lines()).filter((l) => l.kind === "cap-reached")).toEqual([{ at: "2026-11-29T12:00:00.000Z", kind: "cap-reached", cap: "videos" }]);
+  });
+
+  it("starts with an empty component registry that later units fill", async () => {
+    const { app } = await started();
+    expect(app.core.registry.list()).toEqual([]);
+    app.core.registry.register(testFlashcardType());
+    expect(app.core.registry.list()).toEqual(["test-flashcard"]);
+  });
+
+  it("writes the log only inside the app-data folder, never in the repo", async () => {
+    const { app, appWrites } = await started();
+    for (const payload of recordedSession()) await app.core.hookIntake.accept(payload);
+    await app.stop();
+    expect(appWrites().length).toBeGreaterThan(1);
+    for (const path of appWrites()) expect(path === "/appdata/Pi" || path.startsWith("/appdata/Pi/"), path).toBe(true);
+  });
+
+  it("flushes the log on stop", async () => {
+    const { app, options } = await started();
+    app.core.log.logEvent("before-stop", {});
+    await app.stop();
+    expect(await options.fs.readText(`/appdata/Pi/${CONFIG.eventLog.fileName}`)).toMatch(/before-stop/);
+  });
+
+  it("keeps debug content off by default", async () => {
+    const { app, options } = await started();
+    app.core.log.logContent("student-answer", "a secret answer");
+    await app.stop();
+    expect(await options.fs.stat(`/appdata/Pi/${CONFIG.eventLog.debugFileName}`)).toBeUndefined();
   });
 });
 

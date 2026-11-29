@@ -1,0 +1,25 @@
+{
+  "session_id": "201e2651-d11c-459a-8da4-b722941f16c3",
+  "transcript_path": "/home/student/.claude/projects/-home-student-chat-app/201e2651-d11c-459a-8da4-b722941f16c3.jsonl",
+  "cwd": "/home/student/chat-app",
+  "prompt_id": "0d0b3bbb-3648-4941-a9e3-ed85b11fe82b",
+  "permission_mode": "acceptEdits",
+  "effort": {
+    "level": "medium"
+  },
+  "hook_event_name": "PostToolUse",
+  "tool_name": "Bash",
+  "tool_input": {
+    "command": "node --test add.test.js",
+    "description": "Run add.test.js with node test runner"
+  },
+  "tool_response": {
+    "stdout": "✔ add(2,3) equals 5 (0.306125ms)\nℹ tests 1\nℹ suites 0\nℹ pass 1\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 34.729167",
+    "stderr": "",
+    "interrupted": false,
+    "isImage": false,
+    "noOutputExpected": false
+  },
+  "tool_use_id": "toolu_01AWxMdTTytVnYmaacb6mANy",
+  "duration_ms": 119
+}

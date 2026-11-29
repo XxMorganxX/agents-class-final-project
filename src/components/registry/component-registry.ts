@@ -1,0 +1,94 @@
+/**
+ * C3 Component Registry, main half: the one place in main that knows which lesson component types
+ * exist (FR-2.2, FR-2.6). It validates fields and responses and builds the `show_component` parameter
+ * schema as a union of every registered type (Q4 A).
+ *
+ * The union is rebuilt on every call, so a type added or removed (the video plug-in's seam) shows up
+ * in the next agent session (analysis 8).
+ */
+import { Type, type TSchema } from "typebox";
+import { err, type Result } from "../../shared/result";
+import { check, ConceptId, type CodeSnapshot, type ComponentType as ComponentTypeName, type Grade, type SchemaError } from "../../shared/schemas";
+import type { ModelError, TutorModel } from "../../main/tutor/tutor-model";
+import { assertUsableDefinition, type ComponentTypeDefinition } from "./definition";
+
+export type { AnswerKey, ComponentTypeDefinition } from "./definition";
+
+export interface GradeInput<F, R> {
+  readonly fields: F;
+  readonly response: R;
+  readonly snapshot?: CodeSnapshot;
+  readonly model: TutorModel;
+  readonly signal: AbortSignal;
+}
+
+/**
+ * Why a grade couldn't be given. `model-failed` keeps the answer and lets C9 retry (US-19);
+ * `invalid-response` is a response that slipped past validation.
+ */
+export type GradeError =
+  | { readonly kind: "model-failed"; readonly error: ModelError }
+  | { readonly kind: "invalid-response"; readonly problems: readonly SchemaError[] };
+
+export interface MainComponentType<F = unknown, R = unknown> extends ComponentTypeDefinition<F, R> {
+  grade?(input: GradeInput<F, R>): Promise<Result<Grade, GradeError>>;
+}
+
+// The registry stores definitions of every field and response type side by side, so it can't keep
+// their type parameters. Callers narrow by checking fields and responses first.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type AnyComponentType = MainComponentType<any, any>;
+
+export class ComponentRegistry {
+  private readonly types = new Map<ComponentTypeName, AnyComponentType>();
+
+  /** Throws on a duplicate type or a definition that can't work (programmer errors). */
+  register(def: AnyComponentType): void {
+    assertUsableDefinition(def);
+    if (this.types.has(def.type)) throw new Error(`Component type "${def.type}" is already registered`);
+    this.types.set(def.type, def);
+  }
+
+  /** Used by the video plug-in's deactivate. Removing a type that isn't there is not an error. */
+  unregister(type: ComponentTypeName): void {
+    this.types.delete(type);
+  }
+
+  get(type: ComponentTypeName): AnyComponentType | undefined {
+    return this.types.get(type);
+  }
+
+  /** Registered type names, in registration order. */
+  list(): ComponentTypeName[] {
+    return [...this.types.keys()];
+  }
+
+  validateFields(type: ComponentTypeName, fields: unknown): Result<unknown, SchemaError[]> {
+    const def = this.types.get(type);
+    if (def === undefined) return notRegistered();
+    return check(def.fields, fields);
+  }
+
+  validateResponse(type: ComponentTypeName, response: unknown): Result<unknown, SchemaError[]> {
+    const def = this.types.get(type);
+    if (def === undefined) return notRegistered();
+    if (def.response === null) return err([{ path: "", message: `${type} is display-only and takes no response` }]);
+    return check(def.response, response);
+  }
+
+  /**
+   * The `show_component` tool's parameters: `{ type, concept, fields }`, one variant per registered
+   * type, so the agent can only propose registered types (US-12, US-13). C10 still checks concept
+   * ids against config and fields again, because a provider may not enforce the schema.
+   */
+  showComponentSchema(): TSchema {
+    const variants = [...this.types.values()].map((def) =>
+      Type.Object({ type: Type.Literal(def.type), concept: ConceptId, fields: def.fields }, { additionalProperties: false }),
+    );
+    return Type.Union(variants);
+  }
+}
+
+function notRegistered(): Result<never, SchemaError[]> {
+  return err([{ path: "type", message: "is not a registered component type" }]);
+}

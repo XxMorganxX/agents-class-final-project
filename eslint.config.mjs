@@ -57,6 +57,19 @@ const P = {
   renderer: { regex: "(^|/)renderer(/|$)", message: "Main-process code never imports renderer code (dependency rule 2)." },
   grader: { regex: "(^|/)grader(\\.ts)?$", message: "Graders run in main only; the window never imports grader.ts (dependency rule 2)." },
   card: { regex: "(^|/)Card(\\.tsx)?$", message: "Main never imports Card.tsx (dependency rule 2)." },
+  cardRegistry: { regex: "(^|/)CardRegistry(\\.tsx)?$", message: "Main never imports the renderer half of the registry (dependency rule 2)." },
+  registryMain: { regex: "(^|/)component-registry(\\.ts)?$", message: "The main half of the registry holds graders and the TutorModel; only main imports it (dependency rule 2)." },
+  // Dependency rule 2 is an allowlist: the window may import only shared code, components/*/schema.ts,
+  // components/*/Card.tsx, the registry's contract and renderer half, and its own files. These two
+  // patterns close everything else under src/components/; main, preload and the video plug-in are closed by their own patterns.
+  componentFiles: {
+    regex: "(^|/)components/(?!registry/)[^/]+/(?!(schema(\\.ts)?|Card(\\.tsx)?)$)[^/]+$",
+    message: "From a component folder the window may import only schema.ts and Card.tsx (dependency rule 2).",
+  },
+  registryFiles: {
+    regex: "(^|/)components/registry/(?!(definition(\\.ts)?|CardRegistry(\\.tsx)?)$)[^/]+$",
+    message: "From the registry the window may import only definition.ts and CardRegistry.tsx (dependency rule 2).",
+  },
   react: { regex: "^react(-dom)?(/.*)?$", message: "React belongs to the renderer." },
   node: { regex: `^(node:.*|(${NODE_BUILTINS})(/.*)?)$`, message: "No Node built-ins here: this code runs in the sandboxed window or in every process." },
   electron: { regex: "^electron(/.*)?$", message: "No Electron here: this code is shared by every process." },
@@ -106,13 +119,13 @@ export default tseslint.config(
     },
   },
   {
-    files: ["src/main/**", "src/components/**/grader.ts"],
-    rules: { "no-restricted-imports": restrict(P.piSdk, P.videoPlugin, P.card, P.react, P.renderer, P.childProcess) },
+    files: ["src/main/**", "src/components/**/grader.ts", "src/components/registry/component-registry.ts"],
+    rules: { "no-restricted-imports": restrict(P.piSdk, P.videoPlugin, P.card, P.cardRegistry, P.react, P.renderer, P.childProcess) },
   },
   {
     // The composition root alone may load the video plug-in (Q15 A).
     files: ["src/main/app.ts"],
-    rules: { "no-restricted-imports": restrict(P.piSdk, P.card, P.react, P.renderer, P.childProcess) },
+    rules: { "no-restricted-imports": restrict(P.piSdk, P.card, P.cardRegistry, P.react, P.renderer, P.childProcess) },
   },
   {
     // The only file that may import the pi SDK (tech-env §6, C12).
@@ -125,20 +138,22 @@ export default tseslint.config(
     rules: { "no-restricted-imports": restrict(P.piSdk, P.videoPlugin, P.card, P.react, P.renderer) },
   },
   {
-    files: ["src/renderer/**", "src/components/**/Card.tsx"],
+    files: ["src/renderer/**", "src/components/**/Card.tsx", "src/components/registry/CardRegistry.tsx"],
     languageOptions: { globals: { ...globals.browser } },
-    rules: { "no-restricted-imports": restrict(P.piSdk, P.videoPlugin, P.main, P.preload, P.grader, P.node, P.electron) },
+    rules: {
+      "no-restricted-imports": restrict(P.piSdk, P.videoPlugin, P.main, P.preload, P.grader, P.registryMain, P.componentFiles, P.registryFiles, P.node, P.electron),
+    },
   },
   {
-    files: ["src/shared/**", "src/components/**/schema.ts"],
+    files: ["src/shared/**", "src/components/**/schema.ts", "src/components/registry/definition.ts"],
     rules: {
-      "no-restricted-imports": restrict(P.piSdk, P.videoPlugin, P.main, P.preload, P.renderer, P.grader, P.card, P.react, P.node, P.electron),
+      "no-restricted-imports": restrict(P.piSdk, P.videoPlugin, P.main, P.preload, P.renderer, P.grader, P.card, P.cardRegistry, P.registryMain, P.react, P.node, P.electron),
     },
   },
   {
     files: ["src/preload/**"],
     languageOptions: { globals: { ...globals.browser } },
-    rules: { "no-restricted-imports": restrict(P.piSdk, P.videoPlugin, P.main, P.renderer, P.grader, P.card, P.react, P.node) },
+    rules: { "no-restricted-imports": restrict(P.piSdk, P.videoPlugin, P.main, P.renderer, P.grader, P.card, P.cardRegistry, P.registryMain, P.react, P.node) },
   },
   {
     files: ["src/plugins/video/**"],

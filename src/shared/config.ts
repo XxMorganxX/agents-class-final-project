@@ -141,9 +141,30 @@ export const PiConfigSchema = Section({
     entryTimeoutSeconds: PositiveCount,
     postToolUseMatcher: NonEmpty,
   }),
+  /** C17 (NFR-4). Metadata goes to `fileName`; prompts, model output and answers go to `debugFileName`, only in debug mode. */
   eventLog: Section({
     fileName: NonEmpty,
+    debugFileName: NonEmpty,
     debugByDefault: Type.Boolean(),
+    /** Longest string a metadata field may hold; longer ones are cut, so a stray content string can't fill the log. */
+    maxMetaStringChars: PositiveCount,
+  }),
+  /** C8: what Pi takes from Claude Code's hook payloads and transcript (FR-1.5). */
+  builderEvents: Section({
+    /** Regular expression sources. A Bash command matching any of them counts as a test run. */
+    testCommandPatterns: Type.Array(NonEmpty, { minItems: 1 }),
+    maxEndMessageChars: PositiveCount,
+    /** A test run's output keeps its last characters, where test runners print the summary. */
+    maxTestOutputChars: PositiveCount,
+    /** Only the last runs of a turn are kept. */
+    maxTestRunsPerTurn: PositiveCount,
+    /** A larger transcript isn't read; the turn then has its end message from the Stop payload and no test runs. */
+    maxTranscriptBytes: PositiveCount,
+  }),
+  /** Renderer-side card limits (C3 renderer half). */
+  cards: Section({
+    /** The plain-text fallback card shows at most this much of an unknown card's fields. */
+    fallbackFieldsMaxChars: PositiveCount,
   }),
   /** Folder and file names under the user's home folder (the main process joins them to HOME). */
   paths: Section({
@@ -355,7 +376,22 @@ const VALUES: PiConfig = {
     entryTimeoutSeconds: 1,
     postToolUseMatcher: "Edit|Write|MultiEdit",
   },
-  eventLog: { fileName: "events.jsonl", debugByDefault: false },
+  eventLog: { fileName: "events.jsonl", debugFileName: "debug-content.jsonl", debugByDefault: false, maxMetaStringChars: 200 },
+  builderEvents: {
+    testCommandPatterns: [
+      "\\b(npm|pnpm|yarn|bun)\\s+(run\\s+)?test\\b",
+      "\\b(npx|pnpm\\s+exec|bunx)\\s+(vitest|jest|mocha|playwright\\s+test)\\b",
+      "(^|[\\s;&|(])(vitest|jest|mocha|pytest|tox)(\\s|$)",
+      "\\bnode\\b[^;&|]*\\s--test\\b",
+      "\\bpython3?\\s+-m\\s+(pytest|unittest)\\b",
+      "\\b(go|cargo|dotnet|mvn|gradle)\\s+test\\b",
+    ],
+    maxEndMessageChars: 4_000,
+    maxTestOutputChars: 4_000,
+    maxTestRunsPerTurn: 10,
+    maxTranscriptBytes: 50_000_000,
+  },
+  cards: { fallbackFieldsMaxChars: 2_000 },
   paths: { appDataDirName: ".pi-sidecar", claudeSettingsFile: [".claude", "settings.json"] },
   builder: { command: "claude", allowedTools: "Read,Grep,Glob", permissionMode: "dontAsk", outputFormat: "json" },
   repoTools: {
@@ -448,6 +484,16 @@ export function validateConfig(config: unknown): Result<PiConfig, ConfigProblem[
       message: "must be shorter than hookInstaller.entryTimeoutSeconds, so the hook script always exits on its own (US-07)",
     });
   }
+  if (value.eventLog.debugFileName === value.eventLog.fileName) {
+    problems.push({ path: "eventLog.debugFileName", message: "must differ from eventLog.fileName, so content never mixes into the metadata log" });
+  }
+  value.builderEvents.testCommandPatterns.forEach((source, index) => {
+    try {
+      new RegExp(source);
+    } catch {
+      problems.push({ path: `builderEvents.testCommandPatterns.${index}`, message: "is not a valid regular expression" });
+    }
+  });
   for (const [min, size] of [
     ["minWidth", "width"],
     ["minHeight", "height"],

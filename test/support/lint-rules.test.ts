@@ -64,6 +64,30 @@ describe("process boundaries (dependency rule 2)", () => {
     await expectBlocked("src/components/prediction/schema.ts", 'import { readFile } from "node:fs/promises";\nexport const x = readFile;\n');
   });
 
+  it("lets the window import only schema.ts and Card.tsx from a component folder (allowlist)", async () => {
+    await expectBlocked("src/renderer/Feed.tsx", 'import { helper } from "../components/multiple-choice/helpers";\nexport const x = helper;\n');
+    await expectBlocked("src/renderer/Feed.tsx", 'import { grade } from "../components/written-response/grader.ts";\nexport const x = grade;\n');
+    await expectAllowed("src/renderer/Feed.tsx", 'import { Fields } from "../components/written-response/schema.ts";\nexport const x = Fields;\n');
+  });
+
+  it("lets the window import the registry's contract and renderer half, never its main half (U1b)", async () => {
+    await expectBlocked("src/renderer/Feed.tsx", 'import { ComponentRegistry } from "../components/registry/component-registry";\nexport const x = ComponentRegistry;\n');
+    await expectBlocked("src/components/registry/CardRegistry.tsx", 'import { ComponentRegistry } from "./component-registry";\nexport const x = ComponentRegistry;\n');
+    await expectBlocked("src/components/registry/CardRegistry.tsx", 'import { readFile } from "node:fs";\nexport const x = readFile;\n');
+    await expectAllowed("src/renderer/Feed.tsx", 'import { CardRegistry } from "../components/registry/CardRegistry";\nexport const x = CardRegistry;\n');
+    await expectAllowed("src/renderer/Feed.tsx", 'import type { AnswerKey } from "../components/registry/definition";\nexport type X = AnswerKey;\n');
+  });
+
+  it("keeps the registry's main half away from React and cards, and its contract process-neutral (U1b)", async () => {
+    await expectBlocked("src/main/app.ts", 'import { CardRegistry } from "../components/registry/CardRegistry";\nexport const x = CardRegistry;\n');
+    await expectBlocked("src/components/registry/component-registry.ts", 'import { useState } from "react";\nexport const x = useState;\n');
+    await expectBlocked("src/components/registry/component-registry.ts", 'import { CardRegistry } from "./CardRegistry";\nexport const x = CardRegistry;\n');
+    await expectBlocked("src/components/registry/definition.ts", 'import type { TutorModel } from "../../main/tutor/tutor-model";\nexport type X = TutorModel;\n');
+    await expectBlocked("src/components/prediction/schema.ts", 'import { ComponentRegistry } from "../registry/component-registry";\nexport const x = ComponentRegistry;\n');
+    await expectAllowed("src/components/prediction/schema.ts", 'import type { ComponentTypeDefinition } from "../registry/definition";\nexport type X = ComponentTypeDefinition;\n');
+    await expectAllowed("src/components/registry/component-registry.ts", 'import type { TutorModel } from "../../main/tutor/tutor-model";\nexport type X = TutorModel;\n');
+  });
+
   it("keeps preload away from main and renderer code", async () => {
     await expectBlocked("src/preload/preload.ts", 'import { createApp } from "../main/app";\nexport const x = createApp;\n');
     await expectAllowed("src/preload/preload.ts", 'import { contextBridge } from "electron";\nimport { IPC_EVENT_CHANNELS } from "../shared/schemas";\nexport const x = [contextBridge, IPC_EVENT_CHANNELS];\n');

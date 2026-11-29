@@ -63,6 +63,22 @@ describe("CONFIG", () => {
     );
   });
 
+  it("holds the event log's file names and keeps debug content off by default (US-32)", () => {
+    expect(CONFIG.eventLog).toMatchObject({ fileName: "events.jsonl", debugFileName: "debug-content.jsonl", debugByDefault: false });
+    expect(CONFIG.eventLog.fileName).not.toBe(CONFIG.eventLog.debugFileName);
+  });
+
+  it("holds the Builder-event limits and recognises common test commands (C8)", () => {
+    const patterns = CONFIG.builderEvents.testCommandPatterns.map((source) => new RegExp(source));
+    const isTest = (command: string) => patterns.some((p) => p.test(command));
+    for (const command of ["npm test", "npm run test", "npx vitest run", "node --test add.test.js", "pytest -q", "go test ./...", "cargo test"]) {
+      expect(isTest(command), command).toBe(true);
+    }
+    for (const command of ["ls -la", "cat jest.config.js", "npm install", "git status"]) {
+      expect(isTest(command), command).toBe(false);
+    }
+  });
+
   it("keeps videos off by default", () => {
     expect(CONFIG.video.enabledByDefault).toBe(false);
   });
@@ -166,6 +182,16 @@ describe("validateConfig", () => {
       }),
     );
     expect(paths).toEqual(expect.arrayContaining(["window.minWidth", "window.minHeight"]));
+  });
+
+  it("rejects a test-command pattern that isn't a valid regular expression, and names it (C8)", () => {
+    expect(problemPaths(withChange((c) => (c.builderEvents.testCommandPatterns = ["\\bnpm test", "(unclosed"])))).toEqual([
+      "builderEvents.testCommandPatterns.1",
+    ]);
+  });
+
+  it("rejects an event log whose debug file is the metadata file, so content never mixes into the metadata log (US-32)", () => {
+    expect(problemPaths(withChange((c) => (c.eventLog.debugFileName = c.eventLog.fileName)))).toContain("eventLog.debugFileName");
   });
 
   it("names the exact path of any numeric value set negative (US-33, every tunable)", () => {

@@ -6,6 +6,7 @@
   --pi-line: #bdb5e6;
   --pi-muted: #544e73;
   --pi-card: #ffffff;
+  --pi-code-bg: #f3f1fc;
   --pi-font-heading: "Bricolage Grotesque", sans-serif;
   --pi-font-body: "DM Sans", sans-serif;
   --pi-font-code: "JetBrains Mono", monospace;
@@ -27,3 +28,8 @@ h3, p { margin: 0; }
 .card h3 { font: 600 24px/30px var(--pi-font-heading); }
 .meta { font-size: 13px; color: var(--pi-muted); }
 .foot { display: flex; justify-content: space-between; font-size: 13px; font-weight: 500; color: var(--pi-muted); padding: 0 6px; }
+
+/* Shared card parts from the Focus deck mock-up (U1b: used by the fallback card; U4 cards reuse them). */
+.tag { align-self: flex-start; background: var(--pi-accent); color: #fff; border-radius: 999px; padding: 3px 12px; font-size: 12px; font-weight: 600; }
+pre { margin: 0; font: 11px/17px var(--pi-font-code); background: var(--pi-code-bg); border-radius: 12px; padding: 12px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.big { margin-top: auto; background: var(--pi-ink); color: #fff; border: 0; border-radius: 16px; padding: 15px; font: 600 16px/22px var(--pi-font-body); text-align: center; cursor: pointer; }

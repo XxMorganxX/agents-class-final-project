@@ -1,8 +1,9 @@
 /**
  * Claude Code hook payloads (FR-1.5, US-06). Only the fields Pi uses are required; extra fields are
  * allowed so a newer Claude Code payload isn't rejected. The shapes follow the documented hook input
- * (common fields session_id, transcript_path, cwd, hook_event_name). Real payloads are not recorded yet
- * (tasks/spike-prototype.md, Risks).
+ * (common fields session_id, transcript_path, cwd, hook_event_name). Real Claude Code 2.1.332 payloads are
+ * recorded in test/fixtures/hooks/recorded/ (U1b); they also carry prompt_id, effort, tool_use_id,
+ * duration_ms, background_tasks and session_crons, which Pi ignores.
  */
 import { Type, type Static } from "typebox";
 
@@ -28,6 +29,8 @@ export const StopPayload = Type.Object({
   /** readTurnDetails reads the end-of-turn message and test runs from here. */
   transcript_path: Type.String({ minLength: 1 }),
   stop_hook_active: Type.Optional(Type.Boolean()),
+  /** Claude's end-of-turn text. Present in Claude Code 2.1.332 (recorded); older versions leave it out. */
+  last_assistant_message: Type.Optional(Type.String()),
 });
 export type StopPayload = Static<typeof StopPayload>;
 
