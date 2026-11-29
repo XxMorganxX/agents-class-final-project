@@ -3,7 +3,8 @@
  * videos, with reserve-before-spend accounting.
  *
  * - `tryReserve` fails exactly when settled use + pending reservations + the amount would exceed the
- *   cap. So when every call costs at most what it reserved, the ledger never goes over a cap.
+ *   cap, or the cap was already reached. So when every call costs at most what it reserved, the
+ *   ledger never goes over a cap, and nothing more is spent on a cap once it has been announced.
  * - `settle` charges the actual amount; `release` frees a reservation whose call never happened. A
  *   reservation the ledger didn't issue, or one already settled or released, is ignored, so one call
  *   is never counted twice. The ledger keeps its own copy of each pending amount.
@@ -41,11 +42,15 @@ export class BudgetLedger {
   private readonly listeners = new Set<(cap: CapKind) => void>();
   private nextId = 1;
 
-  constructor(private readonly limits: Readonly<Record<CapKind, number>>) {
+  private readonly limits: Readonly<Record<CapKind, number>>;
+
+  constructor(limits: Readonly<Record<CapKind, number>>) {
     for (const cap of CAP_KINDS) {
       const limit = limits[cap];
       if (typeof limit !== "number" || !Number.isFinite(limit) || limit < 0) throw new RangeError(`Cap ${cap} must be a finite number >= 0, got ${String(limit)}`);
     }
+    // Own copy: a caller changing its object later must not change what the snapshot reports.
+    this.limits = Object.freeze({ haikuUsd: limits.haikuUsd, builderCalls: limits.builderCalls, videos: limits.videos });
     this.limitUnits = { haikuUsd: toUnits("haikuUsd", limits.haikuUsd), builderCalls: toUnits("builderCalls", limits.builderCalls), videos: toUnits("videos", limits.videos) };
   }
 
@@ -53,7 +58,9 @@ export class BudgetLedger {
   tryReserve(cap: CapKind, amount: number): Result<Reservation, { capReached: CapKind }> {
     assertAmount(cap, amount);
     const units = toUnits(cap, amount);
-    if (this.usedUnits[cap] + this.pendingUnits(cap) + units > this.limitUnits[cap]) {
+    // Once a cap is reached it stays closed, even for a smaller amount that would still fit, so nothing
+    // more is spent after the cap notice (US-27).
+    if (this.reached.has(cap) || this.usedUnits[cap] + this.pendingUnits(cap) + units > this.limitUnits[cap]) {
       this.markReached(cap);
       return err({ capReached: cap });
     }
@@ -118,6 +125,8 @@ export class BudgetLedger {
 }
 
 function assertAmount(cap: CapKind, amount: number): void {
+  // An untracked cap would compare NaN with NaN, which never refuses.
+  if (!CAP_KINDS.includes(cap)) throw new RangeError(`Unknown cap ${String(cap)}`);
   if (typeof amount !== "number" || !Number.isFinite(amount) || amount < 0) throw new RangeError(`A ${cap} reservation must be a finite amount >= 0, got ${String(amount)}`);
   if (UNITS[cap] === 1 && !Number.isInteger(amount)) throw new RangeError(`A ${cap} reservation must be a whole number, got ${amount}`);
 }

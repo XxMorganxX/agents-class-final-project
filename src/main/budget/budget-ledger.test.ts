@@ -21,6 +21,22 @@ describe("BudgetLedger caps (US-27)", () => {
   });
 });
 
+describe("BudgetLedger limits are fixed at construction", () => {
+  it("keeps its own copy of the limits, so a caller changing its object later changes neither the snapshot nor the accounting", () => {
+    const limits = { ...LIMITS, videos: 1 };
+    const ledger = new BudgetLedger(limits);
+    limits.videos = 99;
+    expect(ledger.snapshot().limits.videos).toBe(1);
+    expect(ledger.tryReserve("videos", 1).ok).toBe(true);
+    expect(ledger.tryReserve("videos", 1).ok).toBe(false);
+  });
+
+  it("refuses a cap kind it doesn't track (programmer error), instead of granting an unbounded reservation", () => {
+    const ledger = new BudgetLedger(LIMITS);
+    expect(() => ledger.tryReserve("tokens" as CapKind, 1)).toThrow(/tokens/);
+  });
+});
+
 describe("BudgetLedger reserve and settle", () => {
   it("allows exactly 15 Builder calls, then refuses the 16th", () => {
     const ledger = new BudgetLedger(LIMITS);
@@ -104,6 +120,25 @@ describe("BudgetLedger reserve and settle", () => {
   });
 });
 
+describe("BudgetLedger once a cap is reached (US-27)", () => {
+  it("refuses every later reservation on that cap, even one that would still fit, so no more Haiku is spent after the notice", () => {
+    const ledger = new BudgetLedger(LIMITS);
+    const big = ledger.tryReserve("haikuUsd", 0.245);
+    if (big.ok) ledger.settle(big.value, 0.245);
+    // An agent run's reservation no longer fits: the cap is reached and announced.
+    expect(ledger.tryReserve("haikuUsd", CONFIG.budget.reserveUsd.agentRun).ok).toBe(false);
+    // A grading call's smaller reservation would fit under $0.25, but the cap has been announced.
+    expect(ledger.tryReserve("haikuUsd", CONFIG.budget.reserveUsd.generateJson)).toEqual({ ok: false, error: { capReached: "haikuUsd" } });
+    expect(ledger.snapshot().used.haikuUsd).toBeCloseTo(0.245, 9);
+  });
+
+  it("leaves the other caps open", () => {
+    const ledger = new BudgetLedger({ ...LIMITS, videos: 0 });
+    expect(ledger.tryReserve("videos", 1).ok).toBe(false);
+    expect(ledger.tryReserve("builderCalls", 1).ok).toBe(true);
+  });
+});
+
 describe("BudgetLedger.onCapReached", () => {
   it("fires once when a reservation is refused, and not again", () => {
     const ledger = new BudgetLedger({ ...LIMITS, videos: 0 });
@@ -163,18 +198,20 @@ const opArb: fc.Arbitrary<Op> = fc.oneof(
 const limitsArb = fc.record({ haikuUsd: fc.double({ min: 0, max: 0.3, noNaN: true }), builderCalls: fc.integer({ min: 0, max: 15 }), videos: fc.integer({ min: 0, max: 3 }) });
 
 describe("BudgetLedger properties", () => {
-  it("reserve fails exactly when used + pending + amount would exceed the limit", () => {
+  it("reserve fails exactly when used + pending + amount would exceed the limit, or the cap was already reached", () => {
     fc.assert(
       fc.property(limitsArb, fc.array(opArb, { maxLength: 60 }), (limits, ops) => {
         const ledger = new BudgetLedger(limits);
         const issued: Reservation[] = [];
-        const model = { used: zero(), pending: new Map<string, { cap: CapKind; units: number }>() };
+        const model = { used: zero(), pending: new Map<string, { cap: CapKind; units: number }>(), reached: new Set<CapKind>() };
         for (const step of ops) {
           if (step.op === "reserve") {
             const pending = [...model.pending.values()].filter((p) => p.cap === step.cap).reduce((sum, p) => sum + p.units, 0);
             const over = model.used[step.cap] + pending + units(step.cap, step.amount) > units(step.cap, limits[step.cap]);
+            const refused = over || model.reached.has(step.cap);
+            if (over) model.reached.add(step.cap);
             const result = ledger.tryReserve(step.cap, step.amount);
-            expect(result.ok).toBe(!over);
+            expect(result.ok).toBe(!refused);
             if (result.ok) {
               issued.push(result.value);
               model.pending.set(result.value.id, { cap: step.cap, units: units(step.cap, step.amount) });
@@ -186,7 +223,10 @@ describe("BudgetLedger properties", () => {
             if (step.op === "settle") {
               const actual = reservation.cap === "haikuUsd" ? reservation.amount * step.factor : reservation.amount;
               ledger.settle(reservation, actual);
-              if (pending) model.used[pending.cap] += units(pending.cap, actual);
+              if (pending) {
+                model.used[pending.cap] += units(pending.cap, actual);
+                if (model.used[pending.cap] >= units(pending.cap, limits[pending.cap])) model.reached.add(pending.cap);
+              }
             } else {
               ledger.release(reservation);
             }

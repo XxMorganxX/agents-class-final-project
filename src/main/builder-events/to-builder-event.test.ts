@@ -106,6 +106,13 @@ describe("toBuilderEvent tools", () => {
     expect(toBuilderEvent(synthetic.multiEdit(), ROOT, AT)).toEqual({ kind: "file-changed", filePath: "add.js", toolName: "Edit", at: AT });
   });
 
+  it("maps every tool the installed PostToolUse matcher sends to file-changed (one source: config.hookInstaller)", () => {
+    for (const toolName of CONFIG.hookInstaller.postToolUseMatcher.split("|")) {
+      const payload = { ...recordedPayload("post-tool-use-edit"), tool_name: toolName } as HookPayload;
+      expect(toBuilderEvent(payload, ROOT, AT), toolName).toMatchObject({ kind: "file-changed" });
+    }
+  });
+
   it("ignores an Edit with no file path as an irrelevant tool", () => {
     const edit = { ...recordedPayload("post-tool-use-edit"), tool_input: {} } as HookPayload;
     expect(toBuilderEvent(edit, ROOT, AT)).toEqual({ ignored: "irrelevant-tool" });

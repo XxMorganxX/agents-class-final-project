@@ -98,6 +98,15 @@ describe("HookIntake", () => {
     expect(await intake.accept(write)).toMatchObject({ kind: "event", event: { kind: "file-changed", filePath: "add.js" } });
   });
 
+  it("ignores a write through a symlink in the repo that points outside it", async () => {
+    const fs = new InMemoryFileSystem({ "/repo/chat/add.js": "x", "/elsewhere/secrets/notes.md": "x" });
+    fs.symlink("/elsewhere/secrets", "/repo/chat/linked");
+    const clock = new FakeClock();
+    const intake = new HookIntake({ repoRoot: () => "/repo/chat", fs, clock, log: new EventLog({ dir: APP_DATA, debug: () => false, fs, clock }) });
+    const write = { ...recordedPayload("post-tool-use-write"), cwd: "/repo/chat", tool_input: { file_path: "/repo/chat/linked/notes.md" } };
+    expect(await intake.accept(write)).toEqual({ kind: "ignored", reason: "outside-repo" });
+  });
+
   it("keeps going when a listener throws, and logs the failure", async () => {
     const { intake, lines } = setup();
     intake.onEvent(() => {
@@ -105,6 +114,20 @@ describe("HookIntake", () => {
     });
     expect((await intake.accept(recordedPayload("post-tool-use-edit"))).kind).toBe("event");
     expect((await lines()).map((l) => l.kind)).toContain("builder-event-listener-failed");
+  });
+
+  it("hands events on in the order they arrived, even while a Stop's transcript is still being read", async () => {
+    const { intake, events } = setup();
+    const outcomes = await Promise.all([intake.accept(recordedPayload("stop")), intake.accept(recordedPayload("user-prompt-submit")), intake.accept(recordedPayload("post-tool-use-edit"))]);
+    expect(outcomes.map((o) => (o.kind === "event" ? o.event.kind : o.reason))).toEqual(["turn-ended", "prompt-sent", "file-changed"]);
+    expect(events.map((e) => e.kind)).toEqual(["turn-ended", "prompt-sent", "file-changed"]);
+  });
+
+  it("keeps accepting events after one fails, and stays in order", async () => {
+    const { intake, events, fs } = setup();
+    fs.failNext("stat", "EIO");
+    await Promise.all([intake.accept(recordedPayload("stop")), intake.accept("not an object"), intake.accept(recordedPayload("user-prompt-submit"))]);
+    expect(events.map((e) => e.kind)).toEqual(["turn-ended", "prompt-sent"]);
   });
 
   it("stops calling a listener once it unsubscribes", async () => {

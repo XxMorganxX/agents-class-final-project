@@ -1,7 +1,7 @@
 # Spike Prototype: Pi, the learning sidecar
 
 **Branch:** `spike/prototype` (worktree `Final-Project-spike`). Throwaway. Never pushed, never merged without the team deciding to.
-**Status:** U1a and U1b done 2026-11-29. Next: U4.
+**Status:** U1a and U1b done and independently verified 2026-11-29. Next: U4.
 
 ## Goal
 
@@ -297,6 +297,11 @@ Confirmed in U1b:
 - **D-25 (U1b, U6 file):** `src/renderer/styles.css` gains the mock-up's `.tag`, `pre` and `.big` rules (plus a `--pi-code-bg` token), used by the fallback card and reusable by U4's cards. U6 still owns the file.
 - **D-26 (U1b, U1a folder):** `test/fakes/test-component-type.ts` adds the test-only component types US-13 asks for (`testFlashcardType`, `testNoteType`), exported from `test/fakes/index.ts`.
 
+Confirmed in the U1b verification:
+
+- **D-27 (U1b verification, lint):** the D-24 gap is closed for sibling folders. `src/components/**/Card.tsx` and `CardRegistry.tsx` may not import `../<other-type>/<anything but schema or Card>` or `../registry/<anything but definition or CardRegistry>`. A card's **own** folder (`./helpers`) stays allowed, as the type folder's private code (owned by the same unit); `./grader` is still blocked by the grader rule.
+- **D-28 (U1b verification, C8):** `HookIntake.accept` handles payloads one at a time, in arrival order, and takes `at` when `accept` is called. Before, a `Stop` awaiting its transcript let a later `UserPromptSubmit` reach listeners first, so C9 would have seen `prompt-sent` before the `turn-ended` it follows.
+
 ## Defaults standing in for Functional Design
 
 Filled in by each unit as it implements a rule from the table above: rule #, config key, value, unit.
@@ -310,7 +315,7 @@ Filled in by each unit as it implements a rule from the table above: rule #, con
 | 6 | `recovery.maxFollowUps`, `recovery.maxRetests` | 2; 1 (validation refuses more than 1) | key added by U1a; rule built by U5 |
 | 7 | `budget.reserveUsd.agentRun`, `budget.reserveUsd.generateJson` | 0.01; 0.003 (validation refuses more than `caps.haikuUsd`) | key added by U1a; rule built by U3 and U1b |
 | 9 | `hookInstaller.scriptFileName`, `hookInstaller.entryMarker`, `hookInstaller.postToolUseMatcher`, `hookInstaller.entryTimeoutSeconds` | `pi-hook.mjs`; `pi-hook.mjs`; `Edit\|Write\|MultiEdit`; 1 | key added by U1a; rule built by U2 |
-| 7 (ledger side) | none (logic) | Amounts kept in integer units (Haiku in micro-dollars). `tryReserve` fails exactly when used + pending + amount > cap. An actual above its reservation is still charged; the cap then counts as reached. A non-finite or negative actual is charged at the reserved amount. `reached` is sticky and `onCapReached` fires once per cap: on the first refused reservation, or when settled use reaches the cap. A settle or release with an unknown id or a different cap is ignored | U1b |
+| 7 (ledger side) | none (logic) | Amounts kept in integer units (Haiku in micro-dollars). `tryReserve` fails exactly when used + pending + amount > cap. An actual above its reservation is still charged; the cap then counts as reached. A non-finite or negative actual is charged at the reserved amount. `reached` is sticky and `onCapReached` fires once per cap: on the first refused reservation, or when settled use reaches the cap. **Once reached, every later reservation on that cap is refused, even one that would still fit** (U1b verification; US-27 "no more Haiku" after the notice). A settle or release with an unknown id or a different cap is ignored. The ledger copies its limits at construction; an unknown cap kind throws | U1b |
 | none (C8) | `builderEvents.testCommandPatterns`, `builderEvents.maxEndMessageChars`, `builderEvents.maxTestOutputChars`, `builderEvents.maxTestRunsPerTurn`, `builderEvents.maxTranscriptBytes` | npm/pnpm/yarn/bun test, npx vitest/jest/mocha/playwright test, bare vitest/jest/mocha/pytest/tox, `node … --test`, `python -m pytest/unittest`, go/cargo/dotnet/mvn/gradle test; 4 000 chars; 4 000 chars (the tail is kept); last 10 runs; 50 MB | U1b |
 | none (C17) | `eventLog.debugFileName`, `eventLog.maxMetaStringChars` | `debug-content.jsonl`; 200 chars | U1b |
 | none (C3 renderer) | `cards.fallbackFieldsMaxChars` | 2 000 chars | U1b |
@@ -374,11 +379,25 @@ Filled in by each unit as it implements a rule from the table above: rule #, con
     - U5: subscribe to `hookIntake.onEvent` and merge with `mergeActivity`; `FileChanged` goes to `markCodeChanged` (path is repo-relative). The end message isn't in the trigger yet (Open questions).
     - U6: `log.onWriteFailure` feeds `StatusView.logWriteFailed`; the debug setting replaces `config.eventLog.debugByDefault` in `buildCore`. `CardRegistry` + `FallbackCard` render the feed.
 
+- 2026-11-29 (U1b independent verification): re-ran the checks, read the unit against unit-of-work.md, components.md, component-methods.md (C3, C8, C16, C17, C22), component-dependency.md rules 2, 3 and 7, US-13, US-27, US-32 and tech-env §7, and tried to break it. Each fix started as a failing test, seen red for the expected reason.
+  - **Baseline re-run (observed before any change):** `npm run typecheck` exit 0; `npm run lint` exit 0; `npm test` 25 files, 434 passed. The builder's report matched. Fixtures scanned: no user name, `/Users/`, `/private` or temp paths, account ids or thinking text.
+  - **C8 transcript:** a passing test run whose output starts with "Exit code N" was recorded with exit code N. The exit code is now read only from a failed (`is_error`) result. A failed result with an exit code too large for a safe integer (e.g. 400 digits) produced `exitCode: Infinity`, which fails the `TestRun` schema (the property test now generates it); such a result is skipped.
+  - **C8 intake (D-28):** events reached listeners out of arrival order while a Stop read its transcript. Fixed with a per-intake queue; two new tests (ordering, and ordering with a failed read and an invalid payload mixed in).
+  - **C16:** after the Haiku cap was announced (an agent run's $0.01 reservation refused at $0.245), a grading call's $0.003 reservation still succeeded, so Pi could keep spending after the cap notice (US-27). Reached caps are now closed; the property model was updated. The ledger also kept the caller's limits object by reference (a later change showed in `snapshot()` but not in the accounting), and an untracked cap kind passed as `any` was granted without limit (NaN compare). Both fixed.
+  - **Lint (D-27):** the sibling-folder gap from D-24 is closed (7 assertions).
+  - **New guard tests:** every tool in `config.hookInstaller.postToolUseMatcher` maps to `file-changed` (so C8's tool list and the installer's matcher can't drift apart); a write through an in-repo symlink pointing outside the repo is ignored as `outside-repo` (already correct).
+  - **Checked and fine:** registry union and fallback card (plain text, cut to config length, cycles handled); metadata-only intake logging; debug content only in its own file; write failure reported once; config leak scan clean (no new prompt or tunable outside `src/shared/config.ts`; `.jsonl`, the `Exit code` format and micro-dollar units are format constants, not tunables).
+  - **Observed after the fixes:** `npm run typecheck` exit 0 (4 projects); `npm run lint` exit 0; `npm test` exit 0, 25 files, 445 passed. `npm run test:e2e` not re-run (no window, preload or renderer code changed).
+  - **Left open:** see Open questions (U3 run-log reason text, U2 app-data inside the repo, long transcripts).
+
 ## Open questions
 
 - `design/` (the Focus deck mock-up) is untracked in this worktree. Should the spike commit it so the branch is self-contained? Left untracked for now.
 - ~~Hook fixtures are synthetic~~: resolved in U1b. Real Claude Code 2.1.332 payloads and a transcript were recorded with a temporary **project-level** hook in a throwaway repo (`--setting-sources project`, so `~/.claude/settings.json` was never touched), then scrubbed. See `test/fixtures/hooks/README.md`. A few variants are still synthetic and named so.
 - `Trigger` `builder-activity` has no field for Claude's end-of-turn message, so `mergeActivity` drops it and the agent never sees it (FR-1.5 says it should). Adding `endMessages: string[]` changes a U1a contract and the `triggerBuilderActivity` placeholders; left for U3 to decide.
+- **U3 (from the U1b verification):** `AgentRunLog.reason` goes to the metadata log. If U3 puts the model's `finalText` ("nothing to teach" reason) there, model output lands in the metadata log outside debug mode (NFR-4.2). U3 should log a fixed reason kind in `reason` and send `finalText` through `logContent`.
+- **U2 (from the U1b verification):** if the student picks a repo that contains Pi's app-data folder (for example their home folder, with app-data at `~/.pi-sidecar`), C17 would write inside the watched repo (US-32, dependency rule 7). `chooseRepo` should refuse such a folder.
+- **C8 limit:** a transcript above `builderEvents.maxTranscriptBytes` (50 MB) yields no test runs at all for that turn. Reading only the file's tail would keep long sessions working; left as is for the spike.
 - ~~Exact Electron pin~~: resolved in U1a. 45.3.2 (2026-11-13) is pinned, because 45.4.1 (2026-11-19) is under two weeks old. Its bundled Node is 24.22.2.
 
 ## Out of scope

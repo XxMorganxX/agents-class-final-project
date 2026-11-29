@@ -140,11 +140,23 @@ describe("parseTurnDetails", () => {
     expect(parseTurnDetails(`not json\n${jsonl(line.prompt("p"), line.say("done"))}{broken`).endMessage).toBe("done");
   });
 
+  it("reads an exit code only from a failed result, so output that starts with 'Exit code' doesn't fake one", () => {
+    const text = jsonl(line.prompt("p"), line.bash("t1", "npm test"), line.result("t1", "Exit code 3 is what the CLI prints for bad flags\nall passed", false), line.say("ok"));
+    expect(parseTurnDetails(text).testRuns).toEqual([{ command: "npm test", exitCode: 0, output: "Exit code 3 is what the CLI prints for bad flags\nall passed" }]);
+  });
+
+  it("skips a failed result whose exit code is too large to be one, instead of returning an invalid test run", () => {
+    const text = jsonl(line.prompt("p"), line.bash("t1", "npm test"), line.result("t1", `Exit code ${"9".repeat(400)}\nboom`, true), line.say("ok"));
+    const { testRuns } = parseTurnDetails(text);
+    for (const run of testRuns) expect(check(TestRun, run).ok).toBe(true);
+    expect(testRuns).toEqual([]);
+  });
+
   it("never throws and always returns schema-valid test runs, whatever the text", () => {
     const anyLine = fc.oneof(
       fc.string(),
       fc.jsonValue().map((v) => JSON.stringify(v)),
-      fc.constantFrom(...[line.prompt("p"), line.say("s"), line.bash("a", "npm test"), line.result("a", "Exit code 2\nx", true), line.result("a", null)].map((l) => JSON.stringify(l))),
+      fc.constantFrom(...[line.prompt("p"), line.say("s"), line.bash("a", "npm test"), line.result("a", "Exit code 2\nx", true), line.result("a", `Exit code ${"7".repeat(320)}`, true), line.result("a", null)].map((l) => JSON.stringify(l))),
     );
     fc.assert(
       fc.property(fc.array(anyLine, { maxLength: 12 }), (lines) => {

@@ -70,6 +70,16 @@ const P = {
     regex: "(^|/)components/registry/(?!(definition(\\.ts)?|CardRegistry(\\.tsx)?)$)[^/]+$",
     message: "From the registry the window may import only definition.ts and CardRegistry.tsx (dependency rule 2).",
   },
+  // The same allowlist for relative imports from inside src/components/ (a Card.tsx reaching into a
+  // sibling folder as "../other/helpers" has no "components/" in its specifier).
+  siblingComponentFiles: {
+    regex: "^\\.\\./(?!registry/)[^/]+/(?!(schema(\\.ts)?|Card(\\.tsx)?)$)[^/]+$",
+    message: "From a component folder the window may import only schema.ts and Card.tsx (dependency rule 2).",
+  },
+  siblingRegistryFiles: {
+    regex: "^\\.\\./registry/(?!(definition(\\.ts)?|CardRegistry(\\.tsx)?)$)[^/]+$",
+    message: "From the registry the window may import only definition.ts and CardRegistry.tsx (dependency rule 2).",
+  },
   react: { regex: "^react(-dom)?(/.*)?$", message: "React belongs to the renderer." },
   node: { regex: `^(node:.*|(${NODE_BUILTINS})(/.*)?)$`, message: "No Node built-ins here: this code runs in the sandboxed window or in every process." },
   electron: { regex: "^electron(/.*)?$", message: "No Electron here: this code is shared by every process." },
@@ -142,6 +152,16 @@ export default tseslint.config(
     languageOptions: { globals: { ...globals.browser } },
     rules: {
       "no-restricted-imports": restrict(P.piSdk, P.videoPlugin, P.main, P.preload, P.grader, P.registryMain, P.componentFiles, P.registryFiles, P.node, P.electron),
+    },
+  },
+  {
+    // Window code inside src/components/ also gets the relative-path form of the allowlist.
+    files: ["src/components/**/Card.tsx", "src/components/registry/CardRegistry.tsx"],
+    rules: {
+      "no-restricted-imports": restrict(
+        P.piSdk, P.videoPlugin, P.main, P.preload, P.grader, P.registryMain, P.componentFiles, P.registryFiles,
+        P.siblingComponentFiles, P.siblingRegistryFiles, P.node, P.electron,
+      ),
     },
   },
   {

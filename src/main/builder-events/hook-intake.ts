@@ -8,7 +8,7 @@
  * Never throws.
  */
 import { CONFIG, type PiConfig } from "../../shared/config";
-import { check, HookPayload, type BuilderEvent } from "../../shared/schemas";
+import { check, HookPayload, type BuilderEvent, type Iso } from "../../shared/schemas";
 import type { EventLog } from "../event-log/event-log";
 import type { Clock, FileSystem } from "../ports";
 import { toBuilderEvent } from "./to-builder-event";
@@ -29,18 +29,30 @@ export interface HookIntakeDeps {
 export class HookIntake {
   private readonly listeners = new Set<(event: BuilderEvent) => void>();
   private readonly config: Readonly<PiConfig>;
+  private tail: Promise<unknown> = Promise.resolve();
 
   constructor(private readonly deps: HookIntakeDeps) {
     this.config = deps.config ?? CONFIG;
   }
 
-  async accept(raw: unknown): Promise<IntakeOutcome> {
+  /**
+   * Payloads are handled one at a time, in the order they arrive, so listeners see events in arrival
+   * order even while a Stop waits for its transcript (a prompt-sent must not overtake the turn-ended
+   * before it). `at` is the moment `accept` was called.
+   */
+  accept(raw: unknown): Promise<IntakeOutcome> {
+    const at = this.deps.clock.nowIso();
+    const outcome = this.tail.then(() => this.process(raw, at));
+    this.tail = outcome.catch(() => undefined);
+    return outcome;
+  }
+
+  private async process(raw: unknown, at: Iso): Promise<IntakeOutcome> {
     const checked = check(HookPayload, raw);
     if (!checked.ok) return this.ignore("invalid-payload", raw);
     const repoRoot = this.deps.repoRoot();
     if (repoRoot === undefined) return this.ignore("no-repo", raw);
 
-    const at = this.deps.clock.nowIso();
     const translated = toBuilderEvent(this.withRealPaths(checked.value), this.real(repoRoot), at, this.config);
     if ("ignored" in translated) return this.ignore(translated.ignored, raw);
 

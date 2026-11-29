@@ -73,9 +73,11 @@ export function parseTurnDetails(text: string, config: Readonly<PiConfig> = CONF
     if (!isTestCommand(call.command, config)) continue;
     const result = results.get(call.id);
     if (result === undefined) continue;
-    const exit = EXIT_CODE.exec(result.text);
+    // Only a failed result carries an exit code; a passing run's output may itself start "Exit code".
+    const exit = result.isError ? EXIT_CODE.exec(result.text) : null;
     if (result.isError && exit === null) continue;
     const exitCode = exit === null ? 0 : Number(exit[1]);
+    if (!Number.isSafeInteger(exitCode)) continue;
     const output = exit === null ? result.text : result.text.slice(exit[0].length);
     testRuns.push({ command: call.command, exitCode, output: tail(output, config.builderEvents.maxTestOutputChars) });
   }

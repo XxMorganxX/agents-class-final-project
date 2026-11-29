@@ -70,6 +70,16 @@ describe("process boundaries (dependency rule 2)", () => {
     await expectAllowed("src/renderer/Feed.tsx", 'import { Fields } from "../components/written-response/schema.ts";\nexport const x = Fields;\n');
   });
 
+  it("stops a Card.tsx importing a sibling component's helper by a relative path (allowlist, U1b verification)", async () => {
+    await expectBlocked("src/components/quick-time/Card.tsx", 'import { helper } from "../multiple-choice/helpers";\nexport const x = helper;\n');
+    await expectBlocked("src/components/quick-time/Card.tsx", 'import { grade } from "../multiple-choice/grader";\nexport const x = grade;\n');
+    await expectBlocked("src/components/quick-time/Card.tsx", 'import { ComponentRegistry } from "../registry/component-registry";\nexport const x = ComponentRegistry;\n');
+    await expectAllowed("src/components/quick-time/Card.tsx", 'import { Fields } from "../multiple-choice/schema";\nexport const x = Fields;\n');
+    await expectAllowed("src/components/quick-time/Card.tsx", 'import { CardRegistry } from "../registry/CardRegistry";\nexport const x = CardRegistry;\n');
+    await expectAllowed("src/components/quick-time/Card.tsx", 'import type { AnswerKey } from "../registry/definition";\nexport type X = AnswerKey;\n');
+    await expectAllowed("src/components/quick-time/Card.tsx", 'import { Fields } from "./schema";\nexport const x = Fields;\n');
+  });
+
   it("lets the window import the registry's contract and renderer half, never its main half (U1b)", async () => {
     await expectBlocked("src/renderer/Feed.tsx", 'import { ComponentRegistry } from "../components/registry/component-registry";\nexport const x = ComponentRegistry;\n');
     await expectBlocked("src/components/registry/CardRegistry.tsx", 'import { ComponentRegistry } from "./component-registry";\nexport const x = ComponentRegistry;\n');
