@@ -40,7 +40,8 @@ function usageOf(partial: Partial<TokenUsage> | undefined): TokenUsage {
  * A TutorModel that makes no network call (NFR-8.2). It answers from a script and behaves like the
  * real adapter where tests depend on it: JSON is checked against the schema (bad-output otherwise),
  * agent tool calls are checked against each tool's parameters and executed for real, a tool with
- * `endsRun` stops the run, and `maxSteps` is enforced.
+ * `endsRun` stops the run, a tool that throws is a failed call and the run goes on, and `maxSteps`
+ * is enforced.
  */
 export class FakeTutorModel implements TutorModel {
   readonly requests: FakeModelRequest[] = [];
@@ -98,7 +99,15 @@ export class FakeTutorModel implements TutorModel {
         toolCalls.push({ name: call.name, params: call.params, ok: false, ms: 0, endedRun: false });
         continue;
       }
-      const result = await tool.execute(params.value, signal);
+      // pi reports a tool that throws back to the model as an error result and the run goes on;
+      // the fake does the same (U3 decision on the U1a open issue).
+      let result: Awaited<ReturnType<typeof tool.execute>>;
+      try {
+        result = await tool.execute(params.value, signal);
+      } catch {
+        toolCalls.push({ name: call.name, params: call.params, ok: false, ms: 0, endedRun: false });
+        continue;
+      }
       const endedRun = result.endsRun === true;
       toolCalls.push({
         name: call.name,

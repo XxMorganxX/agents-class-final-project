@@ -36,6 +36,8 @@ export const BuilderActivityTrigger = Type.Object({
   prompts: Type.Array(Type.String()),
   turnEnded: Type.Boolean(),
   testRuns: Type.Array(TestRun),
+  /** Claude's end-of-turn messages, so the agent learns the Builder's decisions (FR-1.5; added by U3, D-41). */
+  endMessages: Type.Optional(Type.Array(Type.String())),
 });
 
 export const Trigger = Type.Union([

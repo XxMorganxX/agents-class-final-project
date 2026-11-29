@@ -56,11 +56,43 @@ describe("CONFIG", () => {
         "checklistGradingUser",
         "predictionJudgeSystem",
         "predictionJudgeUser",
+        "refuseAfterPhase",
+        "refuseBeforePhase",
+        "refuseDiagnoseFirst",
+        "refuseExercise",
+        "refuseExplainFirst",
+        "refuseRepeat",
+        "regenerateComponentSystem",
+        "regenerateComponentUser",
+        "toolAskBuilder",
+        "toolFind",
+        "toolGrep",
+        "toolLs",
+        "toolRead",
+        "toolShowComponent",
         "triggerBuilderActivity",
         "triggerEndSession",
         "triggerStudentResponse",
       ].sort(),
     );
+  });
+
+  it("keeps the session summary out of the agent's reach, because the record builds it, never the model (FR-6.3)", () => {
+    expect(CONFIG.agent.excludedComponentTypes).toContain("session-summary");
+  });
+
+  it("leaves Pi's API key out of every claude -p environment (cost guard)", () => {
+    expect(CONFIG.builder.strippedEnvVariables).toContain("ANTHROPIC_API_KEY");
+  });
+
+  it("names the demo-mode switch and the bundled demo repo (D-2)", () => {
+    expect(CONFIG.demo.envFlag).toBe("PI_FAKE_MODEL");
+    expect(CONFIG.demo.repoDir.join("/")).toBe("resources/demo-repo");
+  });
+
+  it("tells the agent, in the tool descriptions, how the receipt question and key must be written", () => {
+    expect(CONFIG.prompts.toolAskBuilder).toMatch(/"A\. option text"/);
+    expect(CONFIG.prompts.toolShowComponent).toMatch(/correctIndex is 0-based/);
   });
 
   it("holds the event log's file names and keeps debug content off by default (US-32)", () => {

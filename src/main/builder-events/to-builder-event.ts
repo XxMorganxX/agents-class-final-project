@@ -89,12 +89,14 @@ export function repoRelativePath(path: string, repoRoot: string): string | undef
 
 /**
  * Merges pending events into one trigger. File changes keep first-seen order and appear once;
- * prompts and test runs keep their order; turnEnded is true when any turn ended.
+ * prompts, test runs and Claude's non-empty end-of-turn messages keep their order; turnEnded is
+ * true when any turn ended.
  */
 export function mergeActivity(events: readonly BuilderEvent[]): BuilderActivityTrigger {
   const files = new Set<string>();
   const prompts: string[] = [];
   const testRuns: BuilderActivityTrigger["testRuns"] = [];
+  const endMessages: string[] = [];
   let turnEnded = false;
   for (const event of events) {
     switch (event.kind) {
@@ -107,10 +109,11 @@ export function mergeActivity(events: readonly BuilderEvent[]): BuilderActivityT
       case "turn-ended":
         turnEnded = true;
         testRuns.push(...event.testRuns);
+        if (event.endMessage.trim() !== "") endMessages.push(event.endMessage);
         break;
     }
   }
-  return { kind: "builder-activity", fileChanges: [...files], prompts, turnEnded, testRuns };
+  return { kind: "builder-activity", fileChanges: [...files], prompts, turnEnded, testRuns, endMessages };
 }
 
 function trimSlash(path: string): string {

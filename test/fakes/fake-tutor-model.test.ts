@@ -117,6 +117,25 @@ describe("FakeTutorModel.runAgent", () => {
     expect(result.ok && result.value.toolCalls.map((c) => c.ok)).toEqual([false, false]);
   });
 
+  it("reports a tool that throws as a failed call and goes on, as pi does (U3 decision)", async () => {
+    const boom: AgentTool = {
+      name: "boom",
+      description: "boom tool",
+      parameters: Type.Object({}),
+      async execute() {
+        throw new Error("kaboom");
+      },
+    };
+    const read = recordingTool("read");
+    const model = new FakeTutorModel({ agent: [{ toolCalls: [{ name: "boom", params: {} }, { name: "read", params: { path: "a" } }], finalText: "done" }] });
+    const result = await model.runAgent(agentRequest([boom, read]), signal);
+    expect(result.ok && result.value.toolCalls.map((c) => [c.name, c.ok])).toEqual([
+      ["boom", false],
+      ["read", true],
+    ]);
+    expect(read.seen).toEqual([{ path: "a" }]);
+  });
+
   it("returns a scripted model error", async () => {
     const model = new FakeTutorModel({ agent: [{ error: { kind: "server", retriable: true, message: "500" } }] });
     expect(await model.runAgent(agentRequest([]), signal)).toMatchObject({ ok: false, error: { kind: "server" } });

@@ -208,11 +208,17 @@ describe("mergeActivity", () => {
       prompts: ["add rooms"],
       turnEnded: true,
       testRuns: [run],
+      endMessages: ["done"],
     });
   });
 
   it("gives an empty trigger for no events", () => {
-    expect(mergeActivity([])).toEqual({ kind: "builder-activity", fileChanges: [], prompts: [], turnEnded: false, testRuns: [] });
+    expect(mergeActivity([])).toEqual({ kind: "builder-activity", fileChanges: [], prompts: [], turnEnded: false, testRuns: [], endMessages: [] });
+  });
+
+  it("keeps Claude's end-of-turn messages in order, without empty ones (FR-1.5, U3)", () => {
+    const end = (endMessage: string): BuilderEventType => ({ kind: "turn-ended", endMessage, testRuns: [], at: AT });
+    expect(mergeActivity([end("Added rooms."), end("  "), end(""), end("Fixed the test.")]).endMessages).toEqual(["Added rooms.", "Fixed the test."]);
   });
 
   const event: fc.Arbitrary<BuilderEventType> = fc.oneof(

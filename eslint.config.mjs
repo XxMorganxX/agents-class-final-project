@@ -50,7 +50,7 @@ const EXEC_PATHS = ["child_process", "node:child_process"].map((name) => ({
 const NODE_BUILTINS = builtinModules.filter((m) => !m.startsWith("_")).map(escape).join("|");
 
 const P = {
-  piSdk: { regex: "^@earendil-works/", message: "Only src/main/tutor/pi-tutor-model.ts may import the pi SDK." },
+  piSdk: { regex: "^@earendil-works/", message: "Only src/main/tutor/pi-tutor-model.ts (and its test) may import the pi SDK." },
   videoPlugin: { regex: "(^|/)plugins/video(/|$)", message: "Core code never imports the video plug-in (dependency rule 5). Only app.ts loads it." },
   main: { regex: "(^|/)main/", message: "This process can't import main-process code (dependency rule 2)." },
   preload: { regex: "(^|/)preload(/|$)", message: "Only the preload bundle contains preload code." },
@@ -119,6 +119,8 @@ export default tseslint.config(
       "test-results/**",
       "playwright-report/**",
       "design/**",
+      // The demo repo is a student's project that Pi reads, not Pi's code (D-2).
+      "resources/demo-repo/**",
       "aidlc-docs/**",
       ".aidlc-rule-details/**",
     ],
@@ -144,8 +146,9 @@ export default tseslint.config(
     rules: { "no-restricted-imports": restrict(P.piSdk, P.card, P.cardRegistry, P.cardParts, P.coreCards, P.react, P.renderer, P.childProcess) },
   },
   {
-    // The only file that may import the pi SDK (tech-env §6, C12).
-    files: ["src/main/tutor/pi-tutor-model.ts"],
+    // The only file that may import the pi SDK (tech-env §6, C12), plus its own test, which drives
+    // the real adapter against pi's offline faux provider (U3).
+    files: ["src/main/tutor/pi-tutor-model.ts", "src/main/tutor/pi-tutor-model.test.ts"],
     rules: { "no-restricted-imports": restrict(P.videoPlugin, P.card, P.react, P.renderer, P.childProcess) },
   },
   {

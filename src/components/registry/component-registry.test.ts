@@ -125,6 +125,16 @@ describe("ComponentRegistry.showComponentSchema (Q4 A)", () => {
     expect(check(schema, { ...component("test-note", { text: "x" }), html: "<b>x</b>" }).ok).toBe(false);
   });
 
+  it("can leave types out, so the agent never proposes a type only Pi may build (U3, the session summary)", () => {
+    const registry = new ComponentRegistry();
+    registry.register(testFlashcardType());
+    registry.register(testNoteType());
+    const schema = registry.showComponentSchema((type) => type !== "test-note");
+    expect(check(schema, component("test-flashcard", { front: "f", back: "b" })).ok).toBe(true);
+    expect(check(schema, component("test-note", { text: "hello" })).ok).toBe(false);
+    expect(check(registry.showComponentSchema((type) => type === "test-note"), component("test-note", { text: "hello" })).ok).toBe(true);
+  });
+
   it("is plain JSON Schema the model provider can be given", () => {
     const registry = new ComponentRegistry();
     registry.register(testFlashcardType());

@@ -92,7 +92,9 @@ function sourceFiles(dir: string): SourceFile[] {
 describe("the source tree", () => {
   it("has no prompt string or tunable value outside src/shared/config.ts", () => {
     // resources/ holds pi-hook.mjs (U2), which runs under plain node and can't import config.
-    const leaks = findConfigLeaks([...sourceFiles("src"), ...sourceFiles("resources")], CONFIG);
+    // resources/demo-repo/ is the student project demo mode reads (D-2), not Pi's code.
+    const resources = sourceFiles("resources").filter((f) => !f.path.startsWith("resources/demo-repo/"));
+    const leaks = findConfigLeaks([...sourceFiles("src"), ...resources], CONFIG);
     expect(leaks.map((l) => `${l.path}:${l.line} ${l.kind} ${l.value}`)).toEqual([]);
   });
 

@@ -1,11 +1,15 @@
+import { readFileSync } from "node:fs";
 import { userInfo } from "node:os";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { FakeBuilderBridge, FakeClock, FakeTutorModel, InMemoryFileSystem, RecordedSpawns } from "../../test/fakes";
 import { testFlashcardType } from "../../test/fakes/test-component-type";
 import { FIXTURE_REPO_ROOT, recordedSession, recordedTranscript, recordedTranscriptPath, synthetic } from "../../test/fixtures/hooks";
 import { CORE_COMPONENT_TYPE_NAMES } from "../components/core-types";
 import { CONFIG, type PiConfig } from "../shared/config";
+import { ApiKeyCheckReply, type BuilderEvent, type Trigger } from "../shared/schemas";
 import { createApp, defaultAppDataDir, defaultSettingsPath, describeStartupError, resolvePorts, type AppOverrides } from "./app";
+import { mergeActivity } from "./builder-events/to-builder-event";
 import { NodeFileSystem, nodeSpawn, systemClock } from "./ports";
 
 function fakes(overrides: Omit<AppOverrides, "fs" | "spawn"> = {}): AppOverrides & { fs: InMemoryFileSystem; spawns: RecordedSpawns } {
@@ -194,6 +198,144 @@ describe("createApp shared core (U1b wiring)", () => {
     app.core.log.logContent("student-answer", "a secret answer");
     await app.stop();
     expect(await options.fs.stat(`/appdata/Pi/${CONFIG.eventLog.debugFileName}`)).toBeUndefined();
+  });
+});
+
+describe("createApp tutor (U3 wiring)", () => {
+  const HELLO = "function add(a,b){return a+b}\nmodule.exports = { add };\n";
+  const DEMO_REPO = fileURLToPath(new URL("../../resources/demo-repo", import.meta.url));
+
+  async function seeded(overrides: Omit<AppOverrides, "fs" | "spawn"> = {}, files: Record<string, string> = { [`${FIXTURE_REPO_ROOT}/add.js`]: HELLO }) {
+    const options = fakes({ repoRoot: FIXTURE_REPO_ROOT, ...overrides });
+    await options.fs.mkdir("/home/student/.claude/projects/-home-student-chat-app");
+    await options.fs.writeFile(recordedTranscriptPath(), recordedTranscript());
+    await options.fs.mkdir(FIXTURE_REPO_ROOT);
+    for (const [path, text] of Object.entries(files)) {
+      await options.fs.mkdir(path.slice(0, path.lastIndexOf("/")));
+      await options.fs.writeFile(path, text);
+    }
+    const seededWrites = options.fs.writes.length;
+    const app = createApp(options);
+    expect((await app.start()).ok).toBe(true);
+    return { app, options, appWrites: () => options.fs.writes.slice(seededWrites) };
+  }
+
+  /** The recorded session through C8, merged into one builder-activity trigger (what C9 will do in U5). */
+  async function recordedTrigger(app: Awaited<ReturnType<typeof seeded>>["app"]) {
+    const events: BuilderEvent[] = [];
+    app.core.hookIntake.onEvent((event) => events.push(event));
+    for (const payload of recordedSession()) await app.core.hookIntake.accept(payload);
+    return mergeActivity(events);
+  }
+
+  const context = (trigger: Trigger) => ({
+    trigger,
+    recordSummary: { concepts: [{ concept: "testing-async-code", label: "shaky" as const, nextLessonHint: "practice" as const }], alreadyAsked: [] },
+    turn: { exercisesAllowed: true, exercisesLeft: 2 },
+    videosAvailable: false,
+  });
+
+  it("builds the agent with exactly the six tools, wrapped in the Haiku budget", async () => {
+    const model = new FakeTutorModel({ agent: [{ toolCalls: [], finalText: "n", usage: { usd: 0.003 } }] });
+    const { app } = await seeded({ model });
+    const outcome = await app.core.tutor.agent.run(context({ kind: "builder-activity", fileChanges: [], prompts: [], turnEnded: false, testRuns: [] }), new AbortController().signal);
+    expect(outcome.kind).toBe("nothing-to-teach");
+    const request = model.requests[0];
+    expect(request?.method === "runAgent" && request.request.tools.map((t) => t.name)).toEqual(["read", "grep", "find", "ls", "ask_builder", "show_component"]);
+    expect(app.core.ledger.snapshot().used.haikuUsd).toBeCloseTo(0.003, 6);
+  });
+
+  it("nearest-entry check: a recorded hook fixture goes through C8 into the agent and the pipeline, and a card comes out", async () => {
+    const model = new FakeTutorModel({
+      agent: [
+        {
+          toolCalls: [
+            { name: "read", params: { path: "add.js" } },
+            {
+              name: "show_component",
+              params: {
+                type: "explanation",
+                concept: "testing-async-code",
+                fields: { title: "A test for add", text: "The test calls add and checks the sum.", codeRef: { filePath: "add.js", startLine: 1, endLine: 1 }, terms: [] },
+              },
+            },
+          ],
+        },
+      ],
+    });
+    const { app, appWrites } = await seeded({ model });
+    const trigger = await recordedTrigger(app);
+    expect(trigger).toMatchObject({ kind: "builder-activity", turnEnded: true });
+    expect(trigger.fileChanges).toContain("add.js");
+    const outcome = await app.core.tutor.agent.run(context(trigger), new AbortController().signal);
+    expect(outcome.kind).toBe("shown");
+    if (outcome.kind !== "shown") return;
+    expect(outcome.card.snapshot).toMatchObject({ filePath: "add.js", snippet: "function add(a,b){return a+b}" });
+    const request = model.requests[0];
+    expect(request?.method === "runAgent" && request.request.message).toContain("add.js");
+    expect(app.core.tutor.pipeline.markCodeChanged("add.js")).toEqual([{ cardId: outcome.card.cardId, codeChanged: true }]);
+    expect(appWrites().filter((w) => w.path.startsWith(FIXTURE_REPO_ROOT))).toEqual([]);
+  });
+
+  it("gives claude -p an environment without Pi's API key (the real Builder Bridge)", async () => {
+    const previous = process.env.ANTHROPIC_API_KEY;
+    process.env.ANTHROPIC_API_KEY = "sk-pi-only";
+    try {
+      const options = fakes({ repoRoot: FIXTURE_REPO_ROOT, builder: undefined });
+      const app = createApp(options);
+      await app.start();
+      await app.core.tutor.builder.checkAnswerKey({ question: "q", key: "k", filePaths: [] }, new AbortController().signal);
+      expect(options.spawns.calls).toHaveLength(1);
+      expect(options.spawns.calls[0]?.options.env).not.toHaveProperty("ANTHROPIC_API_KEY");
+      expect(options.spawns.calls[0]?.options.cwd).toBe(FIXTURE_REPO_ROOT);
+      expect(app.core.ledger.snapshot().used.builderCalls).toBe(1);
+    } finally {
+      if (previous === undefined) delete process.env.ANTHROPIC_API_KEY;
+      else process.env.ANTHROPIC_API_KEY = previous;
+    }
+  });
+
+  it("uses the pi adapter when no model is given, which refuses without a key and loads nothing", async () => {
+    const options = fakes({ model: undefined });
+    const app = createApp(options);
+    await app.start();
+    expect(app.core.tutor.demoMode).toBe(false);
+    const result = await app.core.tutor.model.generateJson(ApiKeyCheckReply, { system: "s", user: "u", maxTokens: 5 }, new AbortController().signal);
+    expect(result).toEqual({ ok: false, error: expect.objectContaining({ retriable: false }) });
+  });
+
+  it("demo mode: a recorded hook fixture yields cards from the scripted model, without a key or a Builder login", async () => {
+    const config = invalidConfig((c) => {
+      c.demo.agentDelayMs = 0;
+      c.demo.builderDelayMs = 0;
+    });
+    const repoFiles: Record<string, string> = {};
+    for (const name of ["src/hub.js", "src/server.js", "src/messages.js", "src/heartbeat.js"]) repoFiles[`${FIXTURE_REPO_ROOT}/${name}`] = readFileSync(`${DEMO_REPO}/${name}`, "utf8");
+    const { app, options } = await seeded({ config, demoMode: true, model: undefined, builder: undefined }, repoFiles);
+    expect(app.core.tutor.demoMode).toBe(true);
+    const trigger = await recordedTrigger(app);
+    const types: string[] = [];
+    const concepts = new Map<string, "practice">();
+    for (let i = 0; i < 12; i++) {
+      const outcome = await app.core.tutor.agent.run(
+        { trigger, recordSummary: { concepts: [...concepts.keys()].map((concept) => ({ concept, label: "shaky", nextLessonHint: "practice" })), alreadyAsked: [] }, turn: { exercisesAllowed: true, exercisesLeft: 2 }, videosAvailable: false },
+        new AbortController().signal,
+      );
+      if (outcome.kind === "shown") {
+        types.push(outcome.card.type);
+        concepts.set(outcome.card.concept, "practice");
+      }
+    }
+    expect(new Set(types)).toEqual(new Set(["prediction", "explanation", "multiple-choice", "system-design-graph", "written-response", "data-graphic", "quick-time"]));
+    expect(options.spawns.calls).toEqual([]);
+    expect(app.core.ledger.snapshot().used.haikuUsd).toBeGreaterThan(0);
+    expect(app.core.ledger.snapshot().used.builderCalls).toBeGreaterThan(0);
+  });
+
+  it("demo mode watches the bundled demo repo when no repo is given", async () => {
+    const app = createApp(fakes({ demoMode: true, model: undefined, builder: undefined, appRoot: "/opt/pi" }));
+    await app.start();
+    expect(app.core.tutor.repoRoot()).toBe("/opt/pi/resources/demo-repo");
   });
 });
 

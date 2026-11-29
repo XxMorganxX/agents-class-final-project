@@ -80,9 +80,13 @@ export class ComponentRegistry {
    * The `show_component` tool's parameters: `{ type, concept, fields }`, one variant per registered
    * type, so the agent can only propose registered types (US-12, US-13). C10 still checks concept
    * ids against config and fields again, because a provider may not enforce the schema.
+   *
+   * `include` leaves types out (U3): the agent's union skips `config.agent.excludedComponentTypes`
+   * (the session summary is built from the record, never by the model), and C10's one regeneration
+   * call asks for the proposed type only.
    */
-  showComponentSchema(): TSchema {
-    const variants = [...this.types.values()].map((def) =>
+  showComponentSchema(include: (type: ComponentTypeName) => boolean = () => true): TSchema {
+    const variants = [...this.types.values()].filter((def) => include(def.type)).map((def) =>
       Type.Object({ type: Type.Literal(def.type), concept: ConceptId, fields: def.fields }, { additionalProperties: false }),
     );
     return Type.Union(variants);

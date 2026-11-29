@@ -14,6 +14,12 @@
  * U4 registers the eight core lesson component types (C4) in the registry, graded with that same
  * validated config. The window registers the matching cards (`components/core-cards.ts`, U6).
  *
+ * U3 adds `App.core.tutor`: the TutorModel (always wrapped in the Haiku budget), the Builder Bridge,
+ * the repo reader, the agent's tool set, the Card Pipeline and the Tutor Agent. The real graph is
+ * `BudgetedTutorModel(PiTutorModel)` and `ClaudeCliBuilderBridge`; tests pass fakes; demo mode
+ * (`PI_FAKE_MODEL=1`, D-2) uses the scripted demo model and Builder and, unless a repo is given,
+ * watches the bundled read-only demo repo. U5's orchestrator will drive `tutor.agent`.
+ *
  * This module never imports Electron, so tests and the e2e harness can build the same graph with fakes.
  */
 import { homedir } from "node:os";
@@ -24,9 +30,20 @@ import { CONFIG, validateConfig, type PiConfig } from "../shared/config";
 import { err, ok, type Result } from "../shared/result";
 import { BudgetLedger } from "./budget/budget-ledger";
 import type { BuilderBridge } from "./builder-bridge/builder-bridge";
+import { builderEnvironment, ClaudeCliBuilderBridge } from "./builder-bridge/claude-cli-builder-bridge";
 import { HookIntake } from "./builder-events/hook-intake";
+import { DemoBuilderBridge } from "./demo/demo-builder-bridge";
+import { demoRepoRoot, isDemoMode } from "./demo/demo-mode";
+import { DemoTutorModel } from "./demo/demo-tutor-model";
 import { EventLog } from "./event-log/event-log";
 import { NodeFileSystem, nodeSpawn, systemClock, type Clock, type FileSystem, type SpawnFn } from "./ports";
+import { createRepoReader, type RepoReader } from "./repo-tools/repo-reader";
+import { createRepoTools } from "./repo-tools/repo-tools";
+import { CardPipeline } from "./session/card-pipeline";
+import { AgentToolSet, createAskBuilderTool } from "./tutor/agent-tools";
+import { BudgetedTutorModel } from "./tutor/budgeted-tutor-model";
+import { PiTutorModel } from "./tutor/pi-tutor-model";
+import { TutorAgent } from "./tutor/tutor-agent";
 import type { TutorModel } from "./tutor/tutor-model";
 
 /** Test seams (dependency-component.md, "Test seams"). No `videoRunner` while U7 is out. */
@@ -43,6 +60,12 @@ export interface AppOverrides {
   settingsPath?: string;
   /** The repo Pi watches, until U2's chooseRepo supplies the stored choice. Undefined: hook events are ignored. */
   repoRoot?: string;
+  /** Pi's Anthropic key for the real PiTutorModel, until U2's readEnv supplies it from .env. Never sent to the window. */
+  apiKey?: string;
+  /** Demo mode (D-2). Defaults to `PI_FAKE_MODEL=1` in the environment. */
+  demoMode?: boolean;
+  /** The app's root folder, where `resources/demo-repo` lives. Defaults to the working directory. */
+  appRoot?: string;
 }
 
 export type StartupError =
@@ -52,12 +75,27 @@ export type StartupError =
   | { kind: "app-data-unavailable"; path: string }
   | { kind: "stopped" };
 
-/** The shared core every later unit builds on (U1b). */
+/** The teaching side (U3): what U5's orchestrator drives. */
+export interface TutorCore {
+  /** Always the budgeted model: no call skips the Haiku cap (analysis 9). */
+  readonly model: TutorModel;
+  readonly builder: BuilderBridge;
+  readonly repoReader: RepoReader;
+  readonly tools: AgentToolSet;
+  readonly pipeline: CardPipeline;
+  readonly agent: TutorAgent;
+  readonly demoMode: boolean;
+  /** The repo being watched right now (the tools, the reader, the bridge and the intake all read it). */
+  repoRoot(): string | undefined;
+}
+
+/** The shared core every later unit builds on (U1b), plus the tutor (U3). */
 export interface SharedCore {
   readonly registry: ComponentRegistry;
   readonly ledger: BudgetLedger;
   readonly log: EventLog;
   readonly hookIntake: HookIntake;
+  readonly tutor: TutorCore;
 }
 
 export interface App {
@@ -92,7 +130,7 @@ export function resolvePorts(overrides: Pick<AppOverrides, "fs" | "spawn" | "clo
 }
 
 export function createApp(overrides: AppOverrides = {}): App {
-  const { fs, clock } = resolvePorts(overrides);
+  const { fs, clock, spawn } = resolvePorts(overrides);
   const appDataDir = overrides.appDataDir ?? defaultAppDataDir(overrides.config ?? CONFIG);
 
   let state: "created" | "started" | "stopped" = "created";
@@ -105,8 +143,42 @@ export function createApp(overrides: AppOverrides = {}): App {
     // U6 replaces this with the window's debug setting (NFR-4.2); off by default.
     const log = new EventLog({ dir: appDataDir, debug: () => config.eventLog.debugByDefault, fs, clock, config });
     ledger.onCapReached((cap) => log.logEvent("cap-reached", { cap }));
-    const hookIntake = new HookIntake({ repoRoot: () => overrides.repoRoot, fs, clock, log, config });
-    return { registry, ledger, log, hookIntake };
+    const demoMode = overrides.demoMode ?? isDemoMode(process.env, config);
+    const demoRepo = demoMode ? demoRepoRoot(overrides.appRoot ?? process.cwd(), config) : undefined;
+    const repoRoot = () => overrides.repoRoot ?? demoRepo;
+    const hookIntake = new HookIntake({ repoRoot, fs, clock, log, config });
+    const tutor = buildTutor(config, { registry, ledger, log, demoMode, repoRoot });
+    return { registry, ledger, log, hookIntake, tutor };
+  }
+
+  function buildTutor(
+    config: Readonly<PiConfig>,
+    core: { registry: ComponentRegistry; ledger: BudgetLedger; log: EventLog; demoMode: boolean; repoRoot: () => string | undefined },
+  ): TutorCore {
+    const { registry, ledger, log, demoMode, repoRoot } = core;
+    const builder =
+      overrides.builder ??
+      (demoMode
+        ? new DemoBuilderBridge({ clock, config, budget: ledger })
+        : new ClaudeCliBuilderBridge({ repoRoot, spawn, budget: ledger, log, clock, config, env: builderEnvironment(process.env, config) }));
+    const baseModel =
+      overrides.model ??
+      (demoMode
+        ? new DemoTutorModel({ clock, config })
+        : new PiTutorModel({
+            apiKey: overrides.apiKey ?? "",
+            modelId: config.model.id,
+            retry: config.retry,
+            workDir: join(appDataDir, config.paths.piWorkDirName),
+            clock,
+            config,
+          }));
+    const model = new BudgetedTutorModel(baseModel, ledger, config);
+    const repoReader = createRepoReader(repoRoot, { fs, clock, log, config });
+    const tools = new AgentToolSet([...createRepoTools(repoRoot, { fs, log, config }), createAskBuilderTool({ builder, repoRoot, fs, log, config })]);
+    const pipeline = new CardPipeline({ registry, builder, repo: repoReader, clock, log, config });
+    const agent = new TutorAgent({ model, tools, pipeline, registry, log, clock, config });
+    return { model, builder, repoReader, tools, pipeline, agent, demoMode, repoRoot };
   }
 
   return {

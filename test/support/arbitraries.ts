@@ -114,7 +114,8 @@ export const arbTrigger: fc.Arbitrary<Trigger> = fc.oneof(
     prompts: fc.array(arbText, { maxLength: 3 }),
     turnEnded: fc.boolean(),
     testRuns: fc.array(arbTestRun, { maxLength: 3 }),
-  }),
+    endMessages: fc.array(arbText, { maxLength: 2 }),
+  }, { requiredKeys: ["kind", "fileChanges", "prompts", "turnEnded", "testRuns"] }),
   fc.record({
     kind: fc.constant("student-response" as const),
     cardId: arbCardId,
