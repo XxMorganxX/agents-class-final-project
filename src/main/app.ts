@@ -18,7 +18,12 @@
  * the repo reader, the agent's tool set, the Card Pipeline and the Tutor Agent. The real graph is
  * `BudgetedTutorModel(PiTutorModel)` and `ClaudeCliBuilderBridge`; tests pass fakes; demo mode
  * (`PI_FAKE_MODEL=1`, D-2) uses the scripted demo model and Builder and, unless a repo is given,
- * watches the bundled read-only demo repo. U5's orchestrator will drive `tutor.agent`.
+ * watches the bundled read-only demo repo.
+ *
+ * U5 adds `App.core.session`: the learning record (C15), the Session Orchestrator (C9) and the feed
+ * relay it writes to. The hook intake's events go to the orchestrator, which drives `tutor.agent`.
+ * U6's IpcGateway connects to `session.feed` once the window exists (D-62); tests pass a
+ * recording sink as `feed`. `stop()` stops the orchestrator before the log is flushed.
  *
  * This module never imports Electron, so tests and the e2e harness can build the same graph with fakes.
  */
@@ -36,10 +41,13 @@ import { DemoBuilderBridge } from "./demo/demo-builder-bridge";
 import { demoRepoRoot, isDemoMode } from "./demo/demo-mode";
 import { DemoTutorModel } from "./demo/demo-tutor-model";
 import { EventLog } from "./event-log/event-log";
+import { LearningRecord } from "./learning-record/learning-record";
 import { NodeFileSystem, nodeSpawn, systemClock, type Clock, type FileSystem, type SpawnFn } from "./ports";
 import { createRepoReader, type RepoReader } from "./repo-tools/repo-reader";
 import { createRepoTools } from "./repo-tools/repo-tools";
 import { CardPipeline } from "./session/card-pipeline";
+import { FeedRelay, type FeedSink } from "./session/feed-sink";
+import { SessionOrchestrator } from "./session/session-orchestrator";
 import { AgentToolSet, createAskBuilderTool } from "./tutor/agent-tools";
 import { BudgetedTutorModel } from "./tutor/budgeted-tutor-model";
 import { PiTutorModel } from "./tutor/pi-tutor-model";
@@ -66,6 +74,8 @@ export interface AppOverrides {
   demoMode?: boolean;
   /** The app's root folder, where `resources/demo-repo` lives. Defaults to the working directory. */
   appRoot?: string;
+  /** A feed sink connected from the start (tests' recording sink). U6 connects the IpcGateway to `core.session.feed` instead. */
+  feed?: FeedSink;
 }
 
 export type StartupError =
@@ -89,13 +99,22 @@ export interface TutorCore {
   repoRoot(): string | undefined;
 }
 
-/** The shared core every later unit builds on (U1b), plus the tutor (U3). */
+/** The session side (U5): what the window drives through U6's IPC gateway. */
+export interface SessionCore {
+  readonly record: LearningRecord;
+  readonly orchestrator: SessionOrchestrator;
+  /** Where the orchestrator sends the feed; the window's gateway connects here (D-62). */
+  readonly feed: FeedRelay;
+}
+
+/** The shared core every later unit builds on (U1b), plus the tutor (U3) and the session (U5). */
 export interface SharedCore {
   readonly registry: ComponentRegistry;
   readonly ledger: BudgetLedger;
   readonly log: EventLog;
   readonly hookIntake: HookIntake;
   readonly tutor: TutorCore;
+  readonly session: SessionCore;
 }
 
 export interface App {
@@ -103,6 +122,8 @@ export interface App {
   stop(): Promise<void>;
   /** Available once start() has succeeded; reading it earlier is a programmer error and throws. */
   readonly core: SharedCore;
+  /** The design's `App.orchestrator` (tests drive it directly). Same rule as `core`. */
+  readonly orchestrator: SessionOrchestrator;
 }
 
 export function defaultAppDataDir(config: Readonly<PiConfig> = CONFIG): string {
@@ -148,7 +169,19 @@ export function createApp(overrides: AppOverrides = {}): App {
     const repoRoot = () => overrides.repoRoot ?? demoRepo;
     const hookIntake = new HookIntake({ repoRoot, fs, clock, log, config });
     const tutor = buildTutor(config, { registry, ledger, log, demoMode, repoRoot });
-    return { registry, ledger, log, hookIntake, tutor };
+    const session = buildSession(config, { registry, ledger, log, tutor });
+    hookIntake.onEvent((event) => session.orchestrator.handleBuilderEvent(event));
+    return { registry, ledger, log, hookIntake, tutor, session };
+  }
+
+  function buildSession(config: Readonly<PiConfig>, core: { registry: ComponentRegistry; ledger: BudgetLedger; log: EventLog; tutor: TutorCore }): SessionCore {
+    const { registry, ledger, log, tutor } = core;
+    const feed = new FeedRelay();
+    if (overrides.feed !== undefined) feed.connect(overrides.feed);
+    // A new record at every start: no learning state is carried into a later session (FR-6.4).
+    const record = new LearningRecord({ log });
+    const orchestrator = new SessionOrchestrator({ agent: tutor.agent, pipeline: tutor.pipeline, record, budget: ledger, registry, feed, log, clock, model: tutor.model, config });
+    return { record, orchestrator, feed };
   }
 
   function buildTutor(
@@ -187,6 +220,11 @@ export function createApp(overrides: AppOverrides = {}): App {
       return core;
     },
 
+    get orchestrator(): SessionOrchestrator {
+      if (core === undefined) throw new Error("App.orchestrator is available only after start() succeeds");
+      return core.session.orchestrator;
+    },
+
     async start() {
       if (state === "started") return ok(undefined);
       if (state === "stopped") return err({ kind: "stopped" });
@@ -213,6 +251,7 @@ export function createApp(overrides: AppOverrides = {}): App {
         return;
       }
       state = "stopped";
+      core?.session.orchestrator.dispose();
       await core?.log.flush();
     },
   };

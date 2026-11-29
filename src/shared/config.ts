@@ -139,6 +139,22 @@ export const PiConfigSchema = Section({
     maxFollowUps: Count,
     maxRetests: Count,
   }),
+  /** C9 Session Orchestrator (U5): grading retries after a model failure (US-19, US-28, NFR-3.1). */
+  session: Section({
+    /** Wait before grading a kept answer again after the grading call failed. */
+    gradingRetryMs: PositiveMs,
+    /** Grading tries after the first one; then the answer stays kept and ungraded. */
+    gradingMaxRetries: Count,
+  }),
+  /** Words C9 puts on a card or sends to the prediction judge (U5). `{{name}}` placeholders are filled by C9. */
+  sessionText: Section({
+    /** "Show me the answer" on a written response: why the checklist is the answer (US-25). */
+    checklistRevealExplanation: NonEmpty,
+    /** Between checklist points when they are revealed as the answer. */
+    checklistRevealSeparator: NonEmpty,
+    /** A Builder test run as a prediction's actual result (FR-5.3): `{{command}}`, `{{exitCode}}`, `{{output}}`. */
+    testRunResult: NonEmpty,
+  }),
   /** FD rule 7: fixed reservation per call kind, settled to actual usage after the call. */
   budget: Section({
     reserveUsd: Section({
@@ -601,6 +617,12 @@ const VALUES: PiConfig = {
   grading: { partlyMinRatio: 0.5 },
   mastery: { solidMinTypes: 2 },
   recovery: { maxFollowUps: 2, maxRetests: 1 },
+  session: { gradingRetryMs: 10_000, gradingMaxRetries: 3 },
+  sessionText: {
+    checklistRevealExplanation: "A full answer makes each of these points about the code as it was when the question was asked.",
+    checklistRevealSeparator: "; ",
+    testRunResult: "Claude ran `{{command}}` and it exited with code {{exitCode}}. Last output:\n{{output}}",
+  },
   budget: { reserveUsd: { agentRun: 0.01, generateJson: 0.003 } },
   hookServer: { host: "127.0.0.1", port: 4780, path: "/events/claude", tokenHeader: "x-pi-token", bodyLimitBytes: 1_048_576 },
   runtimeFile: { fileName: "runtime.json", mode: 0o600, tokenBytes: 32 },

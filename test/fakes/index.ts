@@ -5,3 +5,4 @@ export { FakeTutorModel, type FakeAgentStep, type FakeJsonStep, type FakeModelRe
 export { InMemoryFileSystem, type RecordedWrite } from "./in-memory-file-system";
 export { RecordedSpawns, type SpawnCall } from "./recorded-spawns";
 export { testFlashcardType, testNoteType, TestFlashcardFields, TestFlashcardResponse } from "./test-component-type";
+export { RecordingFeedSink, type FeedCall } from "./recording-feed-sink";

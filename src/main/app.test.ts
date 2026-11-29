@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { userInfo } from "node:os";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { FakeBuilderBridge, FakeClock, FakeTutorModel, InMemoryFileSystem, RecordedSpawns } from "../../test/fakes";
+import { FakeBuilderBridge, FakeClock, FakeTutorModel, InMemoryFileSystem, RecordedSpawns, RecordingFeedSink, type FakeAgentStep } from "../../test/fakes";
 import { testFlashcardType } from "../../test/fakes/test-component-type";
 import { FIXTURE_REPO_ROOT, recordedSession, recordedTranscript, recordedTranscriptPath, synthetic } from "../../test/fixtures/hooks";
 import { CORE_COMPONENT_TYPE_NAMES } from "../components/core-types";
@@ -11,6 +11,7 @@ import { ApiKeyCheckReply, type BuilderEvent, type Trigger } from "../shared/sch
 import { createApp, defaultAppDataDir, defaultSettingsPath, describeStartupError, resolvePorts, type AppOverrides } from "./app";
 import { mergeActivity } from "./builder-events/to-builder-event";
 import { NodeFileSystem, nodeSpawn, systemClock } from "./ports";
+import type { RunAgentRequest } from "./tutor/tutor-model";
 
 function fakes(overrides: Omit<AppOverrides, "fs" | "spawn"> = {}): AppOverrides & { fs: InMemoryFileSystem; spawns: RecordedSpawns } {
   const fs = new InMemoryFileSystem();
@@ -220,8 +221,13 @@ describe("createApp tutor (U3 wiring)", () => {
     return { app, options, appWrites: () => options.fs.writes.slice(seededWrites) };
   }
 
-  /** The recorded session through C8, merged into one builder-activity trigger (what C9 will do in U5). */
+  /**
+   * The recorded session through C8, merged into one builder-activity trigger. These U3 checks drive
+   * the agent by hand, so the orchestrator (U5) is stopped first and doesn't run the agent itself;
+   * U5's full-app check below goes through the orchestrator.
+   */
   async function recordedTrigger(app: Awaited<ReturnType<typeof seeded>>["app"]) {
+    app.orchestrator.dispose();
     const events: BuilderEvent[] = [];
     app.core.hookIntake.onEvent((event) => events.push(event));
     for (const payload of recordedSession()) await app.core.hookIntake.accept(payload);
@@ -336,6 +342,103 @@ describe("createApp tutor (U3 wiring)", () => {
     const app = createApp(fakes({ demoMode: true, model: undefined, builder: undefined, appRoot: "/opt/pi" }));
     await app.start();
     expect(app.core.tutor.repoRoot()).toBe("/opt/pi/resources/demo-repo");
+  });
+});
+
+describe("createApp session (U5 wiring)", () => {
+  const HELLO = "function add(a,b){return a+b}\nmodule.exports = { add };\n";
+  const CONCEPT = "testing-async-code";
+  const CODE = { filePath: "add.js", startLine: 1, endLine: 1 };
+  const prediction = (phase: "before" | "after", situation: string): FakeAgentStep => ({
+    toolCalls: [
+      { name: "read", params: { path: "add.js" } },
+      { name: "show_component", params: { type: "prediction", concept: CONCEPT, fields: { phase, situation, options: ["3", "12"], codeRef: CODE } } },
+    ],
+  });
+  /** A small scripted agent: nothing while Claude works, a "before" prediction after Stop, an "after" one at End session. */
+  const scriptedAgent = (request: RunAgentRequest): FakeAgentStep => {
+    if (request.message.startsWith(CONFIG.prompts.triggerEndSession.split("{{")[0] ?? "")) return prediction("after", "What does add(1, 11) return?");
+    if (request.message.includes(CONFIG.agentText.exercisesNotAllowed)) return { toolCalls: [], finalText: "Wait for the turn to end." };
+    return prediction("before", "What does add(1, 2) return?");
+  };
+
+  async function started(overrides: Omit<AppOverrides, "fs" | "spawn"> = {}) {
+    const options = fakes({ repoRoot: FIXTURE_REPO_ROOT, ...overrides });
+    await options.fs.mkdir("/home/student/.claude/projects/-home-student-chat-app");
+    await options.fs.writeFile(recordedTranscriptPath(), recordedTranscript());
+    await options.fs.mkdir(FIXTURE_REPO_ROOT);
+    await options.fs.writeFile(`${FIXTURE_REPO_ROOT}/add.js`, HELLO);
+    const seededWrites = options.fs.writes.length;
+    const app = createApp(options);
+    expect((await app.start()).ok).toBe(true);
+    return { app, options, appWrites: () => options.fs.writes.slice(seededWrites) };
+  }
+
+  it("isn't available before start", () => {
+    expect(() => createApp(fakes()).orchestrator).toThrow(/start/);
+  });
+
+  it("full-app check for U4 and U3: recorded hook fixtures go through C8, C9, C11 and C10 back to C9 and out to a recording FeedSink", async () => {
+    const feed = new RecordingFeedSink();
+    const model = new FakeTutorModel({ agent: Array.from({ length: 12 }, () => scriptedAgent) });
+    const { app, appWrites } = await started({ model, feed });
+
+    for (const payload of recordedSession()) await app.core.hookIntake.accept(payload);
+    await app.orchestrator.idle();
+
+    // C8 -> C9 -> C11 (fake model) -> C10 -> C9 -> FeedSink: one "before" prediction, after Stop.
+    const [card, ...rest] = feed.cards();
+    expect(rest).toEqual([]);
+    expect(card).toMatchObject({ type: "prediction", concept: CONCEPT, isExercise: true, snapshot: { filePath: "add.js", snippet: "function add(a,b){return a+b}" } });
+    expect(feed.lastStatus()).toMatchObject({ preparing: false, waiting: 0, modelUnavailable: false, sessionEnded: false });
+    const messages = model.requests.flatMap((r) => (r.method === "runAgent" ? [r.request.message] : []));
+    expect(messages.some((m) => m.includes("add.js"))).toBe(true);
+    if (card === undefined) return;
+
+    // The student answers; the actual result comes in; the U4 judge grades it.
+    expect((await app.orchestrator.handleResponse(card.cardId, { choice: 0 })).ok).toBe(true);
+    expect(await app.orchestrator.addActualResult(card.cardId, { text: "3" })).toEqual({ ok: true, value: { kind: "prediction", outcome: "right" } });
+
+    // Claude Code edits the file again: the card says the code changed.
+    await app.core.hookIntake.accept(recordedSession().find((p) => p.hook_event_name === "PostToolUse" && (p as { tool_name?: string }).tool_name === "Edit"));
+    await app.orchestrator.idle();
+    expect(feed.card(card.cardId)?.codeChanged).toBe(true);
+
+    // End session: one "after" prediction, then the summary from the record.
+    await app.orchestrator.endSession();
+    const afterCard = feed.cards().at(-1);
+    expect(afterCard).toMatchObject({ type: "prediction", fields: { phase: "after" } });
+    if (afterCard === undefined) return;
+    await app.orchestrator.handleResponse(afterCard.cardId, { choice: 1 });
+    await app.orchestrator.addActualResult(afterCard.cardId, { text: "12" });
+    const summary = feed.cards().at(-1);
+    expect(summary?.type).toBe("session-summary");
+    expect(summary?.fields).toMatchObject({ concepts: [{ concept: CONCEPT, before: "right", after: "right" }], metrics: { prediction: { pairs: 1, beforeRight: 1, afterRight: 1 } } });
+    expect(app.core.registry.validateFields("session-summary", summary?.fields).ok).toBe(true);
+
+    expect(app.core.session.record.events()).toContainEqual(expect.objectContaining({ kind: "turn-ended" }));
+    expect(appWrites().filter((w) => w.path.startsWith(FIXTURE_REPO_ROOT))).toEqual([]);
+    await app.stop();
+  });
+
+  it("a new app starts with an empty learning record and feed (FR-6.4)", async () => {
+    const first = await started({ model: new FakeTutorModel({ agent: Array.from({ length: 12 }, () => scriptedAgent) }) });
+    for (const payload of recordedSession()) await first.app.core.hookIntake.accept(payload);
+    await first.app.orchestrator.idle();
+    expect(first.app.core.session.record.events().length).toBeGreaterThan(0);
+    await first.app.stop();
+    const second = await started();
+    expect(second.app.core.session.record.events()).toEqual([]);
+    expect(second.app.orchestrator.snapshot().cards).toEqual([]);
+  });
+
+  it("stops the orchestrator on stop: later hook events start no run", async () => {
+    const model = new FakeTutorModel({ agent: [] });
+    const { app } = await started({ model });
+    await app.stop();
+    app.orchestrator.handleBuilderEvent({ kind: "turn-ended", endMessage: "", testRuns: [], at: new Date().toISOString() });
+    await app.orchestrator.idle();
+    expect(model.requests).toEqual([]);
   });
 });
 
