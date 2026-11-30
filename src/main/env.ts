@@ -5,33 +5,54 @@
  * changed, so no subprocess (`claude -p`, `claude auth status`) can inherit Pi's key and bill it
  * instead of the student's own Claude login (U1a open issue). A missing file, an unreadable one and
  * an empty key all come back as the same Result, naming the variable and never a value.
+ *
+ * Spike (spike/openai): Pi's model provider comes from `.env` too. `PI_MODEL_PROVIDER` picks one
+ * and then requires that provider's key, so a typo never bills the other account. Left empty, the
+ * first provider in config whose key is set is used.
  */
 import { parseEnv } from "node:util";
+import { CONFIG, type ModelProvider, type PiConfig } from "../shared/config";
 import { err, ok, type Result } from "../shared/result";
 import type { FileSystem } from "./ports";
 
 export interface EnvValues {
-  readonly anthropicApiKey: string;
+  readonly provider: ModelProvider;
+  readonly apiKey: string;
   /** Unused in the spike (U7 is out of scope). */
   readonly videoEngineDir?: string;
 }
 
-export interface EnvProblem {
-  readonly missing: "ANTHROPIC_API_KEY";
-}
+export type EnvProblem =
+  | { readonly kind: "missing"; readonly variable: string }
+  | { readonly kind: "unknown-provider"; readonly variable: string; readonly value: string; readonly known: readonly ModelProvider[] };
 
-const KEY = "ANTHROPIC_API_KEY";
 const VIDEO = "VIDEO_ENGINE_DIR";
 
-export async function readEnv(path: string, fs: FileSystem): Promise<Result<EnvValues, EnvProblem>> {
+export async function readEnv(path: string, fs: FileSystem, config: Readonly<PiConfig> = CONFIG): Promise<Result<EnvValues, EnvProblem>> {
+  const providers = config.model.providers;
+  const known = Object.keys(providers) as ModelProvider[];
+  const anyKey: EnvProblem = { kind: "missing", variable: known.map((p) => providers[p].apiKeyEnvVar).join(" or ") };
   let values: Record<string, string | undefined>;
   try {
     values = parseEnv(await fs.readText(path)) as Record<string, string | undefined>;
   } catch {
-    return err({ missing: KEY });
+    return err(anyKey);
   }
-  const key = values[KEY]?.trim() ?? "";
-  if (key === "") return err({ missing: KEY });
-  const video = values[VIDEO]?.trim() ?? "";
-  return ok(video === "" ? { anthropicApiKey: key } : { anthropicApiKey: key, videoEngineDir: video });
+  const read = (name: string) => values[name]?.trim() ?? "";
+  const keyOf = (provider: ModelProvider) => read(providers[provider].apiKeyEnvVar);
+
+  const chosen = read(config.model.providerEnvVar).toLowerCase();
+  let provider: ModelProvider | undefined;
+  if (chosen === "") {
+    provider = known.find((p) => keyOf(p) !== "");
+    if (provider === undefined) return err(anyKey);
+  } else {
+    provider = known.find((p) => p === chosen);
+    if (provider === undefined) return err({ kind: "unknown-provider", variable: config.model.providerEnvVar, value: chosen, known });
+    if (keyOf(provider) === "") return err({ kind: "missing", variable: providers[provider].apiKeyEnvVar });
+  }
+
+  const video = read(VIDEO);
+  const found = { provider, apiKey: keyOf(provider) };
+  return ok(video === "" ? found : { ...found, videoEngineDir: video });
 }

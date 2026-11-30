@@ -7,7 +7,7 @@ export default defineConfig({
     name: "live",
     environment: "node",
     include: ["test/live/**/*.live.test.ts"],
-    exclude: ["test/live/claude-cli-tutor.live.test.ts"],
+    exclude: ["test/live/claude-cli-tutor.live.test.ts", "test/live/openai-provider.live.test.ts"],
     setupFiles: ["test/live/load-env.ts"],
     testTimeout: 120_000,
     fileParallelism: false,

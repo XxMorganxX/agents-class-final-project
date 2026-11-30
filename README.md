@@ -68,8 +68,9 @@ npm run demo         # demo mode on the production build, with the strict CSP th
 | `npm test` | Vitest unit and property tests. No network, no model calls, no key |
 | `npm run test:e2e` | Rebuilds the production app (`electron-forge package`), then runs the Playwright Electron tests in `test/e2e/` on it from source (`electron .`). Screenshots go to `design/actual/` (gitignored) |
 | `npm run test:live` | Opt-in live suite in `test/live/`: real Haiku and real `claude -p`. Reads `.env` and costs money. Never part of `npm test` |
+| `npm run test:live:openai` | Spike: Pi's model on OpenAI. A made-up-key check always runs (free); real calls only with `OPENAI_API_KEY` in `.env` |
 
-- **Secrets:** copy `.env.example` to `.env` and set `ANTHROPIC_API_KEY`. Only the main process reads it, at launch, into its own memory (never `process.env`). Outside demo mode, a missing key stops the launch with a message naming it. `PI_FAKE_MODEL` and `PI_APP_DATA_DIR` are shell variables, not `.env` settings.
+- **Secrets:** copy `.env.example` to `.env` and set `ANTHROPIC_API_KEY` (or, on the `spike/openai` work, `OPENAI_API_KEY`; see below). Only the main process reads it, at launch, into its own memory (never `process.env`). Outside demo mode, a missing key stops the launch with a message naming it. `PI_FAKE_MODEL` and `PI_APP_DATA_DIR` are shell variables, not `.env` settings.
 - **Demo mode:** `PI_FAKE_MODEL=1 npm start` runs the whole loop with a scripted fake model and Builder, so no key is needed. Setup installs Pi's hooks into a sandbox file in Pi's app-data folder (never `~/.claude/settings.json`); after Continue, scripted Claude Code turns on the bundled `resources/demo-repo` play one at a time, each once you have closed every card. Set `PI_APP_DATA_DIR` to a temp folder for a fresh first launch.
 - **Without demo mode** the setup screen runs the real checks: choose the repo (stored in Pi's app-data folder), review and install Pi's three hooks into `~/.claude/settings.json` (backed up first; **Remove Pi hooks** restores it), `claude auth status`, and one tiny Haiku call to check the key. Pi's hook server listens on `127.0.0.1` with a per-launch token in an owner-only runtime file.
 - **CSP:** `npm start` serves the window from the Vite dev server, so its policy adds `style-src 'unsafe-inline'` and `connect-src ws://localhost:*` (and nothing else; a unit test checks). `npm run demo` and the e2e tests use the strict policy.
@@ -112,3 +113,7 @@ To try it without installing: `claude --plugin-dir /path/to/this/repo/plugin`. P
 `PI_JSON_VIA_CLAUDE_CLI=1 npm start` sends Pi's grading and other one-shot JSON calls through your own headless `claude -p` (a subscription login works) instead of the API key. Card writing still uses the key. `npm run test:live:cli` checks it against your real login without reading `.env`. Details and open questions: [tasks/spike-cli-tutor.md](tasks/spike-cli-tutor.md).
 
 The [task log's hand-off section](tasks/spike-prototype.md#hand-off-final-check-2026-11-29-read-this-first) has the details: what each check is looking for, the defaults standing in for Functional Design, the deviations from the design, and what the spike learned about the pi SDK and Claude Code's hook payloads.
+
+## Run Pi's model on OpenAI (`spike/openai`)
+
+Pi's own model calls (card writing, grading, the key check) can run on OpenAI's `gpt-6-luna` instead of Claude Haiku 5.5. It costs the same per token, so the session cap means the same. Put `OPENAI_API_KEY=...` in `.env`. If both keys are set, add `PI_MODEL_PROVIDER=openai`, otherwise Pi uses Anthropic. The Builder is still Claude Code. Details: [tasks/spike-openai.md](tasks/spike-openai.md).

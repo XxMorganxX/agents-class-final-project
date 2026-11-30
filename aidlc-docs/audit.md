@@ -690,3 +690,10 @@ Make the change, report the edits, and ask us for approval again."
 **Context**: Pre-Construction spike build. No stage change.
 
 ---
+## Spike Build - OpenAI Provider
+**Timestamp**: 2026-11-30T19:25:00Z
+**User Input**: "Can we set this up to use openai api as well"
+**AI Response**: "Built on branch spike/openai from main b57c07f: Pi's own model calls can run on OpenAI's gpt-6-luna (same per-token price as Haiku 5.5 in pi's catalog) through the existing pi SDK. Provider chosen in .env (PI_MODEL_PROVIDER, else whichever key is set, Anthropic first); a chosen provider requires its own key; an unknown value stops the launch. Setup text made provider-neutral. 1230 unit tests pass, typecheck and lint clean. Observed live: a made-up key reached api.openai.com and came back 401, classified as key rejected. Not observed: a real OpenAI call (no OPENAI_API_KEY available). Not merged, not pushed."
+**Context**: Pre-Construction spike build. Would change FR-0.1 / NFR-7.1 (model choice) if kept. aidlc-state.md unchanged. No stage change.
+
+---

@@ -25,7 +25,7 @@ async function fauxModel(responses: FauxResponseStep[], options: { retry?: typeo
   const handle: PiRuntimeHandle = { runtime, model };
   const pi = new PiTutorModel({
     apiKey: "unused-with-a-runtime",
-    modelId: "claude-haiku-5-5",
+    provider: "anthropic", modelId: "claude-haiku-5-5",
     retry: options.retry ?? fastRetry,
     workDir: "/nonexistent/pi-sdk",
     clock: systemClock,
@@ -231,7 +231,7 @@ describe("PiTutorModel.runAgent", () => {
 
 describe("PiTutorModel without a key", () => {
   it("refuses every call with a typed error and makes no network call", async () => {
-    const pi = new PiTutorModel({ apiKey: "", modelId: "claude-haiku-5-5", retry: fastRetry, workDir: "/nonexistent", clock: systemClock });
+    const pi = new PiTutorModel({ apiKey: "", provider: "anthropic", modelId: "claude-haiku-5-5", retry: fastRetry, workDir: "/nonexistent", clock: systemClock });
     expect(await pi.generateJson(Judgement, { system: "s", user: "u", maxTokens: 5 }, signal())).toEqual({ ok: false, error: expect.objectContaining({ retriable: false }) });
     expect((await pi.runAgent(agentRequest([]), signal())).ok).toBe(false);
   });

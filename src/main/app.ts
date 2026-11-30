@@ -114,6 +114,7 @@ export interface AppOverrides {
 export type StartupError =
   | { kind: "config-invalid"; problems: string[] }
   | { kind: "missing-env"; variable: string }
+  | { kind: "unknown-provider"; variable: string; value: string; known: readonly string[] }
   | { kind: "port-in-use" }
   | { kind: "hook-server-failed" }
   | { kind: "app-data-unavailable"; path: string }
@@ -348,8 +349,9 @@ export function createApp(overrides: AppOverrides = {}): App {
       (demoMode
         ? new DemoTutorModel({ clock, config })
         : new PiTutorModel({
-            apiKey: env?.anthropicApiKey ?? "",
-            modelId: config.model.id,
+            apiKey: env?.apiKey ?? "",
+            provider: env?.provider ?? "anthropic",
+            modelId: config.model.providers[env?.provider ?? "anthropic"].id,
             retry: config.retry,
             workDir: join(appDataDir, config.paths.piWorkDirName),
             clock,
@@ -370,16 +372,17 @@ export function createApp(overrides: AppOverrides = {}): App {
 
   /**
    * The API key (S4 step 2). Demo mode needs none. A test model, or a key passed in, stands in for
-   * `.env`. Otherwise a missing or empty ANTHROPIC_API_KEY stops the launch (US-01). The values stay
+   * `.env`. Otherwise a missing or empty key, or an unknown PI_MODEL_PROVIDER, stops the launch (US-01). The values stay
    * in this closure: `process.env` is never changed, so no subprocess inherits the key.
    */
   async function environment(config: Readonly<PiConfig>): Promise<Result<EnvValues | undefined, StartupError>> {
     if (overrides.demoMode ?? isDemoMode(process.env, config)) return ok(undefined);
-    if (overrides.apiKey !== undefined) return ok(overrides.apiKey === "" ? undefined : { anthropicApiKey: overrides.apiKey });
+    if (overrides.apiKey !== undefined) return ok(overrides.apiKey === "" ? undefined : { provider: "anthropic", apiKey: overrides.apiKey });
     const read = await readEnv(join(appRoot, config.setup.envFileName), fs);
     if (read.ok) return ok(read.value);
     if (overrides.model !== undefined) return ok(undefined);
-    return err({ kind: "missing-env", variable: read.error.missing });
+    if (read.error.kind === "unknown-provider") return err({ kind: "unknown-provider", variable: read.error.variable, value: read.error.value, known: read.error.known });
+    return err({ kind: "missing-env", variable: read.error.variable });
   }
 
   return {
@@ -460,7 +463,9 @@ export function describeStartupError(error: StartupError): string {
     case "config-invalid":
       return `Pi's config has invalid values, so Pi won't start:\n${error.problems.map((p) => `- ${p}`).join("\n")}`;
     case "missing-env":
-      return `${error.variable} is missing from .env. Copy .env.example to .env, put your Anthropic API key after ${error.variable}=, then start Pi again. (To try Pi without a key: PI_FAKE_MODEL=1 npm start.)`;
+      return `${error.variable} is missing from .env. Copy .env.example to .env, put your API key after the variable's = sign, then start Pi again. (To try Pi without a key: PI_FAKE_MODEL=1 npm start.)`;
+    case "unknown-provider":
+      return `${error.variable}=${error.value} in .env isn't a provider Pi knows. Use one of: ${error.known.join(", ")}, or leave it empty.`;
     case "port-in-use":
       return "Pi's hook server port is already in use. Is another copy of Pi running?";
     case "hook-server-failed":

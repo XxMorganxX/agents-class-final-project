@@ -30,7 +30,7 @@ function harness(options: Options = {}) {
   const key = "key" in options ? options.key : KEY;
   const make = () =>
     new SetupChecks({
-      env: key === undefined ? undefined : { anthropicApiKey: key },
+      env: key === undefined ? undefined : { provider: "anthropic", apiKey: key },
       installer: { inspect: async () => options.hooks ?? "installed" },
       model,
       spawn: spawns.spawn,

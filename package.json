@@ -19,6 +19,7 @@
     "test:watch": "vitest",
     "test:live": "vitest run --config vitest.live.config.ts",
     "test:live:cli": "vitest run --config vitest.live-cli.config.ts",
+    "test:live:openai": "vitest run --config vitest.live-openai.config.ts",
     "test:e2e": "electron-forge package && playwright test --config playwright.config.ts",
     "gallery": "vite build --config test/gallery/vite.config.ts && node test/gallery/screenshot.ts out/gallery out/gallery.png"
   },

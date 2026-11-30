@@ -105,7 +105,7 @@ export class ClaudeCliTutorModel implements TutorModel {
           "-p",
           request.user,
           cli.modelFlag,
-          this.config.model.id,
+          this.config.model.providers.anthropic.id,
           cli.systemPromptFlag,
           request.system,
           cli.settingsFlag,

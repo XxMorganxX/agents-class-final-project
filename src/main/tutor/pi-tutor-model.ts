@@ -1,7 +1,8 @@
 /**
  * PiTutorModel (C12, FR-0.1, NFR-7.1): the TutorModel on the pi agent harness
- * (`@earendil-works/pi-coding-agent` 1.4.0) with Claude Haiku 5.5. The only file that imports pi
- * (tech-env §6); nothing outside it sees a pi type.
+ * (`@earendil-works/pi-coding-agent` 1.4.0) with Claude Haiku 5.5, or (spike/openai) OpenAI's
+ * gpt-6-luna: pi speaks both providers, so only the provider and model ID passed in change. The only
+ * file that imports pi (tech-env §6); nothing outside it sees a pi type.
  *
  * - pi is ESM-only with native and wasm dependencies, so it is loaded with a dynamic `import()` on
  *   first use and kept out of the Vite main bundle. Tests and demo mode never load it.
@@ -25,7 +26,7 @@ import type { Api, AssistantMessage, Model } from "@earendil-works/pi-ai";
 import type * as PiSdkModule from "@earendil-works/pi-coding-agent";
 import type { ModelRuntime, ResourceLoader, ToolDefinition } from "@earendil-works/pi-coding-agent";
 import type { Static, TSchema } from "typebox";
-import { CONFIG, type PiConfig } from "../../shared/config";
+import { CONFIG, type ModelProvider, type PiConfig } from "../../shared/config";
 import { err, ok, type Result } from "../../shared/result";
 import { check } from "../../shared/schemas";
 import { timeoutSignal, type Clock } from "../ports";
@@ -54,7 +55,9 @@ export interface PiRuntimeHandle {
 
 export interface PiTutorModelDeps {
   readonly apiKey: string;
-  readonly modelId: PiConfig["model"]["id"];
+  /** Which provider the key belongs to (spike/openai). */
+  readonly provider: ModelProvider;
+  readonly modelId: string;
   readonly retry: RetryPolicy;
   /** Pi's own folder for the pi SDK, inside app-data (`paths.piWorkDirName`). */
   readonly workDir: string;
@@ -110,7 +113,7 @@ function emptyResourceLoader(sdk: PiSdk, systemPrompt: string): ResourceLoader {
   };
 }
 
-const NO_KEY: ModelError = { kind: "server", retriable: false, message: "ANTHROPIC_API_KEY is not set, so Pi can't call the model." };
+const NO_KEY: ModelError = { kind: "server", retriable: false, message: "No API key is set, so Pi can't call the model." };
 
 export class PiTutorModel implements TutorModel {
   private readonly config: Readonly<PiConfig>;
@@ -364,9 +367,10 @@ export class PiTutorModel implements TutorModel {
         allowModelNetwork: false,
         refreshOnCreate: false,
       });
-      await runtime.setRuntimeApiKey(this.config.model.provider, this.deps.apiKey);
-      const model = runtime.getModel(this.config.model.provider, this.deps.modelId);
-      if (model === undefined) return err({ kind: "server", retriable: false, message: `pi has no model ${this.config.model.provider}/${this.deps.modelId}` });
+      const { provider, modelId } = this.deps;
+      await runtime.setRuntimeApiKey(provider, this.deps.apiKey);
+      const model = runtime.getModel(provider, modelId);
+      if (model === undefined) return err({ kind: "server", retriable: false, message: `pi has no model ${provider}/${modelId}` });
       return ok({ runtime, model });
     } catch (cause) {
       this.handle = undefined;

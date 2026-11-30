@@ -482,10 +482,10 @@ describe("createApp pairing (U2 wiring, services.md S4)", () => {
       body: JSON.stringify(body),
     });
 
-  it("refuses to start without ANTHROPIC_API_KEY in .env outside demo mode, names it, and builds nothing (US-01)", async () => {
+  it("refuses to start without an API key in .env outside demo mode, names both key variables, and builds nothing (US-01)", async () => {
     const options = fakes({ model: undefined, appRoot: "/opt/pi" });
     const app = createApp(options);
-    expect(await app.start()).toEqual({ ok: false, error: { kind: "missing-env", variable: "ANTHROPIC_API_KEY" } });
+    expect(await app.start()).toEqual({ ok: false, error: { kind: "missing-env", variable: "ANTHROPIC_API_KEY or OPENAI_API_KEY" } });
     expect(() => app.core).toThrow(/start/);
     expect(describeStartupError({ kind: "missing-env", variable: "ANTHROPIC_API_KEY" })).toMatch(/ANTHROPIC_API_KEY[\s\S]*\.env/);
   });
@@ -497,6 +497,24 @@ describe("createApp pairing (U2 wiring, services.md S4)", () => {
     const app = createApp(options);
     expect((await app.start()).ok).toBe(true);
     await app.stop();
+  });
+
+  it("starts on an OpenAI key alone (spike/openai)", async () => {
+    const options = fakes({ model: undefined, appRoot: "/opt/pi" });
+    await options.fs.mkdir("/opt/pi");
+    await options.fs.writeFile("/opt/pi/.env", "OPENAI_API_KEY=sk-proj-test\n");
+    const app = createApp(options);
+    expect((await app.start()).ok).toBe(true);
+    await app.stop();
+  });
+
+  it("refuses an unknown PI_MODEL_PROVIDER and says which values work (spike/openai)", async () => {
+    const options = fakes({ model: undefined, appRoot: "/opt/pi" });
+    await options.fs.mkdir("/opt/pi");
+    await options.fs.writeFile("/opt/pi/.env", "PI_MODEL_PROVIDER=gemini\nANTHROPIC_API_KEY=sk-ant-test\n");
+    const result = await createApp(options).start();
+    expect(result).toEqual({ ok: false, error: { kind: "unknown-provider", variable: "PI_MODEL_PROVIDER", value: "gemini", known: ["anthropic", "openai"] } });
+    if (!result.ok) expect(describeStartupError(result.error)).toMatch(/PI_MODEL_PROVIDER=gemini[\s\S]*anthropic, openai/);
   });
 
   it("starts the hook server on 127.0.0.1 and writes the owner-only runtime file with its port (NFR-5.3)", async () => {

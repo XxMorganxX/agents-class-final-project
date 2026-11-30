@@ -4,7 +4,7 @@
  * Nothing else in `src/` may define a prompt string or a cap, timeout or limit value. A test
  * (`test/support/config-leaks.test.ts`) fails if one appears outside this file.
  *
- * Secrets never live here: `ANTHROPIC_API_KEY` comes from `.env` through C7 in the main process.
+ * Secrets never live here: the provider's API key comes from `.env` through C7 in the main process.
  *
  * This module is shared by main, preload and renderer, so it must not import Node or Electron.
  */
@@ -73,9 +73,17 @@ export type PromptName = keyof Static<typeof PromptsSchema>;
 const CspDirectives = Type.Record(Type.String({ pattern: "^[a-z-]+$" }), Type.Array(NonEmpty, { minItems: 1 }));
 
 export const PiConfigSchema = Section({
+  /**
+   * Pi's own model calls (C12). Spike (spike/openai): two providers, chosen in `.env` by
+   * `providerEnvVar`; left empty, the first provider listed here whose key is set. Both models cost
+   * the same per token in pi's catalog, so `caps.haikuUsd` means the same on either.
+   */
   model: Section({
-    provider: Type.Literal("anthropic"),
-    id: Type.Literal("claude-haiku-5-5"),
+    providerEnvVar: Type.Literal("PI_MODEL_PROVIDER"),
+    providers: Section({
+      anthropic: Section({ id: Type.Literal("claude-haiku-5-5"), apiKeyEnvVar: Type.Literal("ANTHROPIC_API_KEY") }),
+      openai: Section({ id: NonEmpty, apiKeyEnvVar: Type.Literal("OPENAI_API_KEY") }),
+    }),
   }),
   maxTokens: Section({
     agentRun: PositiveCount,
@@ -563,6 +571,8 @@ export const PiConfigSchema = Section({
 });
 
 export type PiConfig = Static<typeof PiConfigSchema>;
+/** A provider Pi can run its own model calls on (spike/openai). */
+export type ModelProvider = keyof PiConfig["model"]["providers"];
 
 export interface ConfigProblem {
   /** Dotted path of the bad value, for example `caps.haikuUsd`. */
@@ -745,7 +755,13 @@ const PROMPT_PLACEHOLDERS: { [K in PromptName]: string[] } = {
 };
 
 const VALUES: PiConfig = {
-  model: { provider: "anthropic", id: "claude-haiku-5-5" },
+  model: {
+    providerEnvVar: "PI_MODEL_PROVIDER",
+    providers: {
+      anthropic: { id: "claude-haiku-5-5", apiKeyEnvVar: "ANTHROPIC_API_KEY" },
+      openai: { id: "gpt-6-luna", apiKeyEnvVar: "OPENAI_API_KEY" },
+    },
+  },
   maxTokens: { agentRun: 2_000, checklistGrading: 400, predictionJudge: 100, apiKeyCheck: 20, regenerateComponent: 1_500 },
   caps: { haikuUsd: 0.25, builderCalls: 15, videos: 3 },
   timeouts: {
@@ -838,9 +854,9 @@ const VALUES: PiConfig = {
     claudeMissing: { missing: "Claude Code", fixHint: "Install Claude Code, run `claude` once in a terminal, then retry." },
     claudeNotLoggedIn: { missing: "a Claude Code login", fixHint: "Run `claude` in a terminal and log in with /login, then retry." },
     claudeNoAnswer: { missing: "an answer from Claude Code", fixHint: "`claude auth status` didn't answer in time. Check that `claude` runs in a terminal, then retry." },
-    keyMissing: { missing: "ANTHROPIC_API_KEY", fixHint: "Copy .env.example to .env, put your Anthropic API key after ANTHROPIC_API_KEY=, then restart Pi." },
-    keyRejected: { missing: "a working ANTHROPIC_API_KEY", fixHint: "Anthropic refused the key in .env. Check it was copied whole, save .env, then restart Pi." },
-    keyUnreachable: { missing: "a connection to Anthropic", fixHint: "Pi couldn't reach Anthropic to check the key. Check your internet connection, then retry." },
+    keyMissing: { missing: "an API key", fixHint: "Copy .env.example to .env, put an Anthropic key after ANTHROPIC_API_KEY= or an OpenAI key after OPENAI_API_KEY=, then restart Pi." },
+    keyRejected: { missing: "a working API key", fixHint: "The model provider refused the key in .env. Check it was copied whole, save .env, then restart Pi." },
+    keyUnreachable: { missing: "a connection to the model provider", fixHint: "Pi couldn't reach the model provider to check the key. Check your internet connection, then retry." },
     keyCapReached: { missing: "Haiku budget for this session", fixHint: "This session's Haiku limit is used up. Restart Pi to check the key." },
     stepCrashed: { missing: "an answer from this check", fixHint: "Something went wrong while Pi ran this check. Retry; if it keeps failing, restart Pi." },
   },
@@ -882,7 +898,7 @@ const VALUES: PiConfig = {
     permissionMode: "dontAsk",
     outputFormat: "json",
     availabilityArgs: ["--version"],
-    strippedEnvVariables: ["ANTHROPIC_API_KEY"],
+    strippedEnvVariables: ["ANTHROPIC_API_KEY", "OPENAI_API_KEY"],
     notLoggedInPatterns: ["not logged in", "please run /login", "invalid api key", "authentication_error", "oauth token has expired"],
     maxAnswerChars: 1_200,
     settingsFlag: "--settings",
