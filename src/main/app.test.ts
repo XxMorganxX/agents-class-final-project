@@ -423,6 +423,24 @@ describe("createApp session (U5 wiring)", () => {
     await app.stop();
   });
 
+  it("US-13: a test-only type registered after start goes through the agent, the feed, grading and the record with no other change", async () => {
+    const feed = new RecordingFeedSink();
+    const flashcard: FakeAgentStep = {
+      toolCalls: [{ name: "show_component", params: { type: "test-flashcard", concept: CONCEPT, fields: { front: "What does add return?", back: "The sum of a and b" } } }],
+    };
+    const { app } = await started({ model: new FakeTutorModel({ agent: [prediction("before", "What does add(1, 2) return?"), flashcard] }), feed });
+    app.core.registry.register(testFlashcardType());
+    await app.core.hookIntake.accept(recordedSession().find((p) => p.hook_event_name === "Stop"));
+    await app.orchestrator.idle();
+    const card = feed.cards().find((c) => c.type === "test-flashcard");
+    expect(card).toMatchObject({ concept: CONCEPT, isExercise: true, fields: { front: "What does add return?" } });
+    if (card === undefined) return;
+    expect(await app.orchestrator.handleResponse(card.cardId, { knewIt: true })).toEqual({ ok: true, value: expect.objectContaining({ kind: "right-wrong", correct: true }) });
+    expect(feed.card(card.cardId)?.state.grade).toMatchObject({ kind: "right-wrong", correct: true });
+    expect(app.core.session.record.events()).toContainEqual(expect.objectContaining({ kind: "graded", cardId: card.cardId }));
+    await app.stop();
+  });
+
   it("a new app starts with an empty learning record and feed (FR-6.4)", async () => {
     const first = await started({ model: new FakeTutorModel({ agent: Array.from({ length: 12 }, () => scriptedAgent) }) });
     for (const payload of recordedSession()) await first.app.core.hookIntake.accept(payload);

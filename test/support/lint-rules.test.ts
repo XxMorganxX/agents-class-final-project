@@ -3,9 +3,15 @@
  * pi-SDK rule, the video leaf rule, and the prohibited libraries of docs/technical-environment.md §6.
  */
 import { ESLint } from "eslint";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 const eslint = new ESLint({ cwd: process.cwd() });
+
+// ESLint's first lintText loads every plugin (0.4 to 0.8 s idle, past 5 s on a loaded machine).
+// Pay that once here, with room, so no single test's timeout depends on it.
+beforeAll(async () => {
+  await eslint.lintText("export const warm = 1;\n", { filePath: "src/shared/warm-up.ts" });
+}, 60_000);
 
 async function problems(filePath: string, code: string): Promise<string[]> {
   const [result] = await eslint.lintText(code, { filePath });

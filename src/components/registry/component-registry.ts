@@ -8,7 +8,7 @@
  */
 import { Type, type TSchema } from "typebox";
 import { err, type Result } from "../../shared/result";
-import { check, ConceptId, type CodeSnapshot, type ComponentType as ComponentTypeName, type Grade, type SchemaError } from "../../shared/schemas";
+import { check, ConceptId, type ActualResultView, type CodeSnapshot, type ComponentType as ComponentTypeName, type Grade, type SchemaError } from "../../shared/schemas";
 import type { ModelError, TutorModel } from "../../main/tutor/tutor-model";
 import { assertUsableDefinition, type ComponentTypeDefinition } from "./definition";
 
@@ -30,8 +30,25 @@ export type GradeError =
   | { readonly kind: "model-failed"; readonly error: ModelError }
   | { readonly kind: "invalid-response"; readonly problems: readonly SchemaError[] };
 
+/** What a type judged against an actual result gets (the prediction's FD rule 3). */
+export interface ActualJudgeInput<F, R> {
+  readonly fields: F;
+  readonly response: R;
+  readonly actual: ActualResultView;
+  readonly model: TutorModel;
+  readonly signal: AbortSignal;
+}
+
 export interface MainComponentType<F = unknown, R = unknown> extends ComponentTypeDefinition<F, R> {
   grade?(input: GradeInput<F, R>): Promise<Result<Grade, GradeError>>;
+  /**
+   * For a type graded against what actually happened (prediction): C9 keeps the response ungraded and
+   * calls this once the actual result arrives, from the student or a Builder test run. Any registered
+   * type can take part without a change to C9 (FR-2.6).
+   */
+  judgeActual?(input: ActualJudgeInput<F, R>): Promise<Result<Grade, GradeError>>;
+  /** The points a full answer makes, shown by "Show me the answer" for a checklist grade. */
+  answerPoints?(fields: F): readonly string[];
 }
 
 // The registry stores definitions of every field and response type side by side, so it can't keep

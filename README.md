@@ -53,11 +53,12 @@ To start, open Claude Code in this repo and begin a prompt with "Using AI-DLC, â
 
 ## Run the spike
 
-The `spike/prototype` branch holds a throwaway prototype of Pi built from the Inception design (log: [`tasks/spike-prototype.md`](tasks/spike-prototype.md)). It needs Node 24 (at least 22.19) and npm 11 on macOS.
+The `spike/prototype` branch holds a throwaway prototype of Pi built from the Inception design (log: [`tasks/spike-prototype.md`](tasks/spike-prototype.md)). It needs Node 24.15 or later (or 22.22.2+; see `engines` and `.nvmrc`) and npm 11 on macOS.
 
 ```sh
 npm run setup        # npm ci --ignore-scripts, then downloads the Electron binary
-npm start            # opens the Pi window (Electron Forge + Vite dev server)
+npm start            # opens the Pi window (Electron Forge + Vite dev server, dev CSP)
+npm run demo         # demo mode on the production build, with the strict CSP the e2e tests check
 ```
 
 | Command | What it does |
@@ -65,12 +66,13 @@ npm start            # opens the Pi window (Electron Forge + Vite dev server)
 | `npm run typecheck` | `tsc --noEmit` for each process project: main, preload, renderer, and tests |
 | `npm run lint` | ESLint, including the import rules that keep main, preload and renderer code apart |
 | `npm test` | Vitest unit and property tests. No network, no model calls, no key |
-| `npm run test:e2e` | Packages the app, then runs the Playwright Electron tests in `test/e2e/` |
+| `npm run test:e2e` | Rebuilds the production app (`electron-forge package`), then runs the Playwright Electron tests in `test/e2e/` on it from source (`electron .`). Screenshots go to `design/actual/` (gitignored) |
 | `npm run test:live` | Opt-in live suite in `test/live/`: real Haiku and real `claude -p`. Reads `.env` and costs money. Never part of `npm test` |
 
-- **Secrets:** copy `.env.example` to `.env` and set `ANTHROPIC_API_KEY`. Only the main process reads it.
+- **Secrets:** copy `.env.example` to `.env` and set `ANTHROPIC_API_KEY`. Only the main process reads it, at launch, into its own memory (never `process.env`). Outside demo mode, a missing key stops the launch with a message naming it. `PI_FAKE_MODEL` and `PI_APP_DATA_DIR` are shell variables, not `.env` settings.
 - **Demo mode:** `PI_FAKE_MODEL=1 npm start` runs the whole loop with a scripted fake model and Builder, so no key is needed. Setup installs Pi's hooks into a sandbox file in Pi's app-data folder (never `~/.claude/settings.json`); after Continue, scripted Claude Code turns on the bundled `resources/demo-repo` play one at a time, each once you have closed every card. Set `PI_APP_DATA_DIR` to a temp folder for a fresh first launch.
-- **Without demo mode** the setup screen fails every step and says so, because U2's setup checks and hook installer aren't built yet (see the task log).
+- **Without demo mode** the setup screen runs the real checks: choose the repo (stored in Pi's app-data folder), review and install Pi's three hooks into `~/.claude/settings.json` (backed up first; **Remove Pi hooks** restores it), `claude auth status`, and one tiny Haiku call to check the key. Pi's hook server listens on `127.0.0.1` with a per-launch token in an owner-only runtime file.
+- **CSP:** `npm start` serves the window from the Vite dev server, so its policy adds `style-src 'unsafe-inline'` and `connect-src ws://localhost:*` (and nothing else; a unit test checks). `npm run demo` and the e2e tests use the strict policy.
 - **Every prompt and tunable** lives in `src/shared/config.ts`. A test fails if one is written anywhere else.
 - **Pi never writes to the watched repo**, and tests never touch your real `~/.claude/settings.json`: each test worker gets a throwaway `HOME`.
 - **Adding a package:** npm 11.4.2 crashes with `Cannot read properties of null (reading 'edgesOut')` on some peer-dependency sets. If it does, add `--legacy-peer-deps` to that one `npm install`; `npm ci` works without it.

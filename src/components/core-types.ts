@@ -29,7 +29,7 @@ export function coreComponentTypes(config: Readonly<PiConfig> = CONFIG): AnyComp
     quickTimeType(),
     systemDesignGraphDefinition,
     dataGraphicDefinition,
-    predictionType(),
+    predictionType(config),
     sessionSummaryDefinition,
   ];
 }

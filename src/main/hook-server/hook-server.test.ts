@@ -125,8 +125,10 @@ describe("HookServer (C5, US-06)", () => {
     expect((await lines()).map((l) => l.reason)).toEqual(["too-large", "not-found", "no-token"]);
   });
 
-  it("replies 202 before the payload is handed on (US-07): a hand-off that blocks main doesn't hold up the hook", async () => {
-    const BLOCK_MS = 600;
+  it("replies 202 before the payload is handed on (US-07): a hand-off that blocks main doesn't hold up the hook", { timeout: 20_000 }, async () => {
+    // A long block, so a busy machine's slow process start and connect (seen at up to ~900 ms when
+    // four suites ran at once) can't look like the reply waiting for the hand-off.
+    const BLOCK_MS = 3_000;
     const { port } = await started({
       onPayload: () => {
         const until = Date.now() + BLOCK_MS;

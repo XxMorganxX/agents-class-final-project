@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 import { FakeBuilderBridge, FakeClock, FakeTutorModel, InMemoryFileSystem, RecordedSpawns, RecordingFeedSink, type FakeAgentStep, type FakeScript } from "../../../test/fakes";
 import { FIXTURE_REPO_ROOT } from "../../../test/fixtures/hooks";
-import { CONFIG } from "../../shared/config";
+import { CONFIG, type PiConfig } from "../../shared/config";
 import type { CardView } from "../../shared/schemas";
 import { createApp } from "../app";
 import { hashAnswerKey } from "../builder-bridge/answer-key";
@@ -44,6 +44,8 @@ async function harness(agent: Step[], json: FakeScript["json"] = []) {
     repoRoot: REPO,
     demoMode: false,
     feed,
+    // One scripted agent step per run: a Stop starts one run (D-89's second run is tested elsewhere).
+    config: { ...structuredClone(CONFIG), cadence: { ...CONFIG.cadence, secondRunAfterStop: false } } as PiConfig,
   });
   const started = await app.start();
   if (!started.ok) throw new Error(JSON.stringify(started.error));

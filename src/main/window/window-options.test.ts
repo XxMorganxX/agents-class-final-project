@@ -81,6 +81,15 @@ describe("contentSecurityPolicy", () => {
     expect(development).not.toMatch(/'unsafe-eval'/);
     expect(development).toMatch(/script-src 'self'(;|$)/);
   });
+
+  it("relaxes nothing else in the dev-server policy `npm start` uses (`npm run demo` runs the strict one)", () => {
+    const parse = (policy: string) => new Map(policy.split("; ").map((d) => [d.split(" ")[0] ?? "", d.split(" ").slice(1)] as const));
+    const strict = parse(production);
+    const dev = parse(development);
+    const added = [...dev.entries()].flatMap(([name, values]) => values.filter((v) => !(strict.get(name) ?? []).includes(v)).map((v) => `${name} ${v}`));
+    expect(added.sort()).toEqual(["connect-src ws://localhost:*", "style-src 'unsafe-inline'"]);
+    expect([...strict.keys()].every((name) => dev.has(name))).toBe(true);
+  });
 });
 
 describe("isAllowedNavigation", () => {

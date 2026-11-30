@@ -89,10 +89,13 @@ describe("connectWindow (U6 app check: the real app with the model and the Build
     expect(updates.some((u) => u.patch.cardId === card.cardId && u.patch.state?.grade?.kind === "prediction")).toBe(true);
     expect(pushed("status:changed").length).toBeGreaterThan(0);
 
-    // The window asking for its feed again (a reload) doesn't start a second script.
+    // The window asking for its feed again (a reload) doesn't start a second script. (The first
+    // turn's Stop may bring a second card, D-89; the reload adds none.)
+    await app.orchestrator.idle();
+    const shown = (pushed("card:added") as unknown[]).length;
     await invoke("feed:getSnapshot");
     await app.orchestrator.idle();
-    expect((pushed("card:added") as unknown[]).length).toBe(1);
+    expect((pushed("card:added") as unknown[]).length).toBe(shown);
   });
 
   it("End session returns at once; the after predictions and the summary arrive as events (US-29, US-31)", async () => {

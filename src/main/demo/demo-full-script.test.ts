@@ -4,7 +4,8 @@
  * turn waits for the student), must reach the card types the demo lessons hold, and End session
  * must still bring the summary.
  */
-import { mkdtempSync, rmSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -24,6 +25,18 @@ function quickDemoConfig(): PiConfig {
   return config;
 }
 
+const DEMO_REPO = join(process.cwd(), ...CONFIG.demo.repoDir);
+
+/** Every file under the demo repo with its contents' hash and mtime (US-09: Pi changes nothing there). */
+function fingerprint(dir: string, prefix = ""): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    const name = `${prefix}${entry.name}`;
+    if (entry.isDirectory()) return [`${name}/`, ...fingerprint(path, `${name}/`)];
+    return [`${name} ${createHash("sha256").update(readFileSync(path)).digest("hex")} ${statSync(path).mtimeMs}`];
+  });
+}
+
 const cleanups: (() => Promise<void> | void)[] = [];
 afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
@@ -31,6 +44,7 @@ afterEach(async () => {
 
 describe("demo mode, the whole script (D-80)", () => {
   it("plays every turn to the end for a student who skips and closes every card, then End session brings the summary", async () => {
+    const repoBefore = fingerprint(DEMO_REPO);
     const appDataDir = mkdtempSync(join(tmpdir(), "pi-demo-full-"));
     const app = createApp({ demoMode: true, appRoot: process.cwd(), appDataDir, config: quickDemoConfig() });
     expect((await app.start()).ok).toBe(true);
@@ -84,5 +98,7 @@ describe("demo mode, the whole script (D-80)", () => {
       if (Date.now() > summaryDeadline) throw new Error("no summary after End session");
       await new Promise((resolve) => setTimeout(resolve, 5));
     }
+    // US-09: after a full demo session the watched repo is exactly as it was.
+    expect(fingerprint(DEMO_REPO)).toEqual(repoBefore);
   }, 40_000);
 });

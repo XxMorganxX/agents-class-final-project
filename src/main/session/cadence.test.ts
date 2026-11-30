@@ -5,8 +5,29 @@ import { afterCardShown, afterPromptSent, afterTurnEnded, INITIAL_TURN, isSignif
 
 const exercise = { isExercise: true };
 const display = { isExercise: false };
+const liveBefore = { isExercise: true, liveDiagnostic: true };
+const flag = (on: boolean) => ({ ...CONFIG, cadence: { ...CONFIG.cadence, allowLiveBeforePrediction: on } });
 const ended = (exercisesShown = 0): TurnState => ({ turnEnded: true, exercisesShown, liveExplanationsShown: 0 });
 const live = (liveExplanationsShown = 0): TurnState => ({ turnEnded: false, exercisesShown: 0, liveExplanationsShown });
+
+describe("mayShow, a live before prediction (team decision D-88, J1 step 3)", () => {
+  it("lets a before prediction show while Claude works, counted as a live card, not an exercise", () => {
+    expect(mayShow(liveBefore, live(0), flag(true))).toEqual({ allowed: true });
+    expect(mayShow(liveBefore, live(CONFIG.cadence.liveExplanationsPerTurn), flag(true))).toEqual({ allowed: false, reason: "turn-limit" });
+    const shown = afterCardShown(live(0), liveBefore, flag(true));
+    expect(shown).toEqual({ turnEnded: false, exercisesShown: 0, liveExplanationsShown: 1 });
+  });
+
+  it("keeps it until Stop when the switch is off", () => {
+    expect(mayShow(liveBefore, live(0), flag(false))).toEqual({ allowed: false, reason: "exercise-before-stop" });
+  });
+
+  it("tells the agent a live before prediction is allowed only while live cards are left", () => {
+    expect(toAgentTurn(live(0), flag(true))).toEqual({ exercisesAllowed: false, exercisesLeft: 0, liveBeforePrediction: true });
+    expect(toAgentTurn(live(CONFIG.cadence.liveExplanationsPerTurn), flag(true))).toEqual({ exercisesAllowed: false, exercisesLeft: 0 });
+    expect(toAgentTurn(live(0), flag(false))).toEqual({ exercisesAllowed: false, exercisesLeft: 0 });
+  });
+});
 
 describe("mayShow (FD rule 5, US-16)", () => {
   it("refuses an exercise before Claude's turn ends", () => {
@@ -57,7 +78,7 @@ describe("turn state", () => {
   });
 
   it("maps to the agent's turn state", () => {
-    expect(toAgentTurn(live())).toEqual({ exercisesAllowed: false, exercisesLeft: 0 });
+    expect(toAgentTurn(live(), flag(false))).toEqual({ exercisesAllowed: false, exercisesLeft: 0 });
     expect(toAgentTurn(ended(1))).toEqual({ exercisesAllowed: true, exercisesLeft: CONFIG.cadence.exercisesPerTurn - 1 });
     expect(toAgentTurn(ended(CONFIG.cadence.exercisesPerTurn))).toEqual({ exercisesAllowed: false, exercisesLeft: 0 });
   });

@@ -5,8 +5,15 @@
  *
  * - **Run queue:** Builder events merge while a run is busy; student follow-ups and End-session
  *   runs keep their order and go first. `FileChanged` goes straight to C10's `markCodeChanged`.
- * - **Cadence** (`cadence.ts`): exercises only after `Stop`, at most two per turn; explanations may
- *   show live. `mayShow` has the last word on a Builder-activity card.
+ * - **Cadence** (`cadence.ts`): exercises only after `Stop`, at most two per turn; explanations (and
+ *   a new concept's "before" prediction, D-88) may show live. `mayShow` has the last word on a
+ *   Builder-activity card. A Stop run that showed an exercise is followed by one more run while the
+ *   turn has exercises left (D-89).
+ * - **Types through the registry** (C3, FR-2.6): a type with `judgeActual` is judged once its actual
+ *   result arrives; `answerPoints` gives a checklist's full answer. C9 imports no component type.
+ * - **Code changes** (D13): Edit and Write events mark cards at once; at each Stop and before grading,
+ *   the cards' files are read again, so a change no event reported (Bash, the student's editor, a
+ *   deleted file) still gets the note (US-14, US-23).
  * - **Responses:** only the first is graded (US-18). Right/wrong is deterministic; a checklist or a
  *   prediction judge is one `generateJson` call. A grading failure keeps the answer and retries.
  * - **Recovery** (`recovery.ts`): Show me the answer, skip, dispute, the actual result and the
@@ -20,10 +27,6 @@
  * Nothing here throws into its callers: hook events, the window and the timers all reach it.
  */
 import type { ComponentRegistry, MainComponentType } from "../../components/registry/component-registry";
-import { judgePrediction } from "../../components/prediction/grader";
-import { PREDICTION, type PredictionFields, type PredictionResponse } from "../../components/prediction/schema";
-import { SESSION_SUMMARY } from "../../components/session-summary/schema";
-import type { WrittenResponseFields } from "../../components/written-response/schema";
 import { CONFIG, type PiConfig } from "../../shared/config";
 import { err, ok, type Result } from "../../shared/result";
 import type {
@@ -98,12 +101,14 @@ interface CardEntry {
   answerRecorded: boolean;
   gradingAttempts: number;
   pending?: PendingGrade;
+  /** The actual result was written to the record (a Builder test run only once it settles the prediction). */
+  actualLogged?: boolean;
   retryTimer?: TimerHandle;
   closed: boolean;
 }
 
 type RunItem =
-  | { readonly kind: "builder"; readonly events: readonly BuilderEvent[]; readonly receivedAt: Iso }
+  | { readonly kind: "builder"; readonly events: readonly BuilderEvent[]; readonly receivedAt: Iso; readonly secondAfterStop?: true }
   | { readonly kind: "recovery"; readonly parentCardId: CardId; readonly nextStep: NextStep; readonly receivedAt: Iso }
   | { readonly kind: "end-session"; readonly concept: ConceptId };
 
@@ -196,6 +201,7 @@ export class SessionOrchestrator {
           this.deps.record.append({ kind: "turn-ended", at: event.at });
           this.attachTestRun(event.testRuns);
           this.enqueueBuilder(event);
+          void this.track(this.recheckCode());
           return;
       }
     } catch (cause) {
@@ -224,7 +230,7 @@ export class SessionOrchestrator {
     this.deps.log.logContent("student-answer", JSON.stringify(value));
 
     // A prediction is judged only when the actual result arrives (D-35).
-    if (entry.view.type === PREDICTION) {
+    if (def.judgeActual !== undefined) {
       this.recordAnswer(entry);
       const phase = predictionPhaseOf(entry.view.fields);
       if (phase !== undefined) this.append({ kind: "prediction-made", cardId, concept: entry.view.concept, phase, at: this.now() });
@@ -280,7 +286,7 @@ export class SessionOrchestrator {
   async addActualResult(cardId: CardId, result: { readonly text: string }): Promise<Result<Grade, ResponseError>> {
     const entry = this.cards.get(cardId);
     if (entry === undefined) return err("unknown-card");
-    if (entry.view.type !== PREDICTION) return err("invalid-response");
+    if (this.deps.registry.get(entry.view.type)?.judgeActual === undefined) return err("invalid-response");
     if (this.sessionEnded && entry.origin.kind !== "end-session") return err("session-ended");
     const state = entry.view.state;
     if (state.actualResult !== undefined || state.grade !== undefined) return err("already-graded");
@@ -380,6 +386,7 @@ export class SessionOrchestrator {
       case "shown":
         this.modelWorks();
         if (!this.showFromRun(item, outcome.card)) this.noCard(item, "unavailable");
+        else this.maybeSecondRunAfterStop(item, outcome.card);
         return;
       case "dropped":
         // A latency drop says nothing about the model; other drops mean it answered.
@@ -425,11 +432,26 @@ export class SessionOrchestrator {
     }
   }
 
+  /**
+   * D-89 (J1 step 7): one Stop gives one run, and one run shows one card. When that card is an
+   * exercise and the turn has exercises left, one more run follows for the same turn.
+   */
+  private maybeSecondRunAfterStop(item: RunItem, card: CardRecord): void {
+    if (item.kind !== "builder" || item.secondAfterStop === true || !this.config.cadence.secondRunAfterStop) return;
+    if (!item.events.some((event) => event.kind === "turn-ended") || !this.turn.turnEnded) return;
+    if (this.deps.registry.get(card.type)?.isExercise !== true || !toAgentTurn(this.turn, this.config).exercisesAllowed) return;
+    this.queue.enqueue({ kind: "builder", events: item.events, receivedAt: this.now(), secondAfterStop: true });
+  }
+
+  private judgedByActual(entry: CardEntry): boolean {
+    return this.deps.registry.get(entry.view.type)?.judgeActual !== undefined;
+  }
+
   private beforeSituation(concept: ConceptId): string | undefined {
     let situation: string | undefined;
     for (const entry of this.cards.values()) {
-      if (entry.view.type !== PREDICTION || entry.view.concept !== concept) continue;
-      const fields = entry.view.fields as Partial<PredictionFields>;
+      if (!this.judgedByActual(entry) || entry.view.concept !== concept) continue;
+      const fields = entry.view.fields as { phase?: unknown; situation?: unknown };
       if (fields.phase === "before" && typeof fields.situation === "string") situation = fields.situation;
     }
     return situation;
@@ -447,12 +469,13 @@ export class SessionOrchestrator {
       return false;
     }
     if (item.kind === "builder") {
-      const verdict = mayShow(def, this.turn, this.config);
+      const cadenceCard = { isExercise: def.isExercise, liveDiagnostic: def.judgeActual !== undefined && predictionPhaseOf(card.fields) === "before" };
+      const verdict = mayShow(cadenceCard, this.turn, this.config);
       if (!verdict.allowed) {
         this.deps.log.logEvent("card-dropped", { reason: "cadence", cadence: verdict.reason, componentType: card.type, cardId: card.cardId });
         return false;
       }
-      this.turn = afterCardShown(this.turn, def);
+      this.turn = afterCardShown(this.turn, cadenceCard, this.config);
     }
     const origin: Origin =
       item.kind === "builder"
@@ -483,7 +506,7 @@ export class SessionOrchestrator {
     this.cards.set(card.cardId, { view, record: card, origin, recovery: INITIAL_RECOVERY, stepFinished: false, answerRecorded: false, gradingAttempts: 0, closed: false });
     if (def.isExercise) {
       const question = questionOf(def, card.fields);
-      const phase = card.type === PREDICTION ? predictionPhaseOf(card.fields) : undefined;
+      const phase = def.judgeActual !== undefined ? predictionPhaseOf(card.fields) : undefined;
       this.append({
         kind: "question-asked",
         cardId: card.cardId,
@@ -513,6 +536,7 @@ export class SessionOrchestrator {
 
   private async gradeResponse(entry: CardEntry, def: MainComponentType, response: unknown): Promise<Result<Grade, ResponseError>> {
     if (def.grade === undefined) return err("invalid-response");
+    await this.recheckCode([entry.view.cardId]);
     let graded: Awaited<ReturnType<NonNullable<MainComponentType["grade"]>>>;
     try {
       graded = await def.grade({ fields: entry.view.fields, response, ...(entry.record?.snapshot ? { snapshot: entry.record.snapshot } : {}), model: this.gradingModel, signal: this.lifetime.signal });
@@ -553,18 +577,14 @@ export class SessionOrchestrator {
   }
 
   private async judge(entry: CardEntry, actual: ActualResultView): Promise<Result<Grade, ResponseError>> {
-    if (entry.pending === undefined) this.append({ kind: "actual-result-added", cardId: entry.view.cardId, source: actual.source, at: this.now() });
+    const def = this.deps.registry.get(entry.view.type);
+    if (def?.judgeActual === undefined) return err("invalid-response");
+    if (actual.source === "student") this.logActual(entry, actual);
     this.setState(entry, { ...entry.view.state, phase: "grading", actualResult: actual });
-    let judged: Awaited<ReturnType<typeof judgePrediction>>;
+    await this.recheckCode([entry.view.cardId]);
+    let judged: Awaited<ReturnType<NonNullable<MainComponentType["judgeActual"]>>>;
     try {
-      judged = await judgePrediction({
-        fields: entry.view.fields as PredictionFields,
-        prediction: entry.view.state.response as PredictionResponse,
-        actual,
-        model: this.gradingModel,
-        signal: this.lifetime.signal,
-        config: this.config,
-      });
+      judged = await def.judgeActual({ fields: entry.view.fields, response: entry.view.state.response, actual, model: this.gradingModel, signal: this.lifetime.signal });
     } catch (cause) {
       judged = err({ kind: "model-failed", error: { kind: "server", retriable: false, message: cause instanceof Error ? cause.message : String(cause) } });
     }
@@ -578,12 +598,28 @@ export class SessionOrchestrator {
       return this.gradingFailed(entry, judged.error.error, { kind: "actual", actual });
     }
     const grade = judged.value;
-    this.append({ kind: "graded", cardId: entry.view.cardId, grade, at: this.now() });
     const { notice: _notice, ...rest } = entry.view.state;
-    this.setState(entry, { ...rest, phase: this.restingPhase(entry), grade, offeredActions: ["dispute"] });
     entry.pending = undefined;
+    if (actual.source === "builder-test-run" && grade.kind === "prediction" && grade.outcome === "no-result") {
+      // US-21: a test run that doesn't settle the prediction isn't its result. The card keeps
+      // waiting for one the student types (or a later test run), and nothing is counted.
+      const { actualResult: _actual, ...waiting } = rest;
+      this.deps.log.logEvent("test-run-not-a-result", { cardId: entry.view.cardId });
+      this.setState(entry, { ...waiting, phase: this.restingPhase(entry) });
+      this.maybeShowSummary();
+      return ok(grade);
+    }
+    this.logActual(entry, actual);
+    this.append({ kind: "graded", cardId: entry.view.cardId, grade, at: this.now() });
+    this.setState(entry, { ...rest, phase: this.restingPhase(entry), grade, offeredActions: ["dispute"] });
     this.maybeShowSummary();
     return ok(grade);
+  }
+
+  private logActual(entry: CardEntry, actual: ActualResultView): void {
+    if (entry.actualLogged === true) return;
+    entry.actualLogged = true;
+    this.append({ kind: "actual-result-added", cardId: entry.view.cardId, source: actual.source, at: this.now() });
   }
 
   /**
@@ -638,7 +674,7 @@ export class SessionOrchestrator {
     );
     for (const entry of this.cards.values()) {
       const state = entry.view.state;
-      if (entry.view.type !== PREDICTION || state.response === undefined || state.actualResult !== undefined || state.grade !== undefined) continue;
+      if (!this.judgedByActual(entry) || state.response === undefined || state.actualResult !== undefined || state.grade !== undefined) continue;
       void this.track(this.judge(entry, { text, source: "builder-test-run" }));
     }
   }
@@ -674,7 +710,7 @@ export class SessionOrchestrator {
     let revealed: CardState["revealed"];
     if (grade?.kind === "right-wrong") revealed = { correctAnswer: grade.correctAnswer, explanation: grade.explanation };
     else if (grade?.kind === "checklist") {
-      const checklist = (entry.view.fields as Partial<WrittenResponseFields>).checklist ?? [...grade.hit, ...grade.missed];
+      const checklist = this.deps.registry.get(entry.view.type)?.answerPoints?.(entry.view.fields) ?? [...grade.hit, ...grade.missed];
       revealed = { correctAnswer: checklist.join(this.config.sessionText.checklistRevealSeparator), explanation: this.config.sessionText.checklistRevealExplanation };
     }
     const state = entry.view.state;
@@ -728,12 +764,13 @@ export class SessionOrchestrator {
     this.summaryShown = true;
     const events = this.deps.record.events();
     const summary = buildSummary(events, this.deps.budget.snapshot(), { startedAt: this.startedAt, endedAt: this.now() }, this.config);
-    const valid = this.deps.registry.validateFields(SESSION_SUMMARY, summary);
+    const summaryType = this.config.session.summaryComponentType;
+    const valid = this.deps.registry.validateFields(summaryType, summary);
     if (!valid.ok) this.deps.log.logEvent("summary-invalid", { problems: valid.error.length });
-    const concept = summary.concepts[0]?.concept ?? this.config.concepts[0]?.id ?? SESSION_SUMMARY;
+    const concept = summary.concepts[0]?.concept ?? this.config.concepts[0]?.id ?? summaryType;
     const view: CardView<unknown> = {
-      cardId: `${SESSION_SUMMARY}-1`,
-      type: SESSION_SUMMARY,
+      cardId: `${summaryType}-1`,
+      type: summaryType,
       concept,
       fields: summary,
       codeChanged: false,
@@ -797,6 +834,15 @@ export class SessionOrchestrator {
     this.modelUnavailable = false;
     this.deps.log.logEvent("model-available");
     this.pushStatus();
+  }
+
+  /** D13: reads the cards' files again; a gone or changed file marks its cards (never throws). */
+  private async recheckCode(cardIds?: readonly CardId[]): Promise<void> {
+    try {
+      for (const patch of await this.deps.pipeline.recheckCodeChanged(cardIds)) this.markCodeChanged(patch.cardId);
+    } catch (cause) {
+      this.logError("code-recheck", cause);
+    }
   }
 
   private markCodeChanged(cardId: CardId): void {

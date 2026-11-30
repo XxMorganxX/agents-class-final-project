@@ -2,7 +2,8 @@
  * C14 ClaudeCliBuilderBridge (FR-4.5, NFR-5.5, NFR-5.7, US-24): asks the Builder, a read-only
  * `claude -p`, whether an answer key is right for the code in the student's repo.
  *
- * - Read-only: `--allowedTools Read,Grep,Glob --permission-mode dontAsk`, run in the repo with an
+ * - Read-only: `--allowedTools Read,Grep,Glob --permission-mode dontAsk`, plus `--tools Read,Grep,Glob`
+ *   (only those tools exist), `--strict-mcp-config` and deny rules for every writing tool (D-87), run in the repo with an
  *   argument array (SpawnFn has no shell at all). `--settings` turns hooks off and denies reading
  *   secret files (`builderSettings`, D-53).
  * - Pi's API key is left out of the environment (`builderEnvironment`), so Claude Code uses the
@@ -53,8 +54,8 @@ export function builderEnvironment(source: Readonly<Record<string, string | unde
  * a pattern ending in "/" names a folder).
  */
 export function builderSettings(config: Readonly<PiConfig> = CONFIG): { disableAllHooks: true; permissions: { deny: string[] } } {
-  const deny = config.repoTools.secretPatterns.map((pattern) => (pattern.endsWith("/") ? `Read(**/${pattern}**)` : `Read(**/${pattern})`));
-  return { disableAllHooks: config.builder.disableAllHooks, permissions: { deny } };
+  const secrets = config.repoTools.secretPatterns.map((pattern) => (pattern.endsWith("/") ? `Read(**/${pattern}**)` : `Read(**/${pattern})`));
+  return { disableAllHooks: config.builder.disableAllHooks, permissions: { deny: [...config.builder.deniedTools, ...secrets] } };
 }
 
 /** The text of `claude -p --output-format json`, and whether Claude Code marked it an error. */
@@ -142,6 +143,9 @@ export class ClaudeCliBuilderBridge implements BuilderBridge {
           builder.outputFormat,
           builder.settingsFlag,
           JSON.stringify(builderSettings(this.config)),
+          builder.toolsFlag,
+          builder.availableTools,
+          builder.strictMcpFlag,
         ],
         {
           cwd: root,

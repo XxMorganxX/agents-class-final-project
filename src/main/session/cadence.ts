@@ -5,6 +5,9 @@
  * - Exercises only after Claude's turn ends (`Stop`), at most `cadence.exercisesPerTurn` per turn.
  * - Display-only cards (explanations, diagrams, charts) may show live while Claude works, at most
  *   `cadence.liveExplanationsPerTurn` per turn; after `Stop` they are not limited.
+ * - Team decision D-88 (J1 step 3, US-14 vs FR-5.1): with `cadence.allowLiveBeforePrediction`, a
+ *   "before" prediction on a new concept may show while Claude works. It is diagnostic and about code
+ *   already written, so it counts toward the live limit, not the exercise limit.
  * - Every counter resets on the next `UserPromptSubmit` (the next turn starts).
  * - Cards from student-response and End-session runs don't go through `mayShow` and don't count:
  *   the student asked for them.
@@ -29,7 +32,21 @@ export const INITIAL_TURN: TurnState = Object.freeze({ turnEnded: false, exercis
 
 const ALLOWED: MayShow = Object.freeze({ allowed: true });
 
-export function mayShow(type: { readonly isExercise: boolean }, turn: TurnState, config: Readonly<PiConfig> = CONFIG): MayShow {
+/** What cadence needs to know of a card. `liveDiagnostic`: a "before" prediction (D-88). */
+export interface CadenceCard {
+  readonly isExercise: boolean;
+  readonly liveDiagnostic?: boolean;
+}
+
+/** A card shown while the turn runs that counts as a live card (display-only, or a live before prediction). */
+function countsAsLive(card: CadenceCard, turn: TurnState, config: Readonly<PiConfig>): boolean {
+  return !turn.turnEnded && (!card.isExercise || (card.liveDiagnostic === true && config.cadence.allowLiveBeforePrediction));
+}
+
+export function mayShow(type: CadenceCard, turn: TurnState, config: Readonly<PiConfig> = CONFIG): MayShow {
+  if (countsAsLive(type, turn, config)) {
+    return turn.liveExplanationsShown < config.cadence.liveExplanationsPerTurn ? ALLOWED : { allowed: false, reason: "turn-limit" };
+  }
   if (type.isExercise) {
     if (!turn.turnEnded) return { allowed: false, reason: "exercise-before-stop" };
     return turn.exercisesShown < config.cadence.exercisesPerTurn ? ALLOWED : { allowed: false, reason: "turn-limit" };
@@ -47,7 +64,8 @@ export function afterPromptSent(_turn: TurnState): TurnState {
 }
 
 /** Counts a Builder-activity card that was shown. */
-export function afterCardShown(turn: TurnState, type: { readonly isExercise: boolean }): TurnState {
+export function afterCardShown(turn: TurnState, type: CadenceCard, config: Readonly<PiConfig> = CONFIG): TurnState {
+  if (countsAsLive(type, turn, config)) return { ...turn, liveExplanationsShown: turn.liveExplanationsShown + 1 };
   if (type.isExercise) return { ...turn, exercisesShown: turn.exercisesShown + 1 };
   return turn.turnEnded ? turn : { ...turn, liveExplanationsShown: turn.liveExplanationsShown + 1 };
 }
@@ -55,7 +73,8 @@ export function afterCardShown(turn: TurnState, type: { readonly isExercise: boo
 /** What the agent is told about the turn (D-44). */
 export function toAgentTurn(turn: TurnState, config: Readonly<PiConfig> = CONFIG): AgentTurnState {
   const left = turn.turnEnded ? Math.max(0, config.cadence.exercisesPerTurn - turn.exercisesShown) : 0;
-  return { exercisesAllowed: left > 0, exercisesLeft: left };
+  const liveBefore = !turn.turnEnded && config.cadence.allowLiveBeforePrediction && turn.liveExplanationsShown < config.cadence.liveExplanationsPerTurn;
+  return liveBefore ? { exercisesAllowed: false, exercisesLeft: 0, liveBeforePrediction: true } : { exercisesAllowed: left > 0, exercisesLeft: left };
 }
 
 /** Student-response and End-session runs may always show an exercise (D-44). */

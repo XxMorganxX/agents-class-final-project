@@ -8,7 +8,8 @@
  *   ignoring case and spacing: right, without a model.
  * - An option prediction whose result names a different option: wrong, without a model.
  * - Anything else: one `generateJson` judge call with the config prompts, sent at most
- *   `cards.actualResultMaxChars` of the result.
+ *   `cards.actualResultMaxChars` of the result. The judge may answer no-result when what happened
+ *   doesn't settle the prediction (an unrelated test run, US-21).
  */
 import type { ActualResultView } from "../../shared/schemas";
 import { CONFIG, type PiConfig } from "../../shared/config";
@@ -65,7 +66,10 @@ export async function judgePrediction(input: JudgePredictionInput): Promise<Resu
   return outcome(judged.value.value.outcome);
 }
 
-/** Registered without `grade`: C9 calls `judgePrediction` when the actual result arrives. */
-export function predictionType(): MainComponentType<PredictionFields, PredictionResponse> {
-  return { ...predictionDefinition };
+/** Registered without `grade`: C9 calls `judgeActual` (this judge) when the actual result arrives. */
+export function predictionType(config: Readonly<PiConfig> = CONFIG): MainComponentType<PredictionFields, PredictionResponse> {
+  return {
+    ...predictionDefinition,
+    judgeActual: ({ fields, response, actual, model, signal }) => judgePrediction({ fields, prediction: response, actual, model, signal, config }),
+  };
 }

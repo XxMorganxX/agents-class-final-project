@@ -36,6 +36,13 @@ describe("lessonOrderProblem", () => {
     expect(lessonOrderProblem(candidate({ type: "explanation", isExercise: false, question: undefined }), context({ exercisesAllowed: false }))).toBeUndefined();
   });
 
+  it("lets a new concept's before prediction through while Claude works, when the turn allows it (D-88)", () => {
+    const fresh = context({ summary: summary(), exercisesAllowed: false, liveBeforePrediction: true });
+    expect(lessonOrderProblem(candidate({ type: "prediction", predictionPhase: "before" }), fresh)).toBeUndefined();
+    expect(lessonOrderProblem(candidate(), fresh)).toBe(CONFIG.prompts.refuseExercise);
+    expect(lessonOrderProblem(candidate({ type: "prediction", predictionPhase: "before" }), { ...fresh, liveBeforePrediction: false })).toBe(CONFIG.prompts.refuseExercise);
+  });
+
   it("makes the first card on a new concept a before prediction, shown before any explanation (US-12, FR-5.1)", () => {
     const fresh = context({ summary: summary() });
     expect(lessonOrderProblem(candidate({ type: "prediction", predictionPhase: "before" }), fresh)).toBeUndefined();

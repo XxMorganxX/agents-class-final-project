@@ -37,6 +37,7 @@ export function checklistVerdict(checklist: readonly string[], judgement: Checkl
 export function writtenResponseType(config: Readonly<PiConfig> = CONFIG): MainComponentType<WrittenResponseFields, WrittenResponse> {
   return {
     ...writtenResponseDefinition,
+    answerPoints: (fields) => fields.checklist,
     grade: async ({ fields, response, snapshot, model, signal }) => {
       const checked = check(WrittenResponse, response);
       if (!checked.ok) return err({ kind: "invalid-response", problems: checked.error });

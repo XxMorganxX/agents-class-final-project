@@ -18,7 +18,9 @@ export function agentSystemPrompt(config: Readonly<PiConfig> = CONFIG): string {
 /** The turn state in config's words (agentText.exercisesAllowed / exercisesNotAllowed). */
 export function describeTurnState(turn: AgentTurnState, config: Readonly<PiConfig> = CONFIG): string {
   const text = config.agentText;
-  return turn.exercisesAllowed ? fillTemplate(text.exercisesAllowed, { left: String(turn.exercisesLeft) }) : text.exercisesNotAllowed;
+  if (turn.exercisesAllowed) return fillTemplate(text.exercisesAllowed, { left: String(turn.exercisesLeft) });
+  // Keeps the "not allowed" words first, so the demo model (messageAllowsExercises) reads it the same.
+  return turn.liveBeforePrediction === true ? `${text.exercisesNotAllowed} ${text.liveBeforePredictionAllowed}` : text.exercisesNotAllowed;
 }
 
 /** Whether a trigger message says exercises are allowed (used by the demo model, which reads only the message). */

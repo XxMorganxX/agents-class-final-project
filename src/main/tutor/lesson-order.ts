@@ -3,7 +3,8 @@
  *
  * The agent picks what to teach; these rules only refuse what the requirements forbid, and the model
  * sees the refusal text from config so it can pick again in the same run:
- * - FR-3.3: exercises only when the turn state allows them (C9 still has the last word, `mayShow`).
+ * - FR-3.3: exercises only when the turn state allows them (C9 still has the last word, `mayShow`),
+ *   except a new concept's "before" prediction while Claude works, when the turn says so (D-88).
  * - FR-3.2, FR-5.1, US-12: a concept new this session starts with a "before" prediction, shown
  *   before anything explains it; a missed concept is explained before it is asked again, except by
  *   the recovery of the card just answered (FR-4.3 drill-down and retest, FR-4.2 follow-up).
@@ -30,6 +31,8 @@ export interface LessonCandidate {
 export interface LessonContext {
   readonly summary: RecordSummaryForAgent;
   readonly exercisesAllowed: boolean;
+  /** While Claude works, a "before" prediction on a new concept may show anyway (D-88). */
+  readonly liveBeforePrediction?: boolean;
   readonly triggerKind: Trigger["kind"];
   /**
    * For a student-response run: the concept of the card answered. Its follow-up, drill-down question
@@ -60,7 +63,8 @@ export function lessonOrderProblem(candidate: LessonCandidate, context: LessonCo
 
   if (context.triggerKind === "end-session") return isPrediction && candidate.predictionPhase === "after" ? repeat() : prompts.refuseAfterPhase;
   if (candidate.predictionPhase === "after") return prompts.refuseAfterPhase;
-  if (candidate.isExercise && !context.exercisesAllowed) return prompts.refuseExercise;
+  const liveBefore = candidate.predictionPhase === "before" && context.liveBeforePrediction === true;
+  if (candidate.isExercise && !context.exercisesAllowed && !liveBefore) return prompts.refuseExercise;
 
   const hint = nextLessonHintFor(context.summary, candidate.concept);
   const values = { concept: candidate.concept };

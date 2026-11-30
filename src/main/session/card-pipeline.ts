@@ -200,6 +200,24 @@ export class CardPipeline {
     return !now.ok || now.value !== card.snapshot.fileHash;
   }
 
+  /**
+   * D13 at grading and at each Stop: re-reads the files of the cards not yet marked (all of them, or
+   * only `cardIds`) and marks every card whose file is gone or no longer has its stored hash. Catches
+   * changes no Edit or Write event reported (Bash, a formatter, the student's own editor; US-23).
+   */
+  async recheckCodeChanged(cardIds?: readonly string[]): Promise<CardPatch[]> {
+    const patches: CardPatch[] = [];
+    const wanted = cardIds === undefined ? [...this.cards.keys()] : cardIds;
+    for (const cardId of wanted) {
+      const card = this.cards.get(cardId);
+      if (card === undefined || card.codeChanged || card.snapshot === undefined) continue;
+      if (!(await this.hasCodeChanged(card))) continue;
+      this.cards.set(cardId, { ...card, codeChanged: true });
+      patches.push({ cardId, codeChanged: true });
+    }
+    return patches;
+  }
+
   get(cardId: string): CardRecord | undefined {
     return this.cards.get(cardId);
   }

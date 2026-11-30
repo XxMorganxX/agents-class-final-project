@@ -40,6 +40,8 @@ import { ZERO_USAGE, type AgentTool, type ModelError, type RunAgentResult, type 
 export interface AgentTurnState {
   readonly exercisesAllowed: boolean;
   readonly exercisesLeft: number;
+  /** While Claude works: a "before" prediction on a new concept may still show (D-88). */
+  readonly liveBeforePrediction?: boolean;
 }
 
 export interface AgentRunContext {
@@ -225,6 +227,7 @@ export class TutorAgent {
       {
         summary: ctx.recordSummary,
         exercisesAllowed: ctx.turn.exercisesAllowed,
+        liveBeforePrediction: ctx.turn.liveBeforePrediction === true,
         triggerKind: ctx.trigger.kind,
         ...(ctx.trigger.kind === "student-response" && ctx.respondingTo !== undefined ? { followUpConcept: ctx.respondingTo.concept } : {}),
       },

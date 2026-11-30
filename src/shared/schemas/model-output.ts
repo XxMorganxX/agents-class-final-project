@@ -13,7 +13,7 @@ export type ChecklistJudgement = Static<typeof ChecklistJudgement>;
 
 /** predictionJudgeSystem prompt (FD rule 3). */
 export const PredictionJudgement = Type.Object({
-  outcome: Type.Union([Type.Literal("right"), Type.Literal("wrong")]),
+  outcome: Type.Union([Type.Literal("right"), Type.Literal("wrong"), Type.Literal("no-result")]),
 });
 export type PredictionJudgement = Static<typeof PredictionJudgement>;
 

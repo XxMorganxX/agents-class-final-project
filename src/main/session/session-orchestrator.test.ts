@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FakeBuilderBridge, FakeClock, FakeTutorModel, InMemoryFileSystem, RecordedSpawns, RecordingFeedSink, type FakeAgentStep, type FakeScript } from "../../../test/fakes";
+import { FakeBuilderBridge, type FakeBuilderBridgeOptions, FakeClock, FakeTutorModel, InMemoryFileSystem, RecordedSpawns, RecordingFeedSink, type FakeAgentStep, type FakeScript } from "../../../test/fakes";
 import { FIXTURE_REPO_ROOT } from "../../../test/fixtures/hooks";
 import { CONFIG, type PiConfig } from "../../shared/config";
 import type { BuilderEvent, CardView, StatusView } from "../../shared/schemas";
@@ -23,14 +23,18 @@ const mc = (concept: string, question = `Which value does add return? (${concept
 const written = (concept: string, prompt = `Explain add in your own words (${concept})`) => show("written-response", concept, { prompt, checklist: ["adds a and b", "returns the result"], codeRef: CODE });
 const nothing: FakeAgentStep = { toolCalls: [], finalText: "Nothing worth teaching here." };
 
-async function harness(agent: Step[], options: { json?: FakeScript["json"]; config?: PiConfig } = {}) {
+const ONE_RUN_PER_STOP: PiConfig = { ...structuredClone(CONFIG), cadence: { ...CONFIG.cadence, secondRunAfterStop: false } } as PiConfig;
+/** The exercise rule on its own, without D-88's live "before" prediction. */
+const EXERCISES_AFTER_STOP_ONLY: PiConfig = { ...ONE_RUN_PER_STOP, cadence: { ...ONE_RUN_PER_STOP.cadence, allowLiveBeforePrediction: false } } as PiConfig;
+
+async function harness(agent: Step[], options: { json?: FakeScript["json"]; config?: PiConfig; verdicts?: FakeBuilderBridgeOptions["verdicts"] } = {}) {
   const fs = new InMemoryFileSystem();
   await fs.mkdir(REPO);
   await fs.writeFile(`${REPO}/add.js`, "function add(a,b){return a+b}\nmodule.exports = { add };\n");
   const clock = new FakeClock();
   const feed = new RecordingFeedSink();
   const model = new FakeTutorModel({ agent, json: options.json ?? [] });
-  const builder = new FakeBuilderBridge({ hashAnswerKey, clock });
+  const builder = new FakeBuilderBridge({ hashAnswerKey, clock, ...(options.verdicts === undefined ? {} : { verdicts: options.verdicts }) });
   const app = createApp({
     hookServerPort: "off",
     fs,
@@ -43,7 +47,9 @@ async function harness(agent: Step[], options: { json?: FakeScript["json"]; conf
     repoRoot: REPO,
     demoMode: false,
     feed,
-    ...(options.config ? { config: options.config } : {}),
+    // These scripted tests give one agent step per run, so a Stop starts one run unless a test turns
+    // D-89's second run on (its own tests below).
+    config: options.config ?? ONE_RUN_PER_STOP,
   });
   const started = await app.start();
   if (!started.ok) throw new Error(JSON.stringify(started.error));
@@ -92,7 +98,7 @@ const runs = (h: { model: FakeTutorModel }) => h.model.requests.filter((r) => r.
 
 describe("SessionOrchestrator cadence (US-16)", () => {
   it("keeps exercises until Claude's turn ends: a live run is told no exercises, and the run after Stop shows one", async () => {
-    const h = await harness([before(C), before(C)]);
+    const h = await harness([before(C), before(C)], { config: EXERCISES_AFTER_STOP_ONLY });
     await h.edit();
     expect(h.cards()).toEqual([]);
     expect(h.agentMessages()[0]).toContain(CONFIG.agentText.exercisesNotAllowed);
@@ -109,7 +115,7 @@ describe("SessionOrchestrator cadence (US-16)", () => {
   });
 
   it("shows explanations live while Claude works, up to the live limit, and logs the one it drops", async () => {
-    const config = { ...structuredClone(CONFIG), cadence: { ...CONFIG.cadence, liveExplanationsPerTurn: 1 } } as PiConfig;
+    const config = { ...structuredClone(ONE_RUN_PER_STOP), cadence: { ...ONE_RUN_PER_STOP.cadence, liveExplanationsPerTurn: 1 } } as PiConfig;
     const h = await harness([before(C), explain(C, "First"), explain(C, "Second")], { config });
     await h.diagnose(C);
     await h.prompt();
@@ -124,7 +130,7 @@ describe("SessionOrchestrator cadence (US-16)", () => {
       h.o.handleBuilderEvent({ kind: "prompt-sent", prompt: "next", at: h.clock.nowIso() });
       return before(C);
     };
-    const h = await harness([promptDuringRun]);
+    const h = await harness([promptDuringRun], { config: EXERCISES_AFTER_STOP_ONLY });
     await h.stop();
     expect(h.cards()).toEqual([]);
     expect(await h.logLines()).toContainEqual(expect.objectContaining({ kind: "card-dropped", reason: "cadence", cadence: "exercise-before-stop" }));
@@ -539,5 +545,102 @@ describe("SessionOrchestrator status and state (US-17, US-28, US-08, US-23)", ()
     });
     await h.stop();
     expect(h.cards()).toHaveLength(1);
+  });
+});
+
+const withCadence = (cadence: Partial<PiConfig["cadence"]>): PiConfig => ({ ...structuredClone(CONFIG), cadence: { ...CONFIG.cadence, ...cadence } }) as PiConfig;
+
+describe("SessionOrchestrator, review fixes (J1, US-14, US-16, US-21, US-23, US-07)", () => {
+  it("J1 step 3: a new concept's first live run shows its before prediction while Claude works, counted as a live card (D-88)", async () => {
+    const h = await harness([before(C), explain(C)]);
+    await h.edit();
+    expect(h.cards().map((c) => [c.type, (c.fields as { phase?: string }).phase])).toEqual([["prediction", "before"]]);
+    expect(h.agentMessages()[0]).toContain(CONFIG.agentText.liveBeforePredictionAllowed);
+    // The concept is now diagnosed, so the next live run can explain it.
+    await h.o.handleResponse(h.last().cardId, { choice: 0 });
+    await h.edit();
+    expect(h.cards().map((c) => c.type)).toEqual(["prediction", "explanation"]);
+  });
+
+  it("keeps the before prediction until Stop when allowLiveBeforePrediction is off", async () => {
+    const h = await harness([before(C), before(C)], { config: withCadence({ allowLiveBeforePrediction: false }) });
+    await h.edit();
+    expect(h.cards()).toEqual([]);
+    await h.stop();
+    expect(h.cards().map((c) => c.type)).toEqual(["prediction"]);
+  });
+
+  it("J1 step 7 / US-16: one Stop can give two exercises, and the limit still holds (D-89)", async () => {
+    const h = await harness([before(C), before(D), mc(C)], { config: CONFIG });
+    await h.stop();
+    expect(h.cards().filter((c) => c.isExercise).map((c) => c.concept)).toEqual([C, D]);
+    expect(runs(h)).toBe(2);
+    // A later edit in the same turn is told the limit is used.
+    await h.edit();
+    expect(h.cards().filter((c) => c.isExercise)).toHaveLength(CONFIG.cadence.exercisesPerTurn);
+    expect(h.agentMessages()[2]).toContain(CONFIG.agentText.exercisesNotAllowed);
+  });
+
+  it("starts no second run after Stop when the first showed nothing, or when secondRunAfterStop is off", async () => {
+    const quiet = await harness([nothing], { config: CONFIG });
+    await quiet.stop();
+    expect(runs(quiet)).toBe(1);
+    const off = await harness([before(C), before(D)], { config: withCadence({ secondRunAfterStop: false }) });
+    await off.stop();
+    expect(runs(off)).toBe(1);
+  });
+
+  it("US-21: a test run that doesn't settle a prediction leaves it waiting for a typed result", async () => {
+    const h = await harness([before(C), nothing, nothing], { json: [{ value: { outcome: "no-result" } }], config: withCadence({ secondRunAfterStop: false }) });
+    await h.diagnose(C);
+    const card = h.cards()[0] as CardView<unknown>;
+    await h.stop([{ command: "npm test -- other.test.js", exitCode: 0, output: "1 passing" }]);
+    await h.o.idle();
+    const state = h.feed.card(card.cardId)?.state;
+    expect(state?.actualResult).toBeUndefined();
+    expect(state?.grade).toBeUndefined();
+    expect(state?.phase).toBe("answered");
+    expect(await h.o.addActualResult(card.cardId, { text: "3" })).toEqual({ ok: true, value: { kind: "prediction", outcome: "right" } });
+  });
+
+  it("US-23: a card's file changed without an Edit event (Bash, the student's editor) gets the note when it is graded", async () => {
+    const h = await harness([before(C), written(C)], { json: [{ value: { hit: ["adds a and b"], missed: ["returns the result"] } }] });
+    await h.diagnose(C);
+    await h.prompt();
+    await h.stop();
+    const card = h.last();
+    expect(card.type).toBe("written-response");
+    await h.fs.writeFile(`${REPO}/add.js`, "const add = (a, b) => a - b;\n");
+    await h.o.handleResponse(card.cardId, { text: "It adds a and b." });
+    await h.o.idle();
+    expect(h.feed.card(card.cardId)?.codeChanged).toBe(true);
+  });
+
+  it("US-14 warning: a deleted file gets the 'code changed' note at the next Stop", async () => {
+    const h = await harness([before(C), nothing]);
+    await h.diagnose(C);
+    const card = h.last();
+    await h.fs.remove(`${REPO}/add.js`);
+    await h.stop();
+    expect(h.feed.card(card.cardId)?.codeChanged).toBe(true);
+  });
+
+  it("US-07 / US-28: when the Builder throws, the card is dropped and the next event still teaches", async () => {
+    let calls = 0;
+    const verdicts = () => {
+      calls += 1;
+      if (calls === 1) throw new Error("claude crashed");
+      return { verdict: "agrees" as const };
+    };
+    const flagged = show("multiple-choice", C, { question: "Which value does add return?", options: ["the sum", "the product", "nothing", "a string"], correctIndex: 0, explanation: "It adds.", needsBuilderVerification: true, codeRef: CODE });
+    const h = await harness([before(C), flagged, mc(C, "Does add change its inputs?")], { verdicts, config: withCadence({ secondRunAfterStop: false }) });
+    await h.diagnose(C);
+    await h.prompt();
+    await h.stop();
+    expect(h.cards().filter((c) => c.type === "multiple-choice")).toEqual([]);
+    await h.prompt();
+    await h.stop();
+    expect(h.cards().filter((c) => c.type === "multiple-choice")).toHaveLength(1);
+    expect(h.status()).toMatchObject({ modelUnavailable: false, preparing: false, waiting: 0 });
   });
 });
