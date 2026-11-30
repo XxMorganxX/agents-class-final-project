@@ -14,12 +14,20 @@ import type { Clock, FileSystem } from "../ports";
 import { toBuilderEvent } from "./to-builder-event";
 import { readTurnDetails } from "./turn-details";
 
-export type IntakeIgnoreReason = "outside-repo" | "irrelevant-tool" | "no-repo" | "invalid-payload";
-export type IntakeOutcome = { readonly kind: "event"; readonly event: BuilderEvent } | { readonly kind: "ignored"; readonly reason: IntakeIgnoreReason };
+export type IntakeIgnoreReason = "outside-repo" | "irrelevant-tool" | "no-repo" | "invalid-payload" | "other-session";
+export type IntakeOutcome =
+  | { readonly kind: "event"; readonly event: BuilderEvent }
+  | { readonly kind: "session-ended"; readonly sessionId: string }
+  | { readonly kind: "ignored"; readonly reason: IntakeIgnoreReason };
 
 export interface HookIntakeDeps {
   /** The repo the student chose (U2 chooseRepo); undefined until one is chosen. */
   readonly repoRoot: () => string | undefined;
+  /**
+   * The Claude Code session `/pi` bound Pi to (spike/slash-pi). When set, every other session's
+   * events are ignored. Undefined (Pi started without `/pi`) keeps every session's events.
+   */
+  readonly boundSessionId?: () => string | undefined;
   readonly fs: FileSystem;
   readonly clock: Clock;
   readonly log: EventLog;
@@ -28,6 +36,7 @@ export interface HookIntakeDeps {
 
 export class HookIntake {
   private readonly listeners = new Set<(event: BuilderEvent) => void>();
+  private readonly sessionEndListeners = new Set<(sessionId: string) => void>();
   private readonly config: Readonly<PiConfig>;
   private tail: Promise<unknown> = Promise.resolve();
 
@@ -50,6 +59,21 @@ export class HookIntake {
   private async process(raw: unknown, at: Iso): Promise<IntakeOutcome> {
     const checked = check(HookPayload, raw);
     if (!checked.ok) return this.ignore("invalid-payload", raw);
+    const bound = this.deps.boundSessionId?.();
+    if (checked.value.hook_event_name === "SessionEnd") {
+      // Only the bound session's end ends Pi's session: an unbound Pi can't tell which one matters.
+      if (bound === undefined || checked.value.session_id !== bound) return this.ignore("other-session", raw);
+      this.deps.log.logEvent("bound-session-ended");
+      for (const listener of [...this.sessionEndListeners]) {
+        try {
+          listener(bound);
+        } catch (cause) {
+          this.deps.log.logEvent("session-end-listener-failed", { error: cause instanceof Error ? cause.name : "unknown" });
+        }
+      }
+      return { kind: "session-ended", sessionId: bound };
+    }
+    if (bound !== undefined && checked.value.session_id !== bound) return this.ignore("other-session", raw);
     const repoRoot = this.deps.repoRoot();
     if (repoRoot === undefined) return this.ignore("no-repo", raw);
 
@@ -71,6 +95,12 @@ export class HookIntake {
       }
     }
     return { kind: "event", event };
+  }
+
+  /** The bound Claude Code session ended. Returns an unsubscribe function. */
+  onSessionEnded(listener: (sessionId: string) => void): () => void {
+    this.sessionEndListeners.add(listener);
+    return () => this.sessionEndListeners.delete(listener);
   }
 
   /** Returns an unsubscribe function. */

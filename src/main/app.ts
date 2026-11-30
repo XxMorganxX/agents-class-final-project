@@ -58,7 +58,8 @@ import { DemoTutorModel } from "./demo/demo-tutor-model";
 import { readEnv, type EnvValues } from "./env";
 import { EventLog } from "./event-log/event-log";
 import { HookInstaller } from "./hook-installer/hook-installer";
-import { HookServer } from "./hook-server/hook-server";
+import { BindRequest, HookServer } from "./hook-server/hook-server";
+import { check } from "../shared/schemas";
 import { SettingsStore, type HookInstallerPort, type SetupChecksPort } from "./ipc/shell-ports";
 import { LearningRecord } from "./learning-record/learning-record";
 import { NodeFileSystem, nodeSpawn, systemClock, type Clock, type FileSystem, type SpawnFn } from "./ports";
@@ -88,6 +89,10 @@ export interface AppOverrides {
   appDataDir?: string;
   /** The Claude Code settings file the installer edits (U2). Tests and demo mode always pass a sandbox path. */
   settingsPath?: string;
+  /** Where the `/pi` plugin finds Pi (spike/slash-pi). Defaults to `config.plugin.pairingFile` under HOME. */
+  pairingFilePath?: string;
+  /** Where `/pi`'s bind variables are read at start. Defaults to process.env. */
+  bindEnv?: Readonly<Record<string, string | undefined>>;
   /** The repo Pi watches, in place of setup's stored choice (tests, the live suite). */
   repoRoot?: string;
   /** Pi's Anthropic key, in place of `.env` (the live suite). Never sent to the window. */
@@ -207,6 +212,8 @@ export function createApp(overrides: AppOverrides = {}): App {
   let core: SharedCore | undefined;
   /** This launch's hook token, once the runtime file holds it; the server refuses everything before. */
   let runtimeToken: string | undefined;
+  /** The Claude Code session `/pi` bound Pi to, and its folder (spike/slash-pi). */
+  let binding: BindRequest | undefined;
 
   const appRoot = overrides.appRoot ?? process.cwd();
 
@@ -223,14 +230,17 @@ export function createApp(overrides: AppOverrides = {}): App {
     // Late-bound: setup is built after the tutor, and its chosen repo can change at any time (US-03).
     const late: { setup?: SetupChecksPort } = {};
     const repoRoot = () => overrides.repoRoot ?? late.setup?.currentRepo() ?? demoRepo;
-    const hookIntake = new HookIntake({ repoRoot, fs, clock, log, config });
+    const hookIntake = new HookIntake({ repoRoot, boundSessionId: () => binding?.sessionId, fs, clock, log, config });
     const tutor = buildTutor(config, { registry, ledger, log, demoMode, repoRoot, env });
     const session = buildSession(config, { registry, ledger, log, tutor });
     hookIntake.onEvent((event) => session.orchestrator.handleBuilderEvent(event));
+    // The bound Claude Code session ended, so Pi's session ends and shows its summary.
+    hookIntake.onSessionEnded(() => void session.orchestrator.endSession());
     const installer = new HookInstaller({
       settingsPath: overrides.settingsPath ?? defaultSettingsPath(config),
       appDataDir,
       scriptSource: join(appRoot, ...config.hookInstaller.scriptSource),
+      pairingFilePath: overrides.pairingFilePath ?? join(homedir(), ...config.plugin.pairingFile),
       fs,
       log,
       config,
@@ -241,8 +251,29 @@ export function createApp(overrides: AppOverrides = {}): App {
     const hookServer =
       demoMode || port === "off"
         ? undefined
-        : new HookServer({ config, token: () => runtimeToken, onPayload: (payload) => void hookIntake.accept(payload), log, port });
+        : new HookServer({ config, token: () => runtimeToken, onPayload: (payload) => void hookIntake.accept(payload), onBind: (request) => bindTo(request, ui.setup, log), log, port });
+    // Started by `/pi`: follow the session it named from the first event on.
+    if (!demoMode) {
+      const env = overrides.bindEnv ?? process.env;
+      const requested = check(BindRequest, { sessionId: env[config.plugin.bindSessionEnvVar], repoRoot: env[config.plugin.bindRepoEnvVar] });
+      if (requested.ok) await bindTo(requested.value, ui.setup, log);
+    }
     return { registry, ledger, log, hookIntake, tutor, session, ui, pairing: { hookServer, installer } };
+  }
+
+  /**
+   * Binds Pi to one Claude Code session in one folder (`/pi`, spike/slash-pi). The folder goes through
+   * setup's own repo choice, so the same refusals apply (not a folder, holds Pi's files).
+   */
+  async function bindTo(request: BindRequest, setup: SetupChecksPort, log: EventLog): Promise<boolean> {
+    const chosen = await setup.chooseRepo(request.repoRoot);
+    if (chosen.status !== "pass") {
+      log.logEvent("session-bind-refused", { step: chosen.step });
+      return false;
+    }
+    binding = { sessionId: request.sessionId, repoRoot: setup.currentRepo() ?? request.repoRoot };
+    log.logEvent("session-bound");
+    return true;
   }
 
   async function buildUi(
@@ -272,6 +303,7 @@ export function createApp(overrides: AppOverrides = {}): App {
         fs,
         appDataDir,
         settingsPath: overrides.settingsPath ?? defaultSettingsPath(config),
+        pluginBound: () => binding !== undefined,
         log,
         config,
       });

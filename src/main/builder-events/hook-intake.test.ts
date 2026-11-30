@@ -28,7 +28,7 @@ describe("HookIntake", () => {
     const { intake, events, lines } = setup();
     const outcomes = [];
     for (const payload of recordedSession()) outcomes.push(await intake.accept(payload));
-    expect(outcomes.map((o) => (o.kind === "event" ? o.event.kind : `ignored:${o.reason}`))).toEqual([
+    expect(outcomes.map((o) => (o.kind === "event" ? o.event.kind : o.kind === "ignored" ? `ignored:${o.reason}` : o.kind))).toEqual([
       "prompt-sent",
       "file-changed",
       "file-changed",
@@ -119,7 +119,7 @@ describe("HookIntake", () => {
   it("hands events on in the order they arrived, even while a Stop's transcript is still being read", async () => {
     const { intake, events } = setup();
     const outcomes = await Promise.all([intake.accept(recordedPayload("stop")), intake.accept(recordedPayload("user-prompt-submit")), intake.accept(recordedPayload("post-tool-use-edit"))]);
-    expect(outcomes.map((o) => (o.kind === "event" ? o.event.kind : o.reason))).toEqual(["turn-ended", "prompt-sent", "file-changed"]);
+    expect(outcomes.map((o) => (o.kind === "event" ? o.event.kind : o.kind === "ignored" ? o.reason : o.kind))).toEqual(["turn-ended", "prompt-sent", "file-changed"]);
     expect(events.map((e) => e.kind)).toEqual(["turn-ended", "prompt-sent", "file-changed"]);
   });
 

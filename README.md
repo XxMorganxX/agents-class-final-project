@@ -96,6 +96,17 @@ Nothing in the spike has talked to Anthropic yet. Run the live checks one file a
 5. **AC-4 review:** teammates mark each exercise's answer key against its code. At least 18 of 20 must be right. Prompt fixes go in `src/shared/config.ts` only; re-run step 4 after each.
 6. Run the real app (`npm start`, no `PI_FAKE_MODEL`) on a throwaway repo: install the hooks, use Claude Code there for a turn or two, then **Remove Pi hooks** and check `~/.claude/settings.json` is byte-for-byte what it was (AC-6).
 
+### Start Pi from Claude Code (`/pi:start` plugin spike)
+
+Install the plugin once, then type `/pi:start` in any Claude Code session. Pi opens beside it and follows only that session.
+
+```sh
+claude plugin marketplace add /path/to/this/repo
+claude plugin install pi@pi-sidecar
+```
+
+To try it without installing: `claude --plugin-dir /path/to/this/repo/plugin`. Pi still needs `npm run setup` in this repo and, for card writing, `ANTHROPIC_API_KEY` in `.env`. Details: [tasks/spike-slash-pi.md](tasks/spike-slash-pi.md).
+
 ### Grading on your Claude Code login (CLI tutor spike)
 
 `PI_JSON_VIA_CLAUDE_CLI=1 npm start` sends Pi's grading and other one-shot JSON calls through your own headless `claude -p` (a subscription login works) instead of the API key. Card writing still uses the key. `npm run test:live:cli` checks it against your real login without reading `.env`. Details and open questions: [tasks/spike-cli-tutor.md](tasks/spike-cli-tutor.md).

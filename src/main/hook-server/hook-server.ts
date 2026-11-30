@@ -18,8 +18,19 @@ import { timingSafeEqual } from "node:crypto";
 import type { AddressInfo } from "node:net";
 import type { PiConfig } from "../../shared/config";
 import { err, ok, type Result } from "../../shared/result";
+import { Type, type Static } from "typebox";
 import { check, HookPayload } from "../../shared/schemas";
 import type { EventLog } from "../event-log/event-log";
+
+/** `/pi`'s request to follow one Claude Code session in one folder (spike/slash-pi). */
+export const BindRequest = Type.Object(
+  {
+    sessionId: Type.String({ pattern: "^[A-Za-z0-9_-]{1,128}$" }),
+    repoRoot: Type.String({ pattern: "^/", maxLength: 4096 }),
+  },
+  { additionalProperties: false },
+);
+export type BindRequest = Static<typeof BindRequest>;
 
 export type HookServerStartError = "port-in-use" | "bind-failed";
 export type HookRejection = "no-token" | "bad-token" | "bad-json" | "bad-schema" | "too-large" | "bad-media-type" | "not-found" | "error";
@@ -30,6 +41,8 @@ export interface HookServerDeps {
   readonly token: () => string | undefined;
   /** Called after the 202 is written. Must not throw; if it does, the error is logged. */
   readonly onPayload: (payload: HookPayload) => void;
+  /** Binds Pi to a session (`/pi`). False when the folder can't be used. No route when absent. */
+  readonly onBind?: (request: BindRequest) => Promise<boolean>;
   readonly log: EventLog;
   /** Overrides `config.hookServer.port`; 0 asks the OS for a free port (tests). */
   readonly port?: number;
@@ -62,6 +75,20 @@ export class HookServer {
       this.accepted.set(request, checked.value);
       return reply.code(202).send();
     });
+
+    const onBind = this.deps.onBind;
+    if (onBind !== undefined) {
+      server.post(this.deps.config.plugin.bindPath, async (request, reply) => {
+        const checked = check(BindRequest, request.body);
+        if (!checked.ok) {
+          this.reject("bad-schema");
+          return reply.code(400).send(); // config-ok: an HTTP status code, not a tunable
+        }
+        const bound = await onBind(checked.value).catch(() => false);
+        this.deps.log.logEvent("session-bind", { bound });
+        return reply.code(bound ? 200 : 422).send(); // config-ok: HTTP status codes, not tunables
+      });
+    }
 
     server.addHook("onResponse", async (request) => {
       const payload = this.accepted.get(request);

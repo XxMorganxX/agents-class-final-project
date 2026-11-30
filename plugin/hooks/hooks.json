@@ -1,0 +1,9 @@
+{
+  "description": "Sends this session's prompts, file edits, turn ends and session end to Pi on 127.0.0.1. Does nothing when Pi isn't running.",
+  "hooks": {
+    "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/pi-hook.mjs\" >/dev/null 2>&1; exit 0", "timeout": 1 }] }],
+    "PostToolUse": [{ "matcher": "Edit|Write|MultiEdit", "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/pi-hook.mjs\" >/dev/null 2>&1; exit 0", "timeout": 1 }] }],
+    "Stop": [{ "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/pi-hook.mjs\" >/dev/null 2>&1; exit 0", "timeout": 1 }] }],
+    "SessionEnd": [{ "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/pi-hook.mjs\" >/dev/null 2>&1; exit 0", "timeout": 1 }] }]
+  }
+}

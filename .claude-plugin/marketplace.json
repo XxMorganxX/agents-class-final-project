@@ -1,0 +1,11 @@
+{
+  "name": "pi-sidecar",
+  "owner": { "name": "Anti-Vibe Coding team" },
+  "plugins": [
+    {
+      "name": "pi",
+      "source": "./plugin",
+      "description": "Pi, a learning sidecar: /pi:start opens a window beside this Claude Code session that checks you understand the system Claude is building."
+    }
+  ]
+}

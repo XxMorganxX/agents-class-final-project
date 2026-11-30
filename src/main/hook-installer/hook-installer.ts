@@ -37,6 +37,11 @@ export interface HookInstallerDeps {
   readonly config?: Readonly<PiConfig>;
   /** Hex token of `bytes` random bytes. Defaults to `crypto.randomBytes`. */
   readonly randomToken?: (bytes: number) => string;
+  /**
+   * A second copy of the runtime file at a fixed place under HOME (spike/slash-pi), where the `/pi`
+   * plugin's hook and launcher look for Pi. Absent in tests that don't need it.
+   */
+  readonly pairingFilePath?: string;
   /** Written to the runtime file. Defaults to this process. */
   readonly pid?: number;
 }
@@ -151,11 +156,17 @@ export class HookInstaller implements HookInstallerPort {
     const runtime = check(RuntimeFile, { port, token, pid: this.deps.pid ?? process.pid });
     if (!runtime.ok) throw new Error("writeRuntimeFile: the runtime file doesn't match its schema");
     await this.deps.fs.writeFile(this.appData(this.config.runtimeFile.fileName), JSON.stringify(runtime.value), { mode: this.config.runtimeFile.mode });
+    const pairing = this.deps.pairingFilePath;
+    if (pairing !== undefined) {
+      await this.deps.fs.mkdir(dirname(pairing));
+      await this.deps.fs.writeFile(pairing, JSON.stringify(runtime.value), { mode: this.config.runtimeFile.mode });
+    }
     return { token, port };
   }
 
   async deleteRuntimeFile(): Promise<void> {
     await this.deps.fs.remove(this.appData(this.config.runtimeFile.fileName));
+    if (this.deps.pairingFilePath !== undefined) await this.deps.fs.remove(this.deps.pairingFilePath);
   }
 
   private entries(): HookEntryPreview[] {

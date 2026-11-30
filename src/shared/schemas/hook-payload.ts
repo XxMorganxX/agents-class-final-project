@@ -42,7 +42,16 @@ export const UserPromptSubmitPayload = Type.Object({
 });
 export type UserPromptSubmitPayload = Static<typeof UserPromptSubmitPayload>;
 
-export const HookPayload = Type.Union([PostToolUsePayload, StopPayload, UserPromptSubmitPayload]);
+/** The Claude Code session ended (spike/slash-pi): Pi ends its own session for the bound session. */
+export const SessionEndPayload = Type.Object({
+  ...Common,
+  hook_event_name: Type.Literal("SessionEnd"),
+  transcript_path: Type.Optional(Type.String()),
+  reason: Type.Optional(Type.String()),
+});
+export type SessionEndPayload = Static<typeof SessionEndPayload>;
+
+export const HookPayload = Type.Union([PostToolUsePayload, StopPayload, UserPromptSubmitPayload, SessionEndPayload]);
 export type HookPayload = Static<typeof HookPayload>;
 
 export const HOOK_EVENT_NAMES = ["PostToolUse", "Stop", "UserPromptSubmit"] as const;

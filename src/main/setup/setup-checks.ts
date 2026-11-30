@@ -39,6 +39,8 @@ export interface SetupChecksDeps {
   readonly fs: FileSystem;
   readonly appDataDir: string;
   readonly settingsPath: string;
+  /** True once `/pi` bound Pi to a session: the plugin's own hooks are running, so the hooks step passes. */
+  readonly pluginBound?: () => boolean;
   readonly log: EventLog;
   readonly config?: Readonly<PiConfig>;
 }
@@ -119,6 +121,7 @@ export class SetupChecks implements SetupChecksPort {
 
   private async hooksStep(): Promise<StepResult> {
     const text = this.config.setupText;
+    if (this.deps.pluginBound?.() === true) return { step: "hooks", status: "pass" };
     const status = await this.deps.installer.inspect();
     if (status === "installed") return { step: "hooks", status: "pass" };
     const message = status === "settings-not-json" ? text.hooksSettingsInvalid : status === "partial" ? text.hooksPartial : text.hooksNotInstalled;

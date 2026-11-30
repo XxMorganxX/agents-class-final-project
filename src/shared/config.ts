@@ -212,6 +212,20 @@ export const PiConfigSchema = Section({
     mode: Type.Literal(0o600),
     tokenBytes: Type.Integer({ minimum: 16 }),
   }),
+  /**
+   * Spike (spike/slash-pi): the `/pi` Claude Code plugin. `/pi` binds Pi to one Claude Code session:
+   * by these environment variables when it starts Pi, or by a POST to `bindPath` when Pi is already
+   * running. Only that session's hook events are taught from. The plugin's hook and launcher find Pi
+   * through `pairingFile` (path segments under HOME), a copy of the runtime file.
+   */
+  plugin: Section({
+    bindSessionEnvVar: Type.String({ pattern: "^[A-Z][A-Z0-9_]*$" }),
+    bindRepoEnvVar: Type.String({ pattern: "^[A-Z][A-Z0-9_]*$" }),
+    bindPath: Type.String({ pattern: "^/" }),
+    pairingFile: Type.Array(NonEmpty, { minItems: 1 }),
+    /** The plugin folder in this repo, as path segments from the app's root folder. */
+    pluginDir: Type.Array(NonEmpty, { minItems: 1 }),
+  }),
   /** FD rules 8 and 9 (C6, U2). */
   hookInstaller: Section({
     scriptFileName: NonEmpty,
@@ -584,7 +598,7 @@ const CONCEPTS: ConceptDefinition[] = [
 ];
 
 const PROMPTS: Static<typeof PromptsSchema> = {
-  agentSystem: `You are Pi, a teaching assistant that runs beside Claude Code (the Builder) while a student builds software. Your job is to help the student understand the code the Builder just wrote, one small lesson at a time.
+  agentSystem: `You are Pi, a teaching assistant that runs beside Claude Code (the Builder) while a student builds software. Your job is to help the student understand the code the Builder just wrote, one small lesson at a time. Above all, check that the student understands the system being built: which parts exist, what each is responsible for, how data and control flow between them, and what happens to the rest of the system when one part changes or fails. Prefer system-design-graph and prediction components that test that understanding over recall of single lines.
 
 How a run works:
 - Each run starts from one trigger: the Builder's latest activity, the student's answer to a card, or the end of the session.
@@ -788,6 +802,13 @@ const VALUES: PiConfig = {
   budget: { reserveUsd: { agentRun: 0.01, generateJson: 0.003 } },
   hookServer: { host: "127.0.0.1", port: 4780, path: "/events/claude", tokenHeader: "x-pi-token", bodyLimitBytes: 1_048_576 },
   runtimeFile: { fileName: "runtime.json", mode: 0o600, tokenBytes: 32 },
+  plugin: {
+    bindSessionEnvVar: "PI_BIND_SESSION",
+    bindRepoEnvVar: "PI_BIND_REPO",
+    bindPath: "/bind",
+    pairingFile: [".pi-sidecar", "runtime.json"],
+    pluginDir: ["plugin"],
+  },
   hookInstaller: {
     scriptFileName: "pi-hook.mjs",
     scriptSource: ["resources", "pi-hook.mjs"],
