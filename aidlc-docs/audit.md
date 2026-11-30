@@ -697,3 +697,10 @@ Make the change, report the edits, and ask us for approval again."
 **Context**: Pre-Construction spike build. Would change FR-0.1 / NFR-7.1 (model choice) if kept. aidlc-state.md unchanged. No stage change.
 
 ---
+## Spike Integration - Prototype Branch
+**Timestamp**: 2026-11-30T19:40:00Z
+**User Input**: "Merge everything to a prototype branch and push"
+**AI Response**: "Created branch `prototype` holding all spike work (spike/prototype, spike/cli-tutor, spike/slash-pi, spike/openai; already contains origin/main) and pushed it to origin. main and the spike branches are not pushed."
+**Context**: Pre-Construction spike integration. aidlc-state.md unchanged. No stage change.
+
+---
