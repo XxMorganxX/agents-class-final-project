@@ -50,7 +50,8 @@
 .opt:not(:disabled):hover { border-color: var(--pi-line); background: var(--pi-answer-bg); }
 .opt:not(:disabled):active { transform: scale(0.99); }
 .opt b { flex: none; width: 28px; height: 28px; border-radius: 8px; background: var(--pi-surface); display: grid; place-items: center; font-size: 13px; }
-.opt span { flex: 1; }
+.opt span { flex: 1; min-width: 0; }
+.card .meta span { min-width: 0; }
 .opt em { font-style: normal; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .opt.picked { border-color: var(--pi-accent); }
 .opt.wrong { border-color: var(--pi-wrong); background: var(--pi-wrong-soft); }
@@ -73,7 +74,9 @@
 .ring b { width: 40px; height: 40px; border-radius: 50%; background: var(--pi-card); display: grid; place-items: center; font: 700 16px/1 var(--pi-font-heading); color: var(--pi-hot); }
 
 /* Written answer */
-.ans { width: 100%; min-height: 84px; resize: vertical; border: 2px solid var(--pi-option-line); border-radius: 12px; padding: 10px 12px; background: var(--pi-answer-bg); font: 15px/22px var(--pi-font-body); color: var(--pi-ink); transition: border-color var(--pi-ease); }
+.ans { width: 100%; min-height: 84px; resize: none; border: 2px solid var(--pi-option-line); border-radius: 12px; padding: 10px 12px; background: var(--pi-answer-bg); font: 14px/20px var(--pi-font-body); color: var(--pi-ink); transition: border-color var(--pi-ease); }
+/* A sent answer shows whole, never clipped in a box of its own. */
+.ans[readonly] { field-sizing: content; }
 .ans:focus { border-color: var(--pi-accent); }
 .field-label { font-size: 13px; font-weight: 600; color: var(--pi-muted); }
 .points { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
@@ -113,6 +116,7 @@
 .line-chart text.value { fill: var(--pi-ink); font-weight: 600; }
 .data-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; line-height: 18px; }
 .data-table th { text-align: left; font-weight: 600; color: var(--pi-muted); padding: 6px 8px; border-bottom: 2px solid var(--pi-option-line); }
+.data-table th.num-cell { text-align: right; }
 .data-table td { padding: 6px 8px; border-bottom: 1px solid var(--pi-option-line); overflow-wrap: anywhere; }
 .data-table td.num-cell { text-align: right; font-variant-numeric: tabular-nums; }
 .table-wrap { overflow-x: auto; }

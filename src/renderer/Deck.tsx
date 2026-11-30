@@ -4,7 +4,7 @@
  * what is waiting and the Haiku budget. Cards draw themselves through the renderer registry (C3),
  * so a new component type needs no change here (US-13). There is no free-text box to Pi.
  */
-import { useEffect, useState } from "react";
+import { Component, useEffect, useState, type ReactNode } from "react";
 import { conceptTitle } from "../components/card-parts/parts";
 import type { CardRegistry } from "../components/registry/CardRegistry";
 import { CONFIG } from "../shared/config";
@@ -126,7 +126,37 @@ function CardBody(props: {
   addActualResult(result: { text: string }): void;
 }) {
   const Card = props.registry.get(props.card.type);
-  return <Card card={props.card} respond={props.respond} act={props.act} addActualResult={props.addActualResult} />;
+  return (
+    <CardBoundary key={props.card.cardId} onClose={() => props.act("close")}>
+      <Card card={props.card} respond={props.respond} act={props.act} addActualResult={props.addActualResult} />
+    </CardBoundary>
+  );
+}
+
+/**
+ * One card that throws while drawing (a renderer bug in one of the types, or Mermaid) shows a plain
+ * fallback with Next card. The top bar, End session and the footer sit outside it and keep working.
+ */
+class CardBoundary extends Component<{ readonly children: ReactNode; onClose(): void }, { readonly failed: boolean }> {
+  override state = { failed: false };
+
+  static getDerivedStateFromError(): { failed: boolean } {
+    return { failed: true };
+  }
+
+  override render(): ReactNode {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <>
+        <span className="tag">Card</span>
+        <h3>{CONFIG.windowText.cardFailedHeading}</h3>
+        <p className="fb">{CONFIG.windowText.cardFailedBody}</p>
+        <button type="button" className="big" onClick={() => this.props.onClose()}>
+          Next card
+        </button>
+      </>
+    );
+  }
 }
 
 function IdleCard({ status, summaryDone }: { readonly status: StatusView | undefined; readonly summaryDone: boolean }) {
@@ -138,6 +168,15 @@ function IdleCard({ status, summaryDone }: { readonly status: StatusView | undef
         <h3>{summaryDone ? text.finishedHeading : text.wrappingUpHeading}</h3>
         <p className="fb">{summaryDone ? text.finishedBody : text.wrappingUpBody}</p>
         {status.preparing ? <Preparing /> : null}
+      </>
+    );
+  }
+  if (status?.capsReached.includes("haikuUsd") === true) {
+    return (
+      <>
+        <p className="meta">{text.idleMeta}</p>
+        <h3>{text.capIdleHeading}</h3>
+        <p className="fb">{text.capIdleBody}</p>
       </>
     );
   }
@@ -167,6 +206,11 @@ function Drawer(props: {
 }) {
   const [openId, setOpenId] = useState<CardId | undefined>(undefined);
   const open = props.cards.find((c) => c.cardId === openId);
+  // Every card here is already closed, so "Next card" goes back to the list (main would refuse it).
+  const drawerHandlers = (card: CardView) => {
+    const handlers = props.handlers(card);
+    return { ...handlers, act: (action: Parameters<PiApi["act"]>[1]) => (action === "close" ? setOpenId(undefined) : handlers.act(action)) };
+  };
   return (
     <Sheet
       title="Earlier cards"
@@ -196,7 +240,7 @@ function Drawer(props: {
         </ul>
       ) : (
         <div className="card in-drawer">
-          <CardBody card={open} registry={props.registry} {...props.handlers(open)} />
+          <CardBody card={open} registry={props.registry} {...drawerHandlers(open)} />
         </div>
       )}
     </Sheet>

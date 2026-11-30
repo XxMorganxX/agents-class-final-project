@@ -188,6 +188,10 @@ export const PiConfigSchema = Section({
     setupIntro: NonEmpty,
     /** Settings: what debug logging writes (NFR-4.2). */
     debugHelp: NonEmpty,
+    capIdleHeading: NonEmpty,
+    capIdleBody: NonEmpty,
+    cardFailedHeading: NonEmpty,
+    cardFailedBody: NonEmpty,
   }),
   /** FD rule 7: fixed reservation per call kind, settled to actual usage after the call. */
   budget: Section({
@@ -305,6 +309,8 @@ export const PiConfigSchema = Section({
     predictionTileMaxChars: PositiveCount,
     /** Longest code reference a card may carry (C10 snapshot); a longer one is sent back for regeneration. */
     snippetMaxLines: PositiveCount,
+    /** A diagram is drawn at most this many times its own width, so its text size stays steady (D-90). */
+    diagramMaxScale: Type.Number({ minimum: 1, maximum: 3 }),
   }),
   /** Folder and file names under the user's home folder (the main process joins them to HOME). */
   paths: Section({
@@ -660,7 +666,7 @@ Problems Pi found:
 - multiple-choice with architectureCompare: options are design approaches, correctIndex is the approach the Builder actually built, and claudeBuilt says what it built.
 - written-response: a prompt asking the student to explain the code in their own words, and a checklist of one to five short points a good answer states.
 - prediction: phase "before" (before teaching a new concept) or "after" (end of session); situation describes a concrete input or event; options (two to four) are optional, for a choice instead of free text.
-- system-design-graph: a title and Mermaid flowchart or sequence diagram text, with an optional caption. Draw flowcharts top-down (flowchart TD): the window is narrow, and a left-to-right chart shrinks until it can't be read.
+- system-design-graph: a title and Mermaid flowchart or sequence diagram text, with an optional caption. Draw flowcharts top-down (flowchart TD): the window is narrow, and a left-to-right chart shrinks until it can't be read. Mark the step Claude just wrote with ":::hl" (for example B[hub.broadcast]:::hl); the window draws it violet, so the caption can point at "the violet step".
 - data-graphic: a small bar or line chart ({ kind, title, points: [{ label, value }] }) or a table ({ kind: "table", title, columns, rows }).`,
 
   refuseExercise: `Not shown: exercises aren't allowed right now (the Builder is still working, or this turn's exercise limit is used). Show an explanation, a system-design-graph or a data-graphic instead, or teach nothing.`,
@@ -754,6 +760,10 @@ const VALUES: PiConfig = {
     setupHeading: "Set up Pi",
     setupIntro: "Pi checks four things before it starts teaching. Fix anything that fails, then continue.",
     debugHelp: "Also writes prompts, model output and your answers to a separate log on this machine, for debugging. Off by default.",
+    capIdleHeading: "Pi has stopped teaching for this session.",
+    capIdleBody: "This session's Haiku budget is used up. End session to see your summary; it needs no more model calls.",
+    cardFailedHeading: "Pi couldn't show this card.",
+    cardFailedBody: "Something went wrong while drawing it. Your other cards are fine. Move on to the next one.",
   },
   budget: { reserveUsd: { agentRun: 0.01, generateJson: 0.003 } },
   hookServer: { host: "127.0.0.1", port: 4780, path: "/events/claude", tokenHeader: "x-pi-token", bodyLimitBytes: 1_048_576 },
@@ -818,6 +828,7 @@ const VALUES: PiConfig = {
     dataTableMaxColumns: 5,
     predictionTileMaxChars: 4,
     snippetMaxLines: 40,
+    diagramMaxScale: 1,
   },
   paths: { appDataDirName: ".pi-sidecar", claudeSettingsFile: [".claude", "settings.json"], piWorkDirName: "pi-sdk" },
   builder: {

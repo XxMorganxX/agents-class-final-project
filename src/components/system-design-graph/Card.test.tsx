@@ -5,7 +5,7 @@ import { SystemDesignGraphCard } from "./Card";
 import { renderMermaid } from "./mermaid-render";
 import type { SystemDesignGraphFields } from "./schema";
 
-vi.mock("./mermaid-render", () => ({ renderMermaid: vi.fn() }));
+vi.mock("./mermaid-render", () => ({ renderMermaid: vi.fn(), diagramWidth: () => undefined }));
 const render$ = vi.mocked(renderMermaid);
 
 const fields: SystemDesignGraphFields = {

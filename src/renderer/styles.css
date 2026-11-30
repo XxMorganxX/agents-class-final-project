@@ -90,7 +90,19 @@ code, pre, textarea, input { user-select: text; }
   gap: 16px;
   box-shadow: var(--pi-shadow-card);
   animation: card-in var(--pi-move) both;
+  /* Model text holds long identifiers with no spaces; they break inside the card, never past it. */
+  overflow-wrap: anywhere;
 }
+/* The card scrolls as a whole: no child (a code block, a table) shrinks into a box of its own. */
+.card > * { flex-shrink: 0; }
+/*
+ * A card taller than the window keeps its action in view: the big button (and the link row under
+ * it) stick to the card's bottom edge while the rest scrolls under a soft fade.
+ */
+.card > .big { position: sticky; bottom: 0; z-index: 1; box-shadow: 0 -18px 14px -6px var(--pi-card), 0 24px 0 0 var(--pi-card); }
+.card > .big:has(+ .links) { bottom: 34px; }
+.card > .links { position: sticky; bottom: 0; z-index: 1; background: var(--pi-card); padding: 2px 0; box-shadow: 0 24px 0 0 var(--pi-card); }
+.card > .links:not(.big + .links) { box-shadow: 0 -14px 12px -4px var(--pi-card), 0 24px 0 0 var(--pi-card); }
 .card h3 { font: 600 24px/30px var(--pi-font-heading); letter-spacing: -0.01em; }
 .meta { font-size: 13px; color: var(--pi-muted); }
 @keyframes card-in { from { opacity: 0; transform: translateY(6px) scale(0.995); } to { opacity: 1; transform: none; } }
@@ -102,7 +114,7 @@ code, pre, textarea, input { user-select: text; }
 
 /* Shared card parts from the mock-up (U1b: the fallback card; U4's cards reuse them). */
 .tag { align-self: flex-start; background: var(--pi-accent); color: #fff; border-radius: 999px; padding: 3px 12px; font-size: 12px; font-weight: 600; }
-pre { margin: 0; font: 11px/17px var(--pi-font-code); background: var(--pi-code-bg); border-radius: 12px; padding: 12px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+pre { margin: 0; font: 11px/17px var(--pi-font-code); background: var(--pi-code-bg); border-radius: 12px; padding: 12px; overflow-x: auto; white-space: pre; overflow-wrap: normal; }
 .big { margin-top: auto; flex: none; background: var(--pi-ink); color: #fff; border: 0; border-radius: 16px; padding: 15px; font: 600 16px/22px var(--pi-font-body); text-align: center; cursor: pointer; transition: background var(--pi-move), transform var(--pi-move), opacity var(--pi-move); }
 .big:hover:not(:disabled) { background: #262044; }
 .big:active:not(:disabled) { transform: scale(0.99); }

@@ -70,13 +70,15 @@ function LineChart({ fields }: { readonly fields: ChartFields }) {
 }
 
 function DataTable({ fields }: { readonly fields: TableFields }) {
+  // A column is numeric when every row has a number in it; its heading lines up with the numbers.
+  const numeric = fields.columns.map((_, column) => fields.rows.length > 0 && fields.rows.every((row) => typeof row[column] === "number"));
   return (
     <div className="table-wrap">
       <table className="data-table">
         <thead>
           <tr>
             {fields.columns.map((column, index) => (
-              <th key={index} scope="col">
+              <th key={index} scope="col" className={numeric[index] === true ? "num-cell" : ""}>
                 {column}
               </th>
             ))}

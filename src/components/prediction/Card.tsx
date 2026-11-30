@@ -84,6 +84,7 @@ export function PredictionCard({ card, respond, act, addActualResult }: CardProp
   const skipped = state.grade?.kind === "skipped";
   const actual = state.actualResult;
   const predicted = sent === undefined ? undefined : predictionText(fields, sent);
+  const waitingForResult = actual === undefined && !skipped && addActualResult !== undefined && state.phase !== "grading";
 
   const lockLabel =
     options === undefined ? "Lock in" : chosen === undefined ? "Lock in" : `Lock in ${tiles ? (options[chosen] ?? "") : (OPTION_LETTERS[chosen] ?? "")}`;
@@ -152,7 +153,7 @@ export function PredictionCard({ card, respond, act, addActualResult }: CardProp
         />
       )}
 
-      <GradingStatus state={state} />
+      <GradingStatus state={state} act={act} />
       <SkippedNote state={state} />
 
       {!locked ? (
@@ -165,10 +166,8 @@ export function PredictionCard({ card, respond, act, addActualResult }: CardProp
         </>
       ) : (
         <>
-          {actual === undefined && !skipped && addActualResult !== undefined && state.phase !== "grading" ? (
-            <ActualResultField state={state} add={addActualResult} />
-          ) : null}
-          {state.phase === "answered" || state.phase === "closed" ? <AnsweredControls state={state} act={act} /> : null}
+          {waitingForResult ? <ActualResultField state={state} add={addActualResult} /> : null}
+          {state.phase === "answered" || state.phase === "closed" ? <AnsweredControls state={state} act={act} linksOnly={waitingForResult} /> : null}
         </>
       )}
     </>

@@ -55,6 +55,11 @@ describe("data-graphic card (US-15)", () => {
     expect(screen.getByText("#general")).toBeTruthy();
   });
 
+  it("right-aligns a numeric column's heading with its numbers", () => {
+    const { container } = show({ kind: "table", title: "Rooms", columns: ["room", "members", "sockets"], rows: [["#general", 2, 3], ["#random", 1]] });
+    expect([...container.querySelectorAll("th")].map((th) => th.className)).toEqual(["", "num-cell", ""]);
+  });
+
   it("loads nothing and runs nothing: no images, links, scripts or frames, and model text stays text", () => {
     const { container } = show({ kind: "table", title: "<script>x()</script>", columns: ["<img src=//evil>", "b"], rows: [["<a href=//evil>x</a>", 1]] });
     expect(container.querySelector("script, img, a, iframe, object, embed")).toBeNull();

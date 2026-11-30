@@ -9,7 +9,8 @@ import { join } from "node:path";
 
 test("opens one hardened window with a strict CSP, bundled fonts and no Node in the page", async () => {
   const appData = mkdtempSync(join(tmpdir(), "pi-e2e-appdata-"));
-  const app = await electron.launch({ args: ["."], env: { ...process.env, PI_APP_DATA_DIR: appData } });
+  // Demo mode: without it Pi needs ANTHROPIC_API_KEY in .env and would stop at the missing-key dialog (US-01).
+  const app = await electron.launch({ args: ["."], env: { ...process.env, PI_APP_DATA_DIR: appData, PI_FAKE_MODEL: "1" } });
   try {
     const page = await app.firstWindow();
     await expect(page.getByText("Pi", { exact: true })).toBeVisible();

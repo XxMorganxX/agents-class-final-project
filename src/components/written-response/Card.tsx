@@ -89,7 +89,7 @@ export function WrittenResponseCard({ card, respond, act }: CardProps<WrittenRes
           onChange={(event) => setDraft(event.target.value)}
         />
       )}
-      <GradingStatus state={state} />
+      <GradingStatus state={state} act={act} />
       {grade !== undefined ? (
         <>
           <Points title="You got" points={grade.hit} />

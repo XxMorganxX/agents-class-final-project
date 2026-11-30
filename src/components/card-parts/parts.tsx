@@ -156,7 +156,7 @@ export const ACTION_LABEL: Readonly<Record<CardAction, string>> = {
  * (US-26). Drill down, while offered and the answer isn't revealed, is the big button (as in the
  * mock-up's written-response card); otherwise the big button moves on.
  */
-export function AnsweredControls({ state, act }: { readonly state: CardState; act(action: CardAction): void }) {
+export function AnsweredControls({ state, act, linksOnly = false }: { readonly state: CardState; act(action: CardAction): void; readonly linksOnly?: boolean }) {
   const offered = (action: CardAction) => state.offeredActions.includes(action);
   const primary: CardAction = offered("drill-down") && state.revealed === undefined ? "drill-down" : "close";
   const links: CardAction[] = [];
@@ -164,21 +164,30 @@ export function AnsweredControls({ state, act }: { readonly state: CardState; ac
   if (offered("drill-down") && primary !== "drill-down") links.push("drill-down");
   if (offered("dispute") && !state.disputed && state.grade !== undefined && state.grade.kind !== "skipped") links.push("dispute");
   if (primary !== "close") links.push("close");
+  // The card already has its own big button (a prediction's "Add the result"): one per card, as in
+  // the mock-up, so everything else is a link.
+  if (linksOnly) links.unshift(primary);
   return (
     <>
-      <BigButton onClick={() => act(primary)}>{ACTION_LABEL[primary]}</BigButton>
+      {linksOnly ? null : <BigButton onClick={() => act(primary)}>{ACTION_LABEL[primary]}</BigButton>}
       <Links items={links.map((action) => ({ label: ACTION_LABEL[action], onClick: () => act(action) }))} />
     </>
   );
 }
 
-/** "Checking your answer", or the US-19 notice that grading will retry with the answer kept. */
-export function GradingStatus({ state }: { readonly state: CardState }) {
+/**
+ * "Checking your answer", or the US-19 notice that grading will retry with the answer kept. While
+ * it retries the student can move on: the grade lands on the card in the drawer.
+ */
+export function GradingStatus({ state, act }: { readonly state: CardState; act?(action: CardAction): void }) {
   if (state.notice === "grading-will-retry") {
     return (
-      <p className="note" role="status">
-        Pi couldn’t grade this yet. Your answer is saved, and grading will retry.
-      </p>
+      <>
+        <p className="note" role="status">
+          Pi couldn’t grade this yet. Your answer is saved, and grading will retry.
+        </p>
+        {act !== undefined && state.phase === "grading" ? <BigButton onClick={() => act("close")}>{ACTION_LABEL.close}</BigButton> : null}
+      </>
     );
   }
   if (state.phase === "grading") {

@@ -6,10 +6,11 @@
 import { useEffect, useState } from "react";
 import type { CardProps } from "../registry/CardRegistry";
 import { BigButton, CardMeta, RichText, Tag } from "../card-parts/parts";
-import { renderMermaid } from "./mermaid-render";
+import { CONFIG } from "../../shared/config";
+import { diagramWidth, renderMermaid } from "./mermaid-render";
 import type { SystemDesignGraphFields } from "./schema";
 
-type Drawing = { readonly kind: "drawing" } | { readonly kind: "drawn"; readonly src: string } | { readonly kind: "fallback" };
+type Drawing = { readonly kind: "drawing" } | { readonly kind: "drawn"; readonly src: string; readonly width: number | undefined } | { readonly kind: "fallback" };
 
 export function SystemDesignGraphCard({ card, act }: CardProps<SystemDesignGraphFields, never>) {
   const { title, mermaid, caption } = card.fields;
@@ -21,7 +22,9 @@ export function SystemDesignGraphCard({ card, act }: CardProps<SystemDesignGraph
     renderMermaid(mermaid).then(
       (result) => {
         if (!current) return;
-        setDrawing(result.ok ? { kind: "drawn", src: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(result.svg)}` } : { kind: "fallback" });
+        setDrawing(
+          result.ok ? { kind: "drawn", src: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(result.svg)}`, width: diagramWidth(result.svg) } : { kind: "fallback" },
+        );
       },
       () => {
         if (current) setDrawing({ kind: "fallback" });
@@ -44,7 +47,13 @@ export function SystemDesignGraphCard({ card, act }: CardProps<SystemDesignGraph
           Drawing the diagram…
         </p>
       ) : drawing.kind === "drawn" ? (
-        <img className="diagram" src={drawing.src} alt={title} />
+        <img
+          className="diagram"
+          src={drawing.src}
+          alt={title}
+          // Text keeps about one size from one diagram to the next: a small one isn't blown up to the card's width.
+          style={drawing.width === undefined ? undefined : { maxWidth: `min(100%, ${Math.round(drawing.width * CONFIG.cards.diagramMaxScale)}px)` }}
+        />
       ) : (
         <>
           <p className="note" role="note">

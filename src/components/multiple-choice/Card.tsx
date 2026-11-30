@@ -90,7 +90,7 @@ export function ChoiceQuestionCard({ card, act, head, skipLabel, locked = false,
         disabled={answered || locked || picked !== undefined}
         onPick={onPick}
       />
-      <GradingStatus state={state} />
+      <GradingStatus state={state} act={act} />
       {compare !== undefined && answered && pickedText !== undefined ? (
         <div className="two">
           <div>
