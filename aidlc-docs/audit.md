@@ -669,3 +669,24 @@ Make the change, report the edits, and ask us for approval again."
 **Context**: Pre-Construction spike merged locally at the user's request. No stage change.
 
 ---
+## Spike Build - CLI Tutor
+**Timestamp**: 2026-11-30T15:20:00Z
+**User Input**: "yes, build the CLI tutor on a new spike branch"
+**AI Response**: "Started a new spike on branch spike/cli-tutor in worktree ../Final-Project-cli-tutor: a TutorModel implementation that runs grading and JSON replies through headless `claude -p` on the user's own login (subscription), while the card-writing agent stays on the pi SDK with an API key. Hooks disabled on each call to avoid Pi hearing its own calls. Nothing pushed; aidlc-state.md unchanged."
+**Context**: Pre-Construction spike. No stage change.
+
+---
+## Spike Discussion - Slash Command Pairing
+**Timestamp**: 2026-11-30T15:45:00Z
+**User Input**: "Can we make this a slash command that a user runs in their claude code and then the window ties to that session and ask questions while claude is working to validate user system design understanding"
+**AI Response**: "Checked Claude Code's plugin, slash command and hook capabilities, then answered with feasibility and a proposed design (a Claude Code plugin with a /pi command, plugin-bundled hooks and session binding). No code changed."
+**Context**: Pre-Construction spike discussion. Would change Inception decisions on pairing (hook installer, user-level settings). No stage change.
+
+---
+## Spike Build - Slash Command Plugin
+**Timestamp**: 2026-11-30T16:00:00Z
+**User Input**: "Build this and merge it to main"
+**AI Response**: "Building the /pi Claude Code plugin spike (plugin-bundled hooks, /pi command that launches Pi bound to the session ID, events from other sessions ignored, SessionEnd ends the Pi session, system-design-focused prompting) on branch spike/slash-pi from spike/cli-tutor, then merging into main locally. Nothing pushed. Result: main fast-forwarded to spike/slash-pi (includes the CLI tutor spike). 1223 unit tests pass, typecheck and lint clean. Observed with real Claude Code 2.1.332 (`claude -p "/pi:start" --plugin-dir plugin`, recorder standing in for Pi): the command passed the real session ID, the launcher bound with the token, and UserPromptSubmit, Stop and SessionEnd arrived with that session ID. Plugin commands are namespaced, so the command is /pi:start. Not observed: Pi cold-started by the launcher (needs ANTHROPIC_API_KEY for card writing). aidlc-state.md unchanged; this changes approved Inception pairing decisions and needs team agreement before Construction."
+**Context**: Pre-Construction spike build. No stage change.
+
+---
