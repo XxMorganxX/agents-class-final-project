@@ -71,6 +71,7 @@ import { FeedRelay, type FeedSink } from "./session/feed-sink";
 import { SessionOrchestrator } from "./session/session-orchestrator";
 import { AgentToolSet, createAskBuilderTool } from "./tutor/agent-tools";
 import { BudgetedTutorModel } from "./tutor/budgeted-tutor-model";
+import { ClaudeCliTutorModel, isClaudeCliJsonMode } from "./tutor/claude-cli-tutor-model";
 import { PiTutorModel } from "./tutor/pi-tutor-model";
 import { TutorAgent } from "./tutor/tutor-agent";
 import type { TutorModel } from "./tutor/tutor-model";
@@ -322,7 +323,12 @@ export function createApp(overrides: AppOverrides = {}): App {
             clock,
             config,
           }));
-    const model = new BudgetedTutorModel(baseModel, ledger, config);
+    // Spike (spike/cli-tutor): JSON calls through the student's own `claude -p` login when the flag is on.
+    const routedModel =
+      overrides.model === undefined && !demoMode && isClaudeCliJsonMode(process.env, config)
+        ? new ClaudeCliTutorModel({ spawn, cwd: appDataDir, env: builderEnvironment(process.env, config), agentModel: baseModel, retry: config.retry, log, clock, config })
+        : baseModel;
+    const model = new BudgetedTutorModel(routedModel, ledger, config);
     const repoReader = createRepoReader(repoRoot, { fs, clock, log, config });
     const tools = new AgentToolSet([...createRepoTools(repoRoot, { fs, log, config }), createAskBuilderTool({ builder, repoRoot, fs, log, config })]);
     const pipeline = new CardPipeline({ registry, builder, repo: repoReader, clock, log, config });

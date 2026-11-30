@@ -96,4 +96,8 @@ Nothing in the spike has talked to Anthropic yet. Run the live checks one file a
 5. **AC-4 review:** teammates mark each exercise's answer key against its code. At least 18 of 20 must be right. Prompt fixes go in `src/shared/config.ts` only; re-run step 4 after each.
 6. Run the real app (`npm start`, no `PI_FAKE_MODEL`) on a throwaway repo: install the hooks, use Claude Code there for a turn or two, then **Remove Pi hooks** and check `~/.claude/settings.json` is byte-for-byte what it was (AC-6).
 
+### Grading on your Claude Code login (CLI tutor spike)
+
+`PI_JSON_VIA_CLAUDE_CLI=1 npm start` sends Pi's grading and other one-shot JSON calls through your own headless `claude -p` (a subscription login works) instead of the API key. Card writing still uses the key. `npm run test:live:cli` checks it against your real login without reading `.env`. Details and open questions: [tasks/spike-cli-tutor.md](tasks/spike-cli-tutor.md).
+
 The [task log's hand-off section](tasks/spike-prototype.md#hand-off-final-check-2026-11-29-read-this-first) has the details: what each check is looking for, the defaults standing in for Functional Design, the deviations from the design, and what the spike learned about the pi SDK and Claude Code's hook payloads.

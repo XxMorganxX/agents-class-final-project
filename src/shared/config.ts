@@ -359,6 +359,26 @@ export const PiConfigSchema = Section({
     /** Named in the Builder prompt when the agent named no file the guard allows. */
     anyFilesText: NonEmpty,
   }),
+  /**
+   * Spike (spike/cli-tutor): Pi's one-shot JSON calls (grading, prediction judging, the key check,
+   * regeneration) through headless `claude -p` on the student's own Claude Code login instead of
+   * Pi's API key. The card-writing agent stays on the pi SDK. Off unless `envFlag` equals "1".
+   */
+  claudeCliTutor: Section({
+    envFlag: Type.String({ pattern: "^[A-Z][A-Z0-9_]*$" }),
+    /**
+     * Context isolation, checked by hand with Claude Code 2.1.332: no built-in tools, no user,
+     * project or local settings (so no hooks, permissions or CLAUDE.md from them), no MCP servers,
+     * hooks off again through `--settings`, and nothing saved to the session history. `--bare` is
+     * not usable: it never reads the subscription login.
+     */
+    fixedArgs: Type.Array(Type.String()),
+    modelFlag: Type.Literal("--model"),
+    systemPromptFlag: Type.Literal("--system-prompt"),
+    settingsFlag: Type.Literal("--settings"),
+    disableAllHooks: Type.Literal(true),
+    callTimeoutMs: PositiveMs,
+  }),
   repoTools: Section({
     maxReadLines: PositiveCount,
     maxGrepMatches: PositiveCount,
@@ -847,6 +867,15 @@ const VALUES: PiConfig = {
     settingsFlag: "--settings",
     disableAllHooks: true,
     anyFilesText: "the files the question is about",
+  },
+  claudeCliTutor: {
+    envFlag: "PI_JSON_VIA_CLAUDE_CLI",
+    fixedArgs: ["--tools", "", "--setting-sources", "", "--strict-mcp-config", "--no-session-persistence", "--output-format", "json"],
+    modelFlag: "--model",
+    systemPromptFlag: "--system-prompt",
+    settingsFlag: "--settings",
+    disableAllHooks: true,
+    callTimeoutMs: 30_000,
   },
   repoTools: {
     maxReadLines: 400,
