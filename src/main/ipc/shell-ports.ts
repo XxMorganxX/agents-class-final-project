@@ -4,12 +4,12 @@
  *
  * The two contracts copy the public methods component-methods.md gives `SetupChecks` and
  * `HookInstaller`, so U2's classes plug in through `AppOverrides.setup` / `hooks` unchanged
- * (D-74). Until U2 is built, demo mode uses `DemoSetup` and every other launch uses
- * `unbuiltSetup()`, which fails each step by name so the feed never opens without setup.
+ * (D-74): `SetupChecks` (src/main/setup/) and `HookInstaller` (src/main/hook-installer/) outside
+ * demo mode, `DemoSetup` in demo mode.
  */
 import { CONFIG, type PiConfig } from "../../shared/config";
-import { err, ok, type Result } from "../../shared/result";
-import { SETUP_STEPS, type HookEntryPreview, type InstallerError, type SetupStep, type StepResult } from "../../shared/schemas";
+import type { Result } from "../../shared/result";
+import type { HookEntryPreview, InstallerError, SetupStep, StepResult } from "../../shared/schemas";
 
 export type HookStatus = "installed" | "not-installed" | "partial";
 
@@ -47,23 +47,4 @@ export class SettingsStore {
   setDebug(on: boolean): void {
     this.debugOn = on;
   }
-}
-
-/** Setup outside demo mode while U2's checks aren't built: every step fails and says so. */
-export function unbuiltSetup(config: Readonly<PiConfig> = CONFIG): { setup: SetupChecksPort; hooks: HookInstallerPort } {
-  const fail = (step: SetupStep): StepResult => ({ step, status: "fail", ...config.windowText.setupUnavailable });
-  return {
-    setup: {
-      runStep: async (step) => fail(step),
-      runAll: async () => SETUP_STEPS.map(fail),
-      chooseRepo: async () => fail("repo"),
-      currentRepo: () => undefined,
-    },
-    hooks: {
-      preview: async () => ok([]),
-      install: async () => err("write-failed"),
-      remove: async () => ok({ removed: 0, restoredFromBackup: false }),
-      status: async () => "not-installed",
-    },
-  };
 }

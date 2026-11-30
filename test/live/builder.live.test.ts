@@ -16,7 +16,7 @@ let app: App | undefined;
 
 async function builder() {
   if (app === undefined) {
-    app = createApp({ appDataDir: appData, repoRoot: DEMO_REPO, demoMode: false });
+    app = createApp({ appDataDir: appData, repoRoot: DEMO_REPO, demoMode: false, hookServerPort: "off" });
     const result = await app.start();
     if (!result.ok) throw new Error(`Pi didn't start: ${JSON.stringify(result.error)}`);
   }

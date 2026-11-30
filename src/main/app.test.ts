@@ -25,6 +25,8 @@ function fakes(overrides: Omit<AppOverrides, "fs" | "spawn"> = {}): AppOverrides
     builder: new FakeBuilderBridge(),
     appDataDir: "/appdata/Pi",
     settingsPath: "/home/student/.claude/settings.json",
+    // No real socket unless a test asks for one (U2): parallel test files would fight over the port.
+    hookServerPort: "off",
     ...overrides,
   };
 }
@@ -302,7 +304,7 @@ describe("createApp tutor (U3 wiring)", () => {
   });
 
   it("uses the pi adapter when no model is given, which refuses without a key and loads nothing", async () => {
-    const options = fakes({ model: undefined });
+    const options = fakes({ model: undefined, apiKey: "" });
     const app = createApp(options);
     await app.start();
     expect(app.core.tutor.demoMode).toBe(false);
@@ -439,6 +441,139 @@ describe("createApp session (U5 wiring)", () => {
     app.orchestrator.handleBuilderEvent({ kind: "turn-ended", endMessage: "", testRuns: [], at: new Date().toISOString() });
     await app.orchestrator.idle();
     expect(model.requests).toEqual([]);
+  });
+});
+
+describe("createApp pairing (U2 wiring, services.md S4)", () => {
+  const STOP = () => recordedSession().find((p) => p.hook_event_name === "Stop");
+
+  async function startedApp(overrides: Omit<AppOverrides, "fs" | "spawn"> = {}) {
+    const options = fakes({ repoRoot: FIXTURE_REPO_ROOT, hookServerPort: 0, ...overrides });
+    await options.fs.mkdir(FIXTURE_REPO_ROOT);
+    const app = createApp(options);
+    const result = await app.start();
+    return { app, options, result };
+  }
+
+  const runtimePath = `/appdata/Pi/${CONFIG.runtimeFile.fileName}`;
+  const post = (port: number, body: unknown, token?: string) =>
+    fetch(`http://127.0.0.1:${port}${CONFIG.hookServer.path}`, {
+      method: "POST",
+      headers: { "content-type": "application/json", ...(token === undefined ? {} : { [CONFIG.hookServer.tokenHeader]: token }) },
+      body: JSON.stringify(body),
+    });
+
+  it("refuses to start without ANTHROPIC_API_KEY in .env outside demo mode, names it, and builds nothing (US-01)", async () => {
+    const options = fakes({ model: undefined, appRoot: "/opt/pi" });
+    const app = createApp(options);
+    expect(await app.start()).toEqual({ ok: false, error: { kind: "missing-env", variable: "ANTHROPIC_API_KEY" } });
+    expect(() => app.core).toThrow(/start/);
+    expect(describeStartupError({ kind: "missing-env", variable: "ANTHROPIC_API_KEY" })).toMatch(/ANTHROPIC_API_KEY[\s\S]*\.env/);
+  });
+
+  it("reads the key from .env in the app folder when there is one", async () => {
+    const options = fakes({ model: undefined, appRoot: "/opt/pi" });
+    await options.fs.mkdir("/opt/pi");
+    await options.fs.writeFile("/opt/pi/.env", "ANTHROPIC_API_KEY=sk-ant-test\n");
+    const app = createApp(options);
+    expect((await app.start()).ok).toBe(true);
+    await app.stop();
+  });
+
+  it("starts the hook server on 127.0.0.1 and writes the owner-only runtime file with its port (NFR-5.3)", async () => {
+    const { app, options, result } = await startedApp();
+    expect(result.ok).toBe(true);
+    const server = app.core.pairing.hookServer;
+    expect(server?.address()).toMatchObject({ address: "127.0.0.1" });
+    const runtime = JSON.parse(await options.fs.readText(runtimePath)) as { port: number; token: string };
+    expect(runtime.port).toBe(server?.address()?.port);
+    expect(((await options.fs.stat(runtimePath))?.mode ?? 0) & 0o777).toBe(0o600);
+    expect((await post(runtime.port, STOP())).status).toBe(401);
+    await app.stop();
+  });
+
+  it("a Stop posted with the runtime file's token reaches the orchestrator through C8 (US-06)", async () => {
+    const { app, options } = await startedApp({ model: new FakeTutorModel({ agent: [{ toolCalls: [], finalText: "nothing yet" }] }) });
+    const seen: string[] = [];
+    app.core.hookIntake.onEvent((event) => seen.push(event.kind));
+    const runtime = JSON.parse(await options.fs.readText(runtimePath)) as { port: number; token: string };
+    expect((await post(runtime.port, STOP(), runtime.token)).status).toBe(202);
+    for (let i = 0; i < 50 && seen.length === 0; i++) await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(seen).toEqual(["turn-ended"]);
+    await app.orchestrator.idle();
+    expect(app.core.session.record.events()).toContainEqual(expect.objectContaining({ kind: "turn-ended" }));
+    await app.stop();
+  });
+
+  it("stops the hook server and deletes the runtime file on quit, in that order", async () => {
+    const { app, options } = await startedApp();
+    const port = app.core.pairing.hookServer?.address()?.port ?? 0;
+    await app.stop();
+    await expect(post(port, STOP())).rejects.toThrow();
+    expect(await options.fs.stat(runtimePath)).toBeUndefined();
+    const ops = options.fs.writes.map((w) => `${w.op} ${w.path}`);
+    expect(ops.lastIndexOf(`remove ${runtimePath}`)).toBeGreaterThan(ops.lastIndexOf(`writeFile ${runtimePath}`));
+  });
+
+  it("reports a hook server port already in use", async () => {
+    const first = await startedApp();
+    const port = first.app.core.pairing.hookServer?.address()?.port ?? 0;
+    const second = await startedApp({ hookServerPort: port, appDataDir: "/appdata/Pi2" });
+    expect(second.result).toEqual({ ok: false, error: { kind: "port-in-use" } });
+    await first.app.stop();
+  });
+
+  it("starts no hook server and writes no runtime file in demo mode (the demo plays its own turns)", async () => {
+    const { app, options } = await startedApp({ demoMode: true, model: undefined, builder: undefined, appRoot: "/opt/pi" });
+    expect(app.core.pairing.hookServer).toBeUndefined();
+    expect(await options.fs.stat(runtimePath)).toBeUndefined();
+    await app.stop();
+  });
+
+  it("uses the real setup checks and hook installer outside demo mode, on the injected settings path", async () => {
+    const { app, options } = await startedApp({ repoRoot: undefined, appRoot: "/opt/pi" });
+    await options.fs.mkdir("/opt/pi/resources");
+    await options.fs.writeFile("/opt/pi/resources/pi-hook.mjs", "// hook\n");
+    expect((await app.core.ui.hooks.install(true)).ok).toBe(true);
+    expect(await options.fs.readText(`/appdata/Pi/${CONFIG.hookInstaller.scriptFileName}`)).toBe("// hook\n");
+    expect(await options.fs.readText("/home/student/.claude/settings.json")).toContain(CONFIG.hookInstaller.entryMarker);
+    expect(await app.core.ui.setup.runStep("hooks")).toEqual({ step: "hooks", status: "pass" });
+    await app.stop();
+  });
+
+  it("watches the folder chosen in setup: the intake and the agent's repo follow the choice (US-03, D-74)", async () => {
+    const { app, options } = await startedApp({ repoRoot: undefined });
+    const [first] = recordedSession();
+    expect(await app.core.hookIntake.accept(first)).toEqual({ kind: "ignored", reason: "no-repo" });
+    expect(await app.core.ui.setup.chooseRepo(FIXTURE_REPO_ROOT)).toEqual({ step: "repo", status: "pass" });
+    expect(app.core.tutor.repoRoot()).toBe(FIXTURE_REPO_ROOT);
+    expect((await app.core.hookIntake.accept(first)).kind).not.toBe("ignored");
+    await app.stop();
+    // The next launch reads the stored choice back.
+    const next = createApp({ ...options, hookServerPort: "off", repoRoot: undefined });
+    expect((await next.start()).ok).toBe(true);
+    expect(next.core.tutor.repoRoot()).toBe(FIXTURE_REPO_ROOT);
+    await next.stop();
+  });
+
+  it("follows a setup port passed in, as its chosen repo changes", async () => {
+    let current: string | undefined;
+    const setup = {
+      runStep: async (step: "repo" | "hooks" | "claude-code" | "api-key") => ({ step, status: "pass" as const }),
+      runAll: async () => [],
+      chooseRepo: async (path: string) => {
+        current = path;
+        return { step: "repo" as const, status: "pass" as const };
+      },
+      currentRepo: () => current,
+    };
+    const { app } = await startedApp({ repoRoot: undefined, setup, hookServerPort: "off" });
+    expect(app.core.tutor.repoRoot()).toBeUndefined();
+    await setup.chooseRepo(FIXTURE_REPO_ROOT);
+    expect(app.core.tutor.repoRoot()).toBe(FIXTURE_REPO_ROOT);
+    const [first] = recordedSession();
+    expect((await app.core.hookIntake.accept(first)).kind).not.toBe("ignored");
+    await app.stop();
   });
 });
 

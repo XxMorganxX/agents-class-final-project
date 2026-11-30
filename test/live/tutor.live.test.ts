@@ -19,7 +19,7 @@ let app: App | undefined;
 
 async function started(): Promise<App> {
   if (app !== undefined) return app;
-  app = createApp({ apiKey: process.env.ANTHROPIC_API_KEY ?? "", appDataDir: appData, repoRoot: DEMO_REPO, demoMode: false });
+  app = createApp({ apiKey: process.env.ANTHROPIC_API_KEY ?? "", appDataDir: appData, repoRoot: DEMO_REPO, demoMode: false, hookServerPort: "off" });
   const result = await app.start();
   if (!result.ok) throw new Error(`Pi didn't start: ${JSON.stringify(result.error)}`);
   return app;

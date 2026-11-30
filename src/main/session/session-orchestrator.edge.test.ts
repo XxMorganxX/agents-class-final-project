@@ -33,6 +33,7 @@ async function harness(agent: Step[], json: FakeScript["json"] = []) {
   const feed = new RecordingFeedSink();
   const model = new FakeTutorModel({ agent, json });
   const app = createApp({
+    hookServerPort: "off",
     fs,
     clock,
     spawn: new RecordedSpawns().spawn,

@@ -32,6 +32,7 @@ async function harness(agent: Step[], options: { json?: FakeScript["json"]; conf
   const model = new FakeTutorModel({ agent, json: options.json ?? [] });
   const builder = new FakeBuilderBridge({ hashAnswerKey, clock });
   const app = createApp({
+    hookServerPort: "off",
     fs,
     clock,
     spawn: new RecordedSpawns().spawn,

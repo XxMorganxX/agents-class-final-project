@@ -182,8 +182,6 @@ export const PiConfigSchema = Section({
     setupIntro: NonEmpty,
     /** Settings: what debug logging writes (NFR-4.2). */
     debugHelp: NonEmpty,
-    /** Outside demo mode while U2's setup checks aren't built: every step fails with this. */
-    setupUnavailable: SetupMessage(),
   }),
   /** FD rule 7: fixed reservation per call kind, settled to actual usage after the call. */
   budget: Section({
@@ -207,6 +205,8 @@ export const PiConfigSchema = Section({
   /** FD rules 8 and 9 (C6, U2). */
   hookInstaller: Section({
     scriptFileName: NonEmpty,
+    /** Where the hook script lives in the app, as path segments under the app's root folder; install copies it into app-data. */
+    scriptSource: Type.Array(NonEmpty, { minItems: 1 }),
     entryMarker: NonEmpty,
     entryTimeoutSeconds: PositiveCount,
     postToolUseMatcher: NonEmpty,
@@ -256,6 +256,8 @@ export const PiConfigSchema = Section({
     keyRejected: SetupMessage(),
     keyUnreachable: SetupMessage(),
     keyCapReached: SetupMessage(),
+    /** A check that broke while it ran (a bug or an unexpected file error). */
+    stepCrashed: SetupMessage(),
   }),
   /** C17 (NFR-4). Metadata goes to `fileName`; prompts, model output and answers go to `debugFileName`, only in debug mode. */
   eventLog: Section({
@@ -732,16 +734,13 @@ const VALUES: PiConfig = {
     setupHeading: "Set up Pi",
     setupIntro: "Pi checks four things before it starts teaching. Fix anything that fails, then continue.",
     debugHelp: "Also writes prompts, model output and your answers to a separate log on this machine, for debugging. Off by default.",
-    setupUnavailable: {
-      missing: "Pi's setup checks, which aren't built in this prototype yet",
-      fixHint: "Start Pi in demo mode (PI_FAKE_MODEL=1 npm start) to try it with a scripted model.",
-    },
   },
   budget: { reserveUsd: { agentRun: 0.01, generateJson: 0.003 } },
   hookServer: { host: "127.0.0.1", port: 4780, path: "/events/claude", tokenHeader: "x-pi-token", bodyLimitBytes: 1_048_576 },
   runtimeFile: { fileName: "runtime.json", mode: 0o600, tokenBytes: 32 },
   hookInstaller: {
     scriptFileName: "pi-hook.mjs",
+    scriptSource: ["resources", "pi-hook.mjs"],
     entryMarker: "pi-hook.mjs",
     entryTimeoutSeconds: 1,
     postToolUseMatcher: "Edit|Write|MultiEdit",
@@ -772,6 +771,7 @@ const VALUES: PiConfig = {
     keyRejected: { missing: "a working ANTHROPIC_API_KEY", fixHint: "Anthropic refused the key in .env. Check it was copied whole, save .env, then restart Pi." },
     keyUnreachable: { missing: "a connection to Anthropic", fixHint: "Pi couldn't reach Anthropic to check the key. Check your internet connection, then retry." },
     keyCapReached: { missing: "Haiku budget for this session", fixHint: "This session's Haiku limit is used up. Restart Pi to check the key." },
+    stepCrashed: { missing: "an answer from this check", fixHint: "Something went wrong while Pi ran this check. Retry; if it keeps failing, restart Pi." },
   },
   eventLog: { fileName: "events.jsonl", debugFileName: "debug-content.jsonl", debugByDefault: false, maxMetaStringChars: 200 },
   builderEvents: {

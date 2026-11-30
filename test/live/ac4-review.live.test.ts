@@ -59,7 +59,7 @@ describe("AC-4 exercise generation (live)", () => {
       [recordedRepo(), Object.keys(materializeRecordedRepo(recordedSession())), [studentPrompt]],
       [demoRepoCopy(), ["src/hub.js", "src/server.js", "src/messages.js", "src/heartbeat.js"], ["Build a small WebSocket chat server with a hub"]],
     ] as const) {
-      const app = createApp({ apiKey: process.env.ANTHROPIC_API_KEY ?? "", appDataDir: join(work, `appdata-${apps.length}`), repoRoot, demoMode: false });
+      const app = createApp({ apiKey: process.env.ANTHROPIC_API_KEY ?? "", appDataDir: join(work, `appdata-${apps.length}`), repoRoot, demoMode: false, hookServerPort: "off" });
       apps.push(app);
       const started = await app.start();
       if (!started.ok) throw new Error(`Pi didn't start: ${JSON.stringify(started.error)}`);

@@ -26,11 +26,17 @@
  * recording sink as `feed`. `stop()` stops the orchestrator before the log is flushed.
  *
  * U6 adds `App.core.ui`: what the window's IPC side drives besides the orchestrator. Setup (C7)
- * and the hook installer (C6) come in through `AppOverrides.setup` / `hooks` (U2's classes, D-74);
- * demo mode uses `DemoSetup`; otherwise, until U2 is built, `unbuiltSetup()` fails each step by
- * name. The debug setting (`SettingsStore`) drives the event log's debug mode. In demo mode the
- * scripted Claude Code turns (`DemoDriver`) start when the window opens its feed, and stop on
- * `stop()`. `ipc/connect-window.ts` joins a window to all of this.
+ * and the hook installer (C6) are U2's `SetupChecks` and `HookInstaller`, or `AppOverrides.setup` /
+ * `hooks` (D-74); demo mode uses `DemoSetup`. The debug setting (`SettingsStore`) drives the event
+ * log's debug mode. In demo mode the scripted Claude Code turns (`DemoDriver`) start when the window
+ * opens its feed, and stop on `stop()`. `ipc/connect-window.ts` joins a window to all of this.
+ *
+ * U2 adds `App.core.pairing` and the S4 launch and quit steps (D-86): outside demo mode `.env` is
+ * read (a missing key stops the launch with `missing-env`, US-01), the hook server starts on
+ * 127.0.0.1 and hands payloads to the hook intake, and the runtime file names its port and a new
+ * token. Demo mode starts neither: its turns come from the scripted driver, and a real Claude Code
+ * session must never post into a demo. The watched repo is one getter, `repoRoot()`:
+ * `AppOverrides.repoRoot`, else setup's chosen repo, else (demo mode) the bundled demo repo.
  *
  * This module never imports Electron, so tests and the e2e harness can build the same graph with fakes.
  */
@@ -49,13 +55,18 @@ import { DemoDriver } from "./demo/demo-driver";
 import { demoRepoRoot, isDemoMode } from "./demo/demo-mode";
 import { DemoSetup } from "./demo/demo-setup";
 import { DemoTutorModel } from "./demo/demo-tutor-model";
+import { readEnv, type EnvValues } from "./env";
 import { EventLog } from "./event-log/event-log";
-import { SettingsStore, unbuiltSetup, type HookInstallerPort, type SetupChecksPort } from "./ipc/shell-ports";
+import { HookInstaller } from "./hook-installer/hook-installer";
+import { HookServer } from "./hook-server/hook-server";
+import { SettingsStore, type HookInstallerPort, type SetupChecksPort } from "./ipc/shell-ports";
 import { LearningRecord } from "./learning-record/learning-record";
 import { NodeFileSystem, nodeSpawn, systemClock, type Clock, type FileSystem, type SpawnFn } from "./ports";
 import { createRepoReader, type RepoReader } from "./repo-tools/repo-reader";
 import { createRepoTools } from "./repo-tools/repo-tools";
 import { CardPipeline } from "./session/card-pipeline";
+import { AppDataStore } from "./setup/app-data-store";
+import { SetupChecks } from "./setup/setup-checks";
 import { FeedRelay, type FeedSink } from "./session/feed-sink";
 import { SessionOrchestrator } from "./session/session-orchestrator";
 import { AgentToolSet, createAskBuilderTool } from "./tutor/agent-tools";
@@ -76,19 +87,21 @@ export interface AppOverrides {
   appDataDir?: string;
   /** The Claude Code settings file the installer edits (U2). Tests and demo mode always pass a sandbox path. */
   settingsPath?: string;
-  /** The repo Pi watches, until U2's chooseRepo supplies the stored choice. Undefined: hook events are ignored. */
+  /** The repo Pi watches, in place of setup's stored choice (tests, the live suite). */
   repoRoot?: string;
-  /** Pi's Anthropic key for the real PiTutorModel, until U2's readEnv supplies it from .env. Never sent to the window. */
+  /** Pi's Anthropic key, in place of `.env` (the live suite). Never sent to the window. */
   apiKey?: string;
+  /** The hook server's port: 0 asks the OS for a free one, "off" starts none (tests). Defaults to config. */
+  hookServerPort?: number | "off";
   /** Demo mode (D-2). Defaults to `PI_FAKE_MODEL=1` in the environment. */
   demoMode?: boolean;
   /** The app's root folder, where `resources/demo-repo` lives. Defaults to the working directory. */
   appRoot?: string;
   /** A feed sink connected from the start (tests' recording sink). U6 connects the IpcGateway to `core.session.feed` instead. */
   feed?: FeedSink;
-  /** C7 Setup Checks (U2). Defaults: `DemoSetup` in demo mode, otherwise `unbuiltSetup()` until U2 lands (D-74). */
+  /** C7 Setup Checks. Defaults: `DemoSetup` in demo mode, otherwise U2's `SetupChecks` (D-74). */
   setup?: SetupChecksPort;
-  /** C6 Hook Installer (U2). Same defaults as `setup`. */
+  /** C6 Hook Installer, as the window uses it. Defaults: `DemoSetup` in demo mode, otherwise U2's `HookInstaller`. */
   hooks?: HookInstallerPort;
 }
 
@@ -96,6 +109,7 @@ export type StartupError =
   | { kind: "config-invalid"; problems: string[] }
   | { kind: "missing-env"; variable: string }
   | { kind: "port-in-use" }
+  | { kind: "hook-server-failed" }
   | { kind: "app-data-unavailable"; path: string }
   | { kind: "stopped" };
 
@@ -132,7 +146,14 @@ export interface UiCore {
   feedOpened(): void;
 }
 
-/** The shared core every later unit builds on (U1b), plus the tutor (U3), the session (U5) and the window side (U6). */
+/** Pairing with Claude Code (U2): the hook server and the installer that writes the runtime file. */
+export interface PairingCore {
+  /** Undefined in demo mode and when `hookServerPort` is "off". */
+  readonly hookServer: HookServer | undefined;
+  readonly installer: HookInstaller;
+}
+
+/** The shared core every later unit builds on (U1b), plus the tutor (U3), the session (U5), the window side (U6) and pairing (U2). */
 export interface SharedCore {
   readonly registry: ComponentRegistry;
   readonly ledger: BudgetLedger;
@@ -141,6 +162,7 @@ export interface SharedCore {
   readonly tutor: TutorCore;
   readonly session: SessionCore;
   readonly ui: UiCore;
+  readonly pairing: PairingCore;
 }
 
 export interface App {
@@ -182,8 +204,12 @@ export function createApp(overrides: AppOverrides = {}): App {
 
   let state: "created" | "started" | "stopped" = "created";
   let core: SharedCore | undefined;
+  /** This launch's hook token, once the runtime file holds it; the server refuses everything before. */
+  let runtimeToken: string | undefined;
 
-  function buildCore(config: Readonly<PiConfig>): SharedCore {
+  const appRoot = overrides.appRoot ?? process.cwd();
+
+  async function buildCore(config: Readonly<PiConfig>, env: EnvValues | undefined): Promise<SharedCore> {
     const registry = new ComponentRegistry();
     registerCoreComponentTypes(registry, config);
     const ledger = new BudgetLedger(config.caps);
@@ -192,30 +218,72 @@ export function createApp(overrides: AppOverrides = {}): App {
     const log = new EventLog({ dir: appDataDir, debug: () => settings.debug, fs, clock, config });
     ledger.onCapReached((cap) => log.logEvent("cap-reached", { cap }));
     const demoMode = overrides.demoMode ?? isDemoMode(process.env, config);
-    const demoRepo = demoMode ? demoRepoRoot(overrides.appRoot ?? process.cwd(), config) : undefined;
-    const repoRoot = () => overrides.repoRoot ?? demoRepo;
+    const demoRepo = demoMode ? demoRepoRoot(appRoot, config) : undefined;
+    // Late-bound: setup is built after the tutor, and its chosen repo can change at any time (US-03).
+    const late: { setup?: SetupChecksPort } = {};
+    const repoRoot = () => overrides.repoRoot ?? late.setup?.currentRepo() ?? demoRepo;
     const hookIntake = new HookIntake({ repoRoot, fs, clock, log, config });
-    const tutor = buildTutor(config, { registry, ledger, log, demoMode, repoRoot });
+    const tutor = buildTutor(config, { registry, ledger, log, demoMode, repoRoot, env });
     const session = buildSession(config, { registry, ledger, log, tutor });
     hookIntake.onEvent((event) => session.orchestrator.handleBuilderEvent(event));
-    const ui = buildUi(config, { settings, hookIntake, session, demoRepo });
-    return { registry, ledger, log, hookIntake, tutor, session, ui };
+    const installer = new HookInstaller({
+      settingsPath: overrides.settingsPath ?? defaultSettingsPath(config),
+      appDataDir,
+      scriptSource: join(appRoot, ...config.hookInstaller.scriptSource),
+      fs,
+      log,
+      config,
+    });
+    const ui = await buildUi(config, { settings, hookIntake, session, demoRepo, installer, env, model: tutor.model, log });
+    late.setup = ui.setup;
+    const port = overrides.hookServerPort ?? config.hookServer.port;
+    const hookServer =
+      demoMode || port === "off"
+        ? undefined
+        : new HookServer({ config, token: () => runtimeToken, onPayload: (payload) => void hookIntake.accept(payload), log, port });
+    return { registry, ledger, log, hookIntake, tutor, session, ui, pairing: { hookServer, installer } };
   }
 
-  function buildUi(
+  async function buildUi(
     config: Readonly<PiConfig>,
-    core: { settings: SettingsStore; hookIntake: HookIntake; session: SessionCore; demoRepo: string | undefined },
-  ): UiCore {
-    const { settings, hookIntake, session, demoRepo } = core;
+    core: {
+      settings: SettingsStore;
+      hookIntake: HookIntake;
+      session: SessionCore;
+      demoRepo: string | undefined;
+      installer: HookInstaller;
+      env: EnvValues | undefined;
+      model: TutorModel;
+      log: EventLog;
+    },
+  ): Promise<UiCore> {
+    const { settings, hookIntake, session, demoRepo, installer, env, model, log } = core;
     const demo = demoRepo === undefined ? undefined : new DemoSetup({ fs, appDataDir, repoRoot: overrides.repoRoot ?? demoRepo, config });
-    const fallback = demo === undefined ? unbuiltSetup(config) : { setup: demo, hooks: demo };
+    let setup = overrides.setup ?? demo;
+    if (setup === undefined) {
+      const checks = new SetupChecks({
+        env,
+        installer,
+        model,
+        spawn,
+        spawnEnv: builderEnvironment(process.env, config),
+        store: new AppDataStore({ fs, appDataDir, config }),
+        fs,
+        appDataDir,
+        settingsPath: overrides.settingsPath ?? defaultSettingsPath(config),
+        log,
+        config,
+      });
+      await checks.load();
+      setup = checks;
+    }
     const demoDriver =
       demoRepo === undefined
         ? undefined
         : new DemoDriver({ intake: hookIntake, orchestrator: session.orchestrator, clock, config, repoRoot: overrides.repoRoot ?? demoRepo, appDataDir });
     return {
-      setup: overrides.setup ?? fallback.setup,
-      hooks: overrides.hooks ?? fallback.hooks,
+      setup,
+      hooks: overrides.hooks ?? demo ?? installer,
       settings,
       demoDriver,
       feedOpened: () => demoDriver?.start(),
@@ -234,9 +302,9 @@ export function createApp(overrides: AppOverrides = {}): App {
 
   function buildTutor(
     config: Readonly<PiConfig>,
-    core: { registry: ComponentRegistry; ledger: BudgetLedger; log: EventLog; demoMode: boolean; repoRoot: () => string | undefined },
+    core: { registry: ComponentRegistry; ledger: BudgetLedger; log: EventLog; demoMode: boolean; repoRoot: () => string | undefined; env: EnvValues | undefined },
   ): TutorCore {
-    const { registry, ledger, log, demoMode, repoRoot } = core;
+    const { registry, ledger, log, demoMode, repoRoot, env } = core;
     const builder =
       overrides.builder ??
       (demoMode
@@ -247,7 +315,7 @@ export function createApp(overrides: AppOverrides = {}): App {
       (demoMode
         ? new DemoTutorModel({ clock, config })
         : new PiTutorModel({
-            apiKey: overrides.apiKey ?? "",
+            apiKey: env?.anthropicApiKey ?? "",
             modelId: config.model.id,
             retry: config.retry,
             workDir: join(appDataDir, config.paths.piWorkDirName),
@@ -260,6 +328,20 @@ export function createApp(overrides: AppOverrides = {}): App {
     const pipeline = new CardPipeline({ registry, builder, repo: repoReader, clock, log, config });
     const agent = new TutorAgent({ model, tools, pipeline, registry, log, clock, config });
     return { model, builder, repoReader, tools, pipeline, agent, demoMode, repoRoot };
+  }
+
+  /**
+   * The API key (S4 step 2). Demo mode needs none. A test model, or a key passed in, stands in for
+   * `.env`. Otherwise a missing or empty ANTHROPIC_API_KEY stops the launch (US-01). The values stay
+   * in this closure: `process.env` is never changed, so no subprocess inherits the key.
+   */
+  async function environment(config: Readonly<PiConfig>): Promise<Result<EnvValues | undefined, StartupError>> {
+    if (overrides.demoMode ?? isDemoMode(process.env, config)) return ok(undefined);
+    if (overrides.apiKey !== undefined) return ok(overrides.apiKey === "" ? undefined : { anthropicApiKey: overrides.apiKey });
+    const read = await readEnv(join(appRoot, config.setup.envFileName), fs);
+    if (read.ok) return ok(read.value);
+    if (overrides.model !== undefined) return ok(undefined);
+    return err({ kind: "missing-env", variable: read.error.missing });
   }
 
   return {
@@ -288,7 +370,29 @@ export function createApp(overrides: AppOverrides = {}): App {
         return err({ kind: "app-data-unavailable", path: appDataDir });
       }
 
-      core = buildCore(validated.value);
+      const config = validated.value;
+      const env = await environment(config);
+      if (!env.ok) return env;
+
+      const built = await buildCore(config, env.value);
+      const server = built.pairing.hookServer;
+      if (server !== undefined) {
+        const listening = await server.start();
+        if (!listening.ok) {
+          built.session.orchestrator.dispose();
+          await built.log.flush();
+          return err(listening.error === "port-in-use" ? { kind: "port-in-use" } : { kind: "hook-server-failed" });
+        }
+        try {
+          runtimeToken = (await built.pairing.installer.writeRuntimeFile(listening.value.port)).token;
+        } catch {
+          await server.stop();
+          built.session.orchestrator.dispose();
+          await built.log.flush();
+          return err({ kind: "app-data-unavailable", path: appDataDir });
+        }
+      }
+      core = built;
       state = "started";
       return ok(undefined);
     },
@@ -300,6 +404,12 @@ export function createApp(overrides: AppOverrides = {}): App {
       }
       state = "stopped";
       core?.ui.demoDriver?.stop();
+      // services.md S4 Quit: hook server, runtime file, (video, U7), flush the log.
+      if (core?.pairing.hookServer !== undefined) {
+        await core.pairing.hookServer.stop();
+        runtimeToken = undefined;
+        await core.pairing.installer.deleteRuntimeFile().catch(() => undefined);
+      }
       core?.session.orchestrator.dispose();
       await core?.log.flush();
     },
@@ -312,9 +422,11 @@ export function describeStartupError(error: StartupError): string {
     case "config-invalid":
       return `Pi's config has invalid values, so Pi won't start:\n${error.problems.map((p) => `- ${p}`).join("\n")}`;
     case "missing-env":
-      return `${error.variable} is missing from .env. Copy .env.example to .env and fill it in.`;
+      return `${error.variable} is missing from .env. Copy .env.example to .env, put your Anthropic API key after ${error.variable}=, then start Pi again. (To try Pi without a key: PI_FAKE_MODEL=1 npm start.)`;
     case "port-in-use":
       return "Pi's hook server port is already in use. Is another copy of Pi running?";
+    case "hook-server-failed":
+      return "Pi couldn't start its hook server on 127.0.0.1.";
     case "app-data-unavailable":
       return `Pi can't create its app-data folder at ${error.path}.`;
     case "stopped":
