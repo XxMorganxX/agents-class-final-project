@@ -606,3 +606,66 @@ Make the change, report the edits, and ask us for approval again."
 **Context**: Milestone task list Step 11. INCEPTION complete; CONSTRUCTION not started.
 
 ---
+## Status Question - Repository and Workflow State
+**Timestamp**: 2026-11-29T17:05:28Z
+**User Input**: "Are we fully up to date?"
+**AI Response**: "Fetched origin and compared: local main matches origin/main at 50efcb1 with a clean working tree. aidlc-state.md shows every Inception stage complete through Units Generation (approved 2026-11-25) and Construction not started. Changed no file. (Logged late, together with the next entry.)"
+**Context**: Status check between the milestone and the final project. INCEPTION complete; CONSTRUCTION not started.
+
+---
+## Exploratory Question - Prototype Readiness
+**Timestamp**: 2026-11-29T17:05:28Z
+**User Input**: "We need to work on a work tree. Is there enough information here to rip through and put together a prototype?"
+**AI Response**: "Read unit-of-work.md, application-design.md, component-methods.md (the 'Left to Functional Design' list), docs/technical-environment.md and docs/assignment-requirements.md. Answered that the Inception artifacts are enough for a thin end-to-end prototype (hook event to agent to one card to graded answer), with gaps a prototype would fill by assumption: the ten business rules left to Functional Design, the prompts, the recorded hook fixtures, an unverified pi SDK API, and no ANTHROPIC_API_KEY on this machine. Flagged that a prototype built outside the AI-DLC loop is a spike, not Construction: the final project is graded on Construction run through the shared workflow, so the spike should live on its own branch in a git worktree and feed its findings into Functional Design, not be merged as unit code. Created no worktree and wrote no code; waiting for the team's decision."
+**Context**: Exploratory question before Construction. No stage change. INCEPTION complete; CONSTRUCTION not started.
+
+---
+## Spike Decision and UI Design Request
+**Timestamp**: 2026-11-29T17:12:31Z
+**User Input**: "Yes, let's build this on a throwaway spike on its own branch. I will, in a moment, turn on Ultra-Code to allow you to rip through the entire prototype and end. First, I want to agree on design and UI styling, as well as the visual and user experience decisions for how questions are presented. Create five distinct renders of how this UI might look and what each question type will look like."
+**AI Response**: "Recorded the decision: the prototype is a throwaway spike on its own branch in a git worktree, outside the AI-DLC Construction loop. Before any code, producing five distinct UI directions as design mock-ups (a private design canvas, not repo files), each showing the Pi window and all eight card types from components.md C4 (explanation, multiple-choice, written-response, quick-time, system-design-graph, data-graphic, prediction, session-summary). No worktree created and no application code written yet; the build waits for the user's pick of a direction."
+**Context**: Pre-Construction spike, design step. No stage change. INCEPTION complete; CONSTRUCTION not started.
+
+---
+## UI Design Mock-ups - Format Change and Delivery
+**Timestamp**: 2026-11-29T17:49:42Z
+**User Input**: "Just show me the images. Don't put this on an artifact." and then "show me"
+**AI Response**: "Dropped the design canvas (it was created empty and nothing was published to it). Wrote five HTML mock-ups outside the repo, rendered each to a PNG and opened them: 01 Quiet feed, 02 Terminal twin, 03 Focus deck, 04 Code-anchored, 05 Concept workbook. Each shows the Pi window and all eight card types from components.md C4. No repo file other than this audit entry changed; no worktree or application code yet. Waiting for the user's pick of a direction."
+**Context**: Pre-Construction spike, design step. Corrects the previous entry, which said the mock-ups would be a design canvas. No stage change.
+
+---
+## UI Direction Chosen for the Spike
+**Timestamp**: 2026-11-29T17:52:58Z
+**User Input**: "I like visual aesthetic number 3. Is there anything else you need from me in order to build end-to-end?"
+**AI Response**: "Recorded the choice: direction 03 Focus deck. Created the git worktree ../Final-Project-spike on the new branch spike/prototype (from main at 50efcb1) and copied the chosen mock-up into its design/ folder as the visual reference. Wrote no application code. Told the user what is still needed before the build: an ANTHROPIC_API_KEY in the worktree's .env, the Ultracode opt-in they said they would give, and a check of the build assumptions listed in chat."
+**Context**: Pre-Construction spike, design step closed. No stage change. INCEPTION complete; CONSTRUCTION not started.
+
+---
+## Spike Build Start
+**Timestamp**: 2026-11-29T17:55:35Z
+**User Input**: "I'll provide the EMV key after development, build, and end. Use Opus 5.5 subagents and stick to the aesthetic design. Read all planning docs that currently sit within this repo and follow that workflow for building."
+**AI Response**: "Started the spike build in the worktree ../Final-Project-spike on branch spike/prototype, as a multi-agent workflow on Opus 5.5. It follows the approved unit order from unit-of-work.md (U1a, U1b, U4, U3, U5, U2, U6; U7 video left out), with each unit built from the Inception artifacts, then independently verified, then a final review and end-to-end check. No API key yet, so everything is built and tested against fakes; live checks are written but not run. The UI follows mock-up 03 Focus deck. The spike is outside the AI-DLC approval gates: aidlc-state.md is not changed and no Construction stage is recorded as started. Nothing is pushed."
+**Context**: Pre-Construction spike build. No stage change. INCEPTION complete; CONSTRUCTION not started.
+
+---
+## Spike Build - Window Requirement Added
+**Timestamp**: 2026-11-29T18:29:13Z
+**User Input**: "Ensure this app looks modern, and there's no mac os header bar at the top. The exit, minimize, and expand should sit within the app itself."
+**AI Response**: "Added the requirement to the spike's build brief (tasks/spike-prototype.md in the spike worktree), which every build and review agent reads: no macOS title bar, the close, minimise and expand controls inside Pi's own top bar, the top bar as the drag region, a modern finish on the Focus deck design, and unchanged Electron hardening. The build was still on the first unit, so the window unit (U6) had not started."
+**Context**: Pre-Construction spike build, in progress. No stage change.
+
+---
+## Spike Build - Result
+**Timestamp**: 2026-11-30T00:41:20Z
+**User Input**: "continue"
+**AI Response**: "The spike build workflow finished on branch spike/prototype in ../Final-Project-spike (last commit 80d4842, nothing pushed). All seven core units have code; U2's first build and verify agents failed on a network error and the unit was completed in the later fix pass, so its code has had less independent review than the others. Re-ran the checks after the workflow: typecheck exit 0, lint exit 0, 1187 unit and property tests passed in 83 files, 4 Playwright Electron end-to-end tests passed. Not run: the live suite (no API key), the AC-4 answer-key review, the real hook install on ~/.claude/settings.json and a real Claude Code session. 94 deviations and defaults are recorded in the spike's tasks/spike-prototype.md for Functional Design. aidlc-state.md is unchanged; Construction is still not started."
+**Context**: Pre-Construction spike build, finished. No stage change. INCEPTION complete; CONSTRUCTION not started.
+
+---
+## Spike Build - Merge to Main
+**Timestamp**: 2026-11-30T15:00:00Z
+**User Input**: "Merge this to main and give me a command to boot it"
+**AI Response**: "Fast-forwarded main to spike/prototype (80d4842); the spike branch changed nothing under aidlc-docs/. Committed this session's audit entries on main. Nothing pushed. Gave the demo boot command. aidlc-state.md is unchanged; the prototype code on main is a pre-Construction spike, not Construction output."
+**Context**: Pre-Construction spike merged locally at the user's request. No stage change.
+
+---
