@@ -1,5 +1,6 @@
-import { readFileSync } from "node:fs";
-import { userInfo } from "node:os";
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir, userInfo } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { FakeBuilderBridge, FakeClock, FakeTutorModel, InMemoryFileSystem, RecordedSpawns, RecordingFeedSink, type FakeAgentStep } from "../../test/fakes";
@@ -521,6 +522,31 @@ describe("createApp pairing (U2 wiring, services.md S4)", () => {
     await app.orchestrator.idle();
     expect(app.core.session.record.events()).toContainEqual(expect.objectContaining({ kind: "turn-ended" }));
     await app.stop();
+  });
+
+  it("the real pi-hook.mjs, run as Claude Code runs it, carries a Stop through C5 and C8 into the orchestrator (U2 app check)", async () => {
+    const { app, options } = await startedApp({ model: new FakeTutorModel({ agent: [{ toolCalls: [], finalText: "nothing yet" }] }) });
+    // The app's files live in the in-memory FS; the script needs its runtime file on disk beside it.
+    const dir = mkdtempSync(join(tmpdir(), "pi-app-hook-"));
+    try {
+      copyFileSync(fileURLToPath(new URL("../../resources/pi-hook.mjs", import.meta.url)), join(dir, CONFIG.hookInstaller.scriptFileName));
+      writeFileSync(join(dir, CONFIG.runtimeFile.fileName), await options.fs.readText(runtimePath), { mode: 0o600 });
+      const seen: string[] = [];
+      app.core.hookIntake.onEvent((event) => seen.push(event.kind));
+      const result = await nodeSpawn(process.execPath, [join(dir, CONFIG.hookInstaller.scriptFileName), "Stop"], {
+        cwd: dir,
+        timeoutMs: 5_000,
+        stdin: JSON.stringify(STOP()),
+      });
+      expect(result).toEqual({ kind: "exited", exitCode: 0, stdout: "", stderr: "" });
+      for (let i = 0; i < 50 && seen.length === 0; i++) await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(seen).toEqual(["turn-ended"]);
+      await app.orchestrator.idle();
+      expect(app.core.session.record.events()).toContainEqual(expect.objectContaining({ kind: "turn-ended" }));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+      await app.stop();
+    }
   });
 
   it("stops the hook server and deletes the runtime file on quit, in that order", async () => {

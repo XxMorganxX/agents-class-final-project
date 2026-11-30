@@ -7,7 +7,8 @@
  * repo (the recorded session is small, so it alone gives few exercises). Each repo gets the recorded
  * prompt and its files as one ended turn; the learning record is simulated the way U5 will keep it.
  *
- * Costs up to the session cap ($0.25 Haiku, 15 Builder calls). Run only with `npm run test:live`.
+ * Each repo gets its own app and so its own session caps ($0.25 Haiku, 15 Builder calls), so the
+ * worst case is $0.50 of Haiku and 30 `claude -p` calls. Run only with `npm run test:live`.
  * Output: out/ac4/ac4-review-<time>.md (gitignored). Not run in the spike.
  */
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";

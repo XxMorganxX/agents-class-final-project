@@ -76,3 +76,24 @@ npm run demo         # demo mode on the production build, with the strict CSP th
 - **Every prompt and tunable** lives in `src/shared/config.ts`. A test fails if one is written anywhere else.
 - **Pi never writes to the watched repo**, and tests never touch your real `~/.claude/settings.json`: each test worker gets a throwaway `HOME`.
 - **Adding a package:** npm 11.4.2 crashes with `Cannot read properties of null (reading 'edgesOut')` on some peer-dependency sets. If it does, add `--legacy-peer-deps` to that one `npm install`; `npm ci` works without it.
+
+### Try it without a key
+
+```sh
+PI_APP_DATA_DIR="$(mktemp -d)" npm run demo
+```
+
+Click through setup, press **Continue**, and answer the cards as they come. Every card type, a wrong answer with **Drill down**, **Not now**, **Dispute grade**, **End session**, the "after" predictions and the session summary are all reachable.
+
+### Once `ANTHROPIC_API_KEY` is in `.env`
+
+Nothing in the spike has talked to Anthropic yet. Run the live checks one file at a time, cheapest first; a bare `npm run test:live` runs all three and may start with the most expensive one.
+
+1. `cp .env.example .env`, set the key, and check `claude auth status` says you're logged in.
+2. `npm run test:live -- test/live/tutor.live.test.ts`: the key check, checklist grading and one agent run against real Haiku. A few cents.
+3. `npm run test:live -- test/live/builder.live.test.ts`: three `claude -p` calls on your login, including the check that the Builder stays read-only in a repo whose own settings allow writes. Don't point Pi at a real repo until this passes.
+4. `npm run test:live -- test/live/ac4-review.live.test.ts`: generates 20 exercises and writes a review sheet to `out/ac4/`. At most $0.50 of Haiku and 30 `claude -p` calls.
+5. **AC-4 review:** teammates mark each exercise's answer key against its code. At least 18 of 20 must be right. Prompt fixes go in `src/shared/config.ts` only; re-run step 4 after each.
+6. Run the real app (`npm start`, no `PI_FAKE_MODEL`) on a throwaway repo: install the hooks, use Claude Code there for a turn or two, then **Remove Pi hooks** and check `~/.claude/settings.json` is byte-for-byte what it was (AC-6).
+
+The [task log's hand-off section](tasks/spike-prototype.md#hand-off-final-check-2026-11-29-read-this-first) has the details: what each check is looking for, the defaults standing in for Functional Design, the deviations from the design, and what the spike learned about the pi SDK and Claude Code's hook payloads.
