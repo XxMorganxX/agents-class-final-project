@@ -485,7 +485,7 @@ describe("createApp pairing (U2 wiring, services.md S4)", () => {
   it("refuses to start without an API key in .env outside demo mode, names both key variables, and builds nothing (US-01)", async () => {
     const options = fakes({ model: undefined, appRoot: "/opt/pi" });
     const app = createApp(options);
-    expect(await app.start()).toEqual({ ok: false, error: { kind: "missing-env", variable: "ANTHROPIC_API_KEY or OPENAI_API_KEY" } });
+    expect(await app.start()).toEqual({ ok: false, error: { kind: "missing-env", variable: "ANTHROPIC_API_KEY or OPENAI_API_KEY", envFile: "/opt/pi/.env" } });
     expect(() => app.core).toThrow(/start/);
     expect(describeStartupError({ kind: "missing-env", variable: "ANTHROPIC_API_KEY" })).toMatch(/ANTHROPIC_API_KEY[\s\S]*\.env/);
   });
@@ -494,6 +494,18 @@ describe("createApp pairing (U2 wiring, services.md S4)", () => {
     const options = fakes({ model: undefined, appRoot: "/opt/pi" });
     await options.fs.mkdir("/opt/pi");
     await options.fs.writeFile("/opt/pi/.env", "ANTHROPIC_API_KEY=sk-ant-test\n");
+    const app = createApp(options);
+    expect((await app.start()).ok).toBe(true);
+    await app.stop();
+  });
+
+  it("reads .env from envDir when one is given, as the installed Mac app does, and names that file when the key is missing", async () => {
+    const options = fakes({ model: undefined, appRoot: "/Applications/Pi.app/Contents/Resources/app.asar", envDir: "/Users/sam/Library/Application Support/Pi" });
+    const missing = await createApp(options).start();
+    expect(missing).toEqual({ ok: false, error: { kind: "missing-env", variable: "ANTHROPIC_API_KEY or OPENAI_API_KEY", envFile: "/Users/sam/Library/Application Support/Pi/.env" } });
+    if (!missing.ok) expect(describeStartupError(missing.error)).toContain("/Users/sam/Library/Application Support/Pi/.env");
+    await options.fs.mkdir("/Users/sam/Library/Application Support/Pi");
+    await options.fs.writeFile("/Users/sam/Library/Application Support/Pi/.env", "OPENAI_API_KEY=sk-proj-test\n");
     const app = createApp(options);
     expect((await app.start()).ok).toBe(true);
     await app.stop();

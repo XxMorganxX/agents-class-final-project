@@ -704,3 +704,10 @@ Make the change, report the edits, and ask us for approval again."
 **Context**: Pre-Construction spike integration. aidlc-state.md unchanged. No stage change.
 
 ---
+## Mac Installer
+**Timestamp**: 2026-11-30T20:10:00Z
+**User Input**: "Make a installer for the electron app to be run as a mac application, and ensure both the readme and claude.md point to this installer to run this program"
+**AI Response**: "On branch prototype: added `npm run install:mac` (scripts/install-mac.sh), which installs dependencies, packages Pi.app with node_modules and resources, ad-hoc signs it, installs it to /Applications and creates ~/Library/Application Support/Pi/.env; `--dmg` also writes out/Pi.dmg. The installed app reads .env from its app-data folder and takes the login shell's PATH so it finds `claude`; /pi:start opens the installed app with the session bound. README's run section now leads with the installer; .claude/CLAUDE.md points to it (root CLAUDE.md is the unmodified AI-DLC rules file and was not edited). Verified by installing and running the app. Committed, not pushed."
+**Context**: Pre-Construction prototype work. Changes tech-env §3 (run from source) if kept. aidlc-state.md unchanged. No stage change.
+
+---

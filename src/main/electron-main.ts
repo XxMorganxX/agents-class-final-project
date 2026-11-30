@@ -3,10 +3,13 @@
  * Everything testable lives in app.ts and window/; this file only talks to Electron.
  */
 import { app, dialog, ipcMain, type BrowserWindow } from "electron";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { CONFIG } from "../shared/config";
 import { createApp, describeStartupError } from "./app";
 import { connectWindow } from "./ipc/connect-window";
+import { loginShellPath } from "./mac-app/login-shell-path";
+import { nodeSpawn } from "./ports";
 import { createMainWindow, type WindowEntry } from "./window/create-main-window";
 
 function main(): void {
@@ -21,8 +24,14 @@ function main(): void {
   }
   app.enableSandbox();
 
-  // appRoot: where `resources/demo-repo` lives (demo mode, D-2). Pi runs from source (tech-env §3).
-  const pi = createApp({ appDataDir: app.getPath("userData"), appRoot: app.getAppPath() });
+  // appRoot: where `resources/demo-repo` lives (demo mode, D-2). From source that is the repo and
+  // `.env` sits beside it. The installed app (`npm run install:mac`) is a read-only bundle, so its
+  // `.env` lives in its app-data folder (~/Library/Application Support/Pi/.env).
+  const pi = createApp({
+    appDataDir: app.getPath("userData"),
+    appRoot: app.getAppPath(),
+    ...(app.isPackaged ? { envDir: app.getPath("userData") } : {}),
+  });
 
   app.on("web-contents-created", (_event, contents) => {
     contents.setWindowOpenHandler(() => ({ action: "deny" }));
@@ -40,6 +49,11 @@ function main(): void {
   app.on("window-all-closed", () => app.quit());
 
   void app.whenReady().then(async () => {
+    // Opened from Finder, the app has launchd's short PATH; take the login shell's so `claude` is found.
+    if (app.isPackaged && process.platform === "darwin") {
+      const path = await loginShellPath({ spawn: nodeSpawn, userShell: process.env["SHELL"], home: homedir() });
+      if (path !== undefined) process.env["PATH"] = path;
+    }
     const started = await pi.start();
     if (!started.ok) {
       dialog.showErrorBox("Pi can't start", describeStartupError(started.error));

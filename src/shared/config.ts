@@ -386,6 +386,16 @@ export const PiConfigSchema = Section({
    * regeneration) through headless `claude -p` on the student's own Claude Code login instead of
    * Pi's API key. The card-writing agent stays on the pi SDK. Off unless `envFlag` equals "1".
    */
+  /**
+   * The installed Mac app (`npm run install:mac`). Apps opened from Finder get launchd's short PATH,
+   * so Pi asks the user's login shell for theirs once at start, to find `claude`.
+   */
+  macApp: Section({
+    loginShellArgs: Type.Array(NonEmpty, { minItems: 1 }),
+    fallbackShell: NonEmpty,
+    pathMarker: NonEmpty,
+    loginShellTimeoutMs: PositiveMs,
+  }),
   claudeCliTutor: Section({
     envFlag: Type.String({ pattern: "^[A-Z][A-Z0-9_]*$" }),
     /**
@@ -905,6 +915,7 @@ const VALUES: PiConfig = {
     disableAllHooks: true,
     anyFilesText: "the files the question is about",
   },
+  macApp: { loginShellArgs: ["-l", "-i", "-c"], fallbackShell: "/bin/zsh", pathMarker: "__PI_LOGIN_PATH__", loginShellTimeoutMs: 5_000 },
   claudeCliTutor: {
     envFlag: "PI_JSON_VIA_CLAUDE_CLI",
     fixedArgs: ["--tools", "", "--setting-sources", "", "--strict-mcp-config", "--no-session-persistence", "--output-format", "json"],

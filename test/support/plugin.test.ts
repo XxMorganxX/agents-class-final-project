@@ -3,7 +3,7 @@
  * against a real HookServer, run as Claude Code runs them (plain `node`, HOME pointing at a temp
  * folder that holds the pairing file).
  */
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -127,6 +127,24 @@ describe("the /pi plugin's scripts against a running Pi", () => {
     const { home } = await piWithPairing({ bindResult: false });
     const result = await run(LAUNCHER, [SESSION, "/"], home);
     expect(result.kind === "exited" ? result.stdout : "").toMatch(/can't watch \//);
+  });
+
+  it("the launcher opens the installed Pi.app bound to this session when Pi isn't running", async () => {
+    const home = mkdtempSync(join(tmpdir(), "pi-plugin-app-"));
+    cleanups.push(() => rmSync(home, { recursive: true, force: true }));
+    mkdirSync(join(home, "Applications", "Pi.app"), { recursive: true });
+    // A stand-in `open` that records its arguments, first on PATH.
+    const bin = join(home, "bin");
+    mkdirSync(bin);
+    writeFileSync(join(bin, "open"), `#!/bin/sh\nprintf '%s\\n' "$@" > "${join(home, "open-args")}"\n`);
+    chmodSync(join(bin, "open"), 0o755);
+    const result = await nodeSpawn(process.execPath, [LAUNCHER, SESSION, "/work/chat-app"], { cwd: home, env: { PATH: `${bin}:${process.env["PATH"] ?? ""}`, HOME: home }, timeoutMs: 10_000 });
+    expect(result.kind === "exited" ? result.stdout : "").toMatch(/opening beside this session and will follow it in \/work\/chat-app/);
+    const args = readFileSync(join(home, "open-args"), "utf8").trim().split("\n");
+    expect(args[0]).toBe("-a");
+    expect(args[1]).toMatch(/\/Pi\.app$/);
+    expect(args.slice(2)).toEqual(["--env", `${CONFIG.plugin.bindSessionEnvVar}=${SESSION}`, "--env", `${CONFIG.plugin.bindRepoEnvVar}=/work/chat-app`]);
+    expect(existsSync(join(home, ".pi-sidecar", "launch.log"))).toBe(false);
   });
 
   it("the launcher refuses a session ID that isn't one, without starting anything", async () => {

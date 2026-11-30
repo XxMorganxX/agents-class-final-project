@@ -13,6 +13,8 @@
     "setup": "npm ci --ignore-scripts && node node_modules/electron/install.js",
     "start": "electron-forge start",
     "demo": "electron-forge package && PI_FAKE_MODEL=1 electron .",
+    "install:mac": "bash scripts/install-mac.sh",
+    "dist:mac": "bash scripts/install-mac.sh --dmg --no-install",
     "typecheck": "tsc --noEmit -p tsconfig.main.json && tsc --noEmit -p tsconfig.preload.json && tsc --noEmit -p tsconfig.renderer.json && tsc --noEmit -p tsconfig.test.json",
     "lint": "eslint --max-warnings 0 .",
     "test": "vitest run",

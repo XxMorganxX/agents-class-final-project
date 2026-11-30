@@ -51,9 +51,37 @@ See the [founding idea](docs/founding-idea.md) and the [course requirements](doc
 
 To start, open Claude Code in this repo and begin a prompt with "Using AI-DLC, …". The agent should show the AI-DLC welcome message and create `aidlc-docs/`.
 
-## Run the spike
+## Install and run Pi (Mac app)
 
-The `spike/prototype` branch holds a throwaway prototype of Pi built from the Inception design (log: [`tasks/spike-prototype.md`](tasks/spike-prototype.md)). It needs Node 24.15 or later (or 22.22.2+; see `engines` and `.nvmrc`) and npm 11 on macOS.
+**This is how to run Pi.** From a clone, on a Mac with Node 22 or 24 and Claude Code installed:
+
+```sh
+npm run install:mac
+```
+
+The installer (`scripts/install-mac.sh`) installs dependencies, builds `Pi.app` for your Mac, signs it for this machine, and copies it to `/Applications` (or `~/Applications` if `/Applications` isn't writable). It also creates Pi's `.env` at `~/Library/Application Support/Pi/.env`: a copy of the repo's `.env` if you have one, otherwise `.env.example`. Run it again after pulling to update; it keeps your `.env`.
+
+Then:
+
+1. Put a key in `~/Library/Application Support/Pi/.env`: `ANTHROPIC_API_KEY=...` or `OPENAI_API_KEY=...`.
+2. Install the Claude Code plugin once: `claude plugin marketplace add /path/to/this/repo`, then `claude plugin install pi@pi-sidecar`.
+3. In a Claude Code session in your project, type `/pi:start`. Pi opens beside it and follows that session. You can also open Pi from Applications or Spotlight.
+
+To try it without a key: `open -a Pi --env PI_FAKE_MODEL=1` (demo mode).
+
+| Installer option | What it does |
+| --- | --- |
+| `npm run install:mac -- --skip-setup` | Skips reinstalling dependencies (faster when `node_modules` is current) |
+| `npm run install:mac -- --dmg` | Also writes `out/Pi.dmg` (drag Pi into Applications) |
+| `npm run dist:mac` | Only builds `out/Pi.dmg`, without installing |
+
+- **Another Mac:** the app is ad-hoc signed, not notarized (no Apple developer account). On a Mac that didn't build it, the first launch needs right-click → **Open**, or `xattr -dr com.apple.quarantine /Applications/Pi.app`.
+- **What the installed app does differently from `npm start`:** it reads `.env` from its app-data folder (the bundle is read-only), and it takes your login shell's PATH at startup so it finds `claude` when opened from Finder. Details: [tasks/mac-installer.md](tasks/mac-installer.md).
+- **Uninstall:** delete `/Applications/Pi.app`. Pi's data and `.env` are in `~/Library/Application Support/Pi`.
+
+## Run from source (development)
+
+For working on Pi itself. To use Pi, install the Mac app above. This branch holds a throwaway prototype of Pi built from the Inception design (log: [`tasks/spike-prototype.md`](tasks/spike-prototype.md)). It needs Node 24.15 or later (or 22.22.2+; see `engines` and `.nvmrc`) and npm 11 on macOS.
 
 ```sh
 npm run setup        # npm ci --ignore-scripts, then downloads the Electron binary
@@ -70,7 +98,7 @@ npm run demo         # demo mode on the production build, with the strict CSP th
 | `npm run test:live` | Opt-in live suite in `test/live/`: real Haiku and real `claude -p`. Reads `.env` and costs money. Never part of `npm test` |
 | `npm run test:live:openai` | Spike: Pi's model on OpenAI. A made-up-key check always runs (free); real calls only with `OPENAI_API_KEY` in `.env` |
 
-- **Secrets:** copy `.env.example` to `.env` and set `ANTHROPIC_API_KEY` (or, on the `spike/openai` work, `OPENAI_API_KEY`; see below). Only the main process reads it, at launch, into its own memory (never `process.env`). Outside demo mode, a missing key stops the launch with a message naming it. `PI_FAKE_MODEL` and `PI_APP_DATA_DIR` are shell variables, not `.env` settings.
+- **Secrets (from source):** copy `.env.example` to `.env` in the repo and set `ANTHROPIC_API_KEY` (or, on the `spike/openai` work, `OPENAI_API_KEY`; see below). Only the main process reads it, at launch, into its own memory (never `process.env`). Outside demo mode, a missing key stops the launch with a message naming it. `PI_FAKE_MODEL` and `PI_APP_DATA_DIR` are shell variables, not `.env` settings.
 - **Demo mode:** `PI_FAKE_MODEL=1 npm start` runs the whole loop with a scripted fake model and Builder, so no key is needed. Setup installs Pi's hooks into a sandbox file in Pi's app-data folder (never `~/.claude/settings.json`); after Continue, scripted Claude Code turns on the bundled `resources/demo-repo` play one at a time, each once you have closed every card. Set `PI_APP_DATA_DIR` to a temp folder for a fresh first launch.
 - **Without demo mode** the setup screen runs the real checks: choose the repo (stored in Pi's app-data folder), review and install Pi's three hooks into `~/.claude/settings.json` (backed up first; **Remove Pi hooks** restores it), `claude auth status`, and one tiny Haiku call to check the key. Pi's hook server listens on `127.0.0.1` with a per-launch token in an owner-only runtime file.
 - **CSP:** `npm start` serves the window from the Vite dev server, so its policy adds `style-src 'unsafe-inline'` and `connect-src ws://localhost:*` (and nothing else; a unit test checks). `npm run demo` and the e2e tests use the strict policy.
@@ -106,7 +134,7 @@ claude plugin marketplace add /path/to/this/repo
 claude plugin install pi@pi-sidecar
 ```
 
-To try it without installing: `claude --plugin-dir /path/to/this/repo/plugin`. Pi still needs `npm run setup` in this repo and, for card writing, `ANTHROPIC_API_KEY` in `.env`. Details: [tasks/spike-slash-pi.md](tasks/spike-slash-pi.md).
+To try it without installing the plugin: `claude --plugin-dir /path/to/this/repo/plugin`. `/pi:start` opens the installed `Pi.app` when there is one (`npm run install:mac`); otherwise it runs `npm start` in this repo, which needs `npm run setup` and a key in the repo's `.env`. Details: [tasks/spike-slash-pi.md](tasks/spike-slash-pi.md).
 
 ### Grading on your Claude Code login (CLI tutor spike)
 
@@ -116,4 +144,4 @@ The [task log's hand-off section](tasks/spike-prototype.md#hand-off-final-check-
 
 ## Run Pi's model on OpenAI (`spike/openai`)
 
-Pi's own model calls (card writing, grading, the key check) can run on OpenAI's `gpt-6-luna` instead of Claude Haiku 5.5. It costs the same per token, so the session cap means the same. Put `OPENAI_API_KEY=...` in `.env`. If both keys are set, add `PI_MODEL_PROVIDER=openai`, otherwise Pi uses Anthropic. The Builder is still Claude Code. Details: [tasks/spike-openai.md](tasks/spike-openai.md).
+Pi's own model calls (card writing, grading, the key check) can run on OpenAI's `gpt-6-luna` instead of Claude Haiku 5.5. It costs the same per token, so the session cap means the same. Put `OPENAI_API_KEY=...` in Pi's `.env` (`~/Library/Application Support/Pi/.env` for the installed app). If both keys are set, add `PI_MODEL_PROVIDER=openai`, otherwise Pi uses Anthropic. The Builder is still Claude Code. Details: [tasks/spike-openai.md](tasks/spike-openai.md).

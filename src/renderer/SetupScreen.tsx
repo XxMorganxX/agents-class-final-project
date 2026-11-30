@@ -12,7 +12,7 @@ const STEP_TITLE: Record<SetupStep, string> = {
   repo: "Choose your project folder",
   hooks: "Install Pi's Claude Code hooks",
   "claude-code": "Claude Code is installed and logged in",
-  "api-key": "Your Anthropic API key works",
+  "api-key": "Your API key works",
 };
 
 const INSTALL_PROBLEM: Record<InstallerError, string> = {

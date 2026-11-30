@@ -103,6 +103,8 @@ export interface AppOverrides {
   demoMode?: boolean;
   /** The app's root folder, where `resources/demo-repo` lives. Defaults to the working directory. */
   appRoot?: string;
+  /** The folder holding `.env`. Defaults to appRoot; the installed Mac app passes its app-data folder. */
+  envDir?: string;
   /** A feed sink connected from the start (tests' recording sink). U6 connects the IpcGateway to `core.session.feed` instead. */
   feed?: FeedSink;
   /** C7 Setup Checks. Defaults: `DemoSetup` in demo mode, otherwise U2's `SetupChecks` (D-74). */
@@ -113,7 +115,7 @@ export interface AppOverrides {
 
 export type StartupError =
   | { kind: "config-invalid"; problems: string[] }
-  | { kind: "missing-env"; variable: string }
+  | { kind: "missing-env"; variable: string; envFile?: string }
   | { kind: "unknown-provider"; variable: string; value: string; known: readonly string[] }
   | { kind: "port-in-use" }
   | { kind: "hook-server-failed" }
@@ -378,11 +380,12 @@ export function createApp(overrides: AppOverrides = {}): App {
   async function environment(config: Readonly<PiConfig>): Promise<Result<EnvValues | undefined, StartupError>> {
     if (overrides.demoMode ?? isDemoMode(process.env, config)) return ok(undefined);
     if (overrides.apiKey !== undefined) return ok(overrides.apiKey === "" ? undefined : { provider: "anthropic", apiKey: overrides.apiKey });
-    const read = await readEnv(join(appRoot, config.setup.envFileName), fs);
+    const envFile = join(overrides.envDir ?? appRoot, config.setup.envFileName);
+    const read = await readEnv(envFile, fs);
     if (read.ok) return ok(read.value);
     if (overrides.model !== undefined) return ok(undefined);
     if (read.error.kind === "unknown-provider") return err({ kind: "unknown-provider", variable: read.error.variable, value: read.error.value, known: read.error.known });
-    return err({ kind: "missing-env", variable: read.error.variable });
+    return err({ kind: "missing-env", variable: read.error.variable, envFile });
   }
 
   return {
@@ -463,7 +466,7 @@ export function describeStartupError(error: StartupError): string {
     case "config-invalid":
       return `Pi's config has invalid values, so Pi won't start:\n${error.problems.map((p) => `- ${p}`).join("\n")}`;
     case "missing-env":
-      return `${error.variable} is missing from .env. Copy .env.example to .env, put your API key after the variable's = sign, then start Pi again. (To try Pi without a key: PI_FAKE_MODEL=1 npm start.)`;
+      return `${error.variable} is missing from ${error.envFile ?? ".env"}. Put your API key after the variable's = sign in that file (.env.example shows the lines), then start Pi again. (To try Pi without a key: PI_FAKE_MODEL=1 npm start.)`;
     case "unknown-provider":
       return `${error.variable}=${error.value} in .env isn't a provider Pi knows. Use one of: ${error.known.join(", ")}, or leave it empty.`;
     case "port-in-use":
