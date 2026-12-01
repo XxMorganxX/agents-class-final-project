@@ -73,7 +73,6 @@ describe("ClaudeCliTutorModel.generateJson", () => {
       "--setting-sources",
       "",
       "--strict-mcp-config",
-      "--no-session-persistence",
       "--output-format",
       "json",
     ]);

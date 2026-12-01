@@ -918,7 +918,8 @@ const VALUES: PiConfig = {
   macApp: { loginShellArgs: ["-l", "-i", "-c"], fallbackShell: "/bin/zsh", pathMarker: "__PI_LOGIN_PATH__", loginShellTimeoutMs: 5_000 },
   claudeCliTutor: {
     envFlag: "PI_JSON_VIA_CLAUDE_CLI",
-    fixedArgs: ["--tools", "", "--setting-sources", "", "--strict-mcp-config", "--no-session-persistence", "--output-format", "json"],
+    // No --no-session-persistence: the session must leave a transcript so the Claude usage tracker counts it (developer-heaven spec 31).
+    fixedArgs: ["--tools", "", "--setting-sources", "", "--strict-mcp-config", "--output-format", "json"],
     modelFlag: "--model",
     systemPromptFlag: "--system-prompt",
     settingsFlag: "--settings",
