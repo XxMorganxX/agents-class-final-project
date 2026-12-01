@@ -51,6 +51,16 @@ See the [founding idea](docs/founding-idea.md) and the [course requirements](doc
 
 To start, open Claude Code in this repo and begin a prompt with "Using AI-DLC, …". The agent should show the AI-DLC welcome message and create `aidlc-docs/`.
 
+## What Pi looks like (demo mode)
+
+Screenshots from demo mode, where a scripted fake model and Claude Code teach on the bundled chat app in `resources/demo-repo`. They are taken by the e2e tests (`npm run test:e2e` writes them to `design/actual/`) and copied here.
+
+| Predict before Claude's test runs | Graded multiple choice | Explanation with the code |
+| :---: | :---: | :---: |
+| ![Prediction card: whose sockets get Alice's message?](docs/images/demo/1-prediction.png) | ![Multiple-choice card answered wrong, offering a drill-down](docs/images/demo/2-multiple-choice-graded.png) | ![Explanation card: why broadcast skips the sender, with the lines from src/hub.js](docs/images/demo/3-explanation.png) |
+| **System design diagram** | **Explain it back, graded** | **Session summary** |
+| ![System design card: how the hub tracks connections](docs/images/demo/4-system-design.png) | ![Explain-it-back answer graded partly right, 2 of 3](docs/images/demo/5-explain-it-back-graded.png) | ![End-of-session summary of concepts shown](docs/images/demo/6-session-summary.png) |
+
 ## Install and run Pi (Mac app)
 
 **This is how to run Pi.** From a clone, on a Mac with Node 22 or 24 and Claude Code installed:

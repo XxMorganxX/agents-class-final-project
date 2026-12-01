@@ -718,3 +718,10 @@ Make the change, report the edits, and ask us for approval again."
 **Context**: Pre-Construction prototype work. aidlc-state.md unchanged. No stage change.
 
 ---
+## Demo Screenshots
+**Timestamp**: 2026-12-01T15:00:00Z
+**User Input**: "Take demo images and add them to the repo"
+**AI Response**: "Ran the e2e suite (4 passed) to capture demo-mode screenshots, copied six card screenshots to docs/images/demo/ and added a 'What Pi looks like (demo mode)' section to the README. The setup screenshot was left out because it shows a local home path. Committed on prototype, not pushed."
+**Context**: Pre-Construction prototype work. aidlc-state.md unchanged. No stage change.
+
+---
