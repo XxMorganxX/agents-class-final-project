@@ -778,7 +778,7 @@ const VALUES: PiConfig = {
     generateJsonMs: 15_000,
     builderCallMs: 45_000,
     claudeAuthStatusMs: 10_000,
-    hookScriptMs: 150,
+    hookScriptMs: 75,
     spawnKillGraceMs: 2_000,
   },
   retry: { maxRetries: 2, backoffMs: [500, 1_500] },

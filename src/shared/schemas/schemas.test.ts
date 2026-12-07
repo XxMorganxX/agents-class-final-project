@@ -11,13 +11,16 @@ import {
   arbFeedSnapshot,
   arbGrade,
   arbHookPayload,
+  arbIpcActualResultRequest,
   arbIpcEvent,
   arbIpcRequest,
+  arbOversizedIpcActualResultRequest,
   arbRuntimeFile,
   arbStatusView,
   arbStepResult,
   arbTrigger,
 } from "../../../test/support/arbitraries";
+import { CONFIG } from "../config";
 import {
   BuilderEvent,
   CardPatch,
@@ -178,6 +181,22 @@ describe("IPC channels", () => {
 
   it("rejects a request with a field of the wrong type", () => {
     expect(check(IpcRequest, { channel: "card:act", cardId: "c1", action: "delete-everything" }).ok).toBe(false);
+  });
+
+  it("bounds student-entered prediction results at the configured maximum", () => {
+    const text = (length: number) => ({
+      channel: "card:addActualResult",
+      cardId: "c1",
+      result: { text: "x".repeat(length) },
+    });
+
+    expect(check(IpcRequest, text(CONFIG.cards.actualResultMaxChars)).ok).toBe(true);
+    expect(check(IpcRequest, text(CONFIG.cards.actualResultMaxChars + 1)).ok).toBe(false);
+  });
+
+  it("preserves the length bound for generated IPC requests", () => {
+    fc.assert(fc.property(arbIpcActualResultRequest, (request) => check(IpcRequest, request).ok));
+    fc.assert(fc.property(arbOversizedIpcActualResultRequest, (request) => !check(IpcRequest, request).ok));
   });
 });
 

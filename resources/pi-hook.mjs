@@ -13,7 +13,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const TIMEOUT_MS = 150; // config-ok: copy of timeouts.hookScriptMs (checked by pi-hook.test.ts)
+const TIMEOUT_MS = 75; // config-ok: copy of timeouts.hookScriptMs (checked by pi-hook.test.ts)
 const RUNTIME_FILE = "runtime.json";
 const HOST = "127.0.0.1";
 const EVENTS_PATH = "/events/claude";

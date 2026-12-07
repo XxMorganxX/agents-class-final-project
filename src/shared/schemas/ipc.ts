@@ -6,6 +6,7 @@
  * The channel names are fixed by component-dependency.md ("Communication channels").
  */
 import { Type, type Static, type TSchema } from "typebox";
+import { CONFIG } from "../config";
 import type { Result } from "../result";
 import { CapKind, CardId, CodeSnapshot, ComponentType, ConceptId, Grade, Iso } from "./common";
 
@@ -163,7 +164,10 @@ export const IpcRequest = Type.Union([
   Request("feed:getSnapshot", {}),
   Request("card:respond", { cardId: CardId, response: Type.Unknown() }),
   Request("card:act", { cardId: CardId, action: CardAction }),
-  Request("card:addActualResult", { cardId: CardId, result: Type.Object({ text: Type.String() }) }),
+  Request("card:addActualResult", {
+    cardId: CardId,
+    result: Type.Object({ text: Type.String({ maxLength: CONFIG.cards.actualResultMaxChars }) }),
+  }),
   Request("session:end", {}),
   Request("setup:runAll", {}),
   Request("setup:runStep", { step: SetupStep }),

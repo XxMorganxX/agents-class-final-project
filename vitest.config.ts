@@ -5,13 +5,13 @@ const neverInUnitRun = ["test/live/**", "test/e2e/**", "node_modules/**", ".vite
 
 export default defineConfig({
   test: {
-    setupFiles: ["test/setup/isolate-home.ts"],
     projects: [
       {
         extends: true,
         test: {
           name: "node",
           environment: "node",
+          setupFiles: ["test/setup/isolate-home.ts", "test/setup/fast-check.ts"],
           include: ["src/**/*.test.ts", "test/**/*.test.ts"],
           exclude: neverInUnitRun,
         },
@@ -21,7 +21,7 @@ export default defineConfig({
         test: {
           name: "dom",
           environment: "jsdom",
-          setupFiles: ["test/setup/dom.ts"],
+          setupFiles: ["test/setup/isolate-home.ts", "test/setup/dom.ts", "test/setup/fast-check.ts"],
           include: ["src/**/*.test.tsx", "test/**/*.test.tsx"],
           exclude: neverInUnitRun,
         },

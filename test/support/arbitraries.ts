@@ -225,11 +225,28 @@ export const arbStepResult: fc.Arbitrary<StepResult> = fc.record(
   { requiredKeys: ["step", "status"] },
 );
 
+export const arbIpcActualResultRequest: fc.Arbitrary<Extract<IpcRequest, { channel: "card:addActualResult" }>> = fc.record({
+  channel: fc.constant("card:addActualResult" as const),
+  cardId: arbCardId,
+  result: fc.record({ text: fc.string({ maxLength: CONFIG.cards.actualResultMaxChars }) }),
+});
+
+export const arbOversizedIpcActualResultRequest = fc.record({
+  channel: fc.constant("card:addActualResult" as const),
+  cardId: arbCardId,
+  result: fc.record({
+    text: fc.string({
+      minLength: CONFIG.cards.actualResultMaxChars + 1,
+      maxLength: CONFIG.cards.actualResultMaxChars + 32,
+    }),
+  }),
+});
+
 export const arbIpcRequest: fc.Arbitrary<IpcRequest> = fc.oneof(
   fc.constant({ channel: "feed:getSnapshot" as const }),
   fc.record({ channel: fc.constant("card:respond" as const), cardId: arbCardId, response: arbJson }),
   fc.record({ channel: fc.constant("card:act" as const), cardId: arbCardId, action: arbCardAction }),
-  fc.record({ channel: fc.constant("card:addActualResult" as const), cardId: arbCardId, result: fc.record({ text: arbText }) }),
+  arbIpcActualResultRequest,
   fc.constant({ channel: "session:end" as const }),
   fc.constant({ channel: "setup:runAll" as const }),
   fc.record({ channel: fc.constant("setup:runStep" as const), step: arbSetupStep }),
