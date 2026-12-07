@@ -126,7 +126,7 @@ Click through setup, press **Continue**, and answer the cards as they come. Ever
 
 ### Once `ANTHROPIC_API_KEY` is in `.env`
 
-Nothing in the spike has talked to Anthropic yet. Run the live checks one file at a time, cheapest first; a bare `npm run test:live` runs all three and may start with the most expensive one.
+Pi supports live Anthropic calls. Run the live checks one file at a time, cheapest first; a bare `npm run test:live` runs all three and may start with the most expensive one.
 
 1. `cp .env.example .env`, set the key, and check `claude auth status` says you're logged in.
 2. `npm run test:live -- test/live/tutor.live.test.ts`: the key check, checklist grading and one agent run against real Haiku. A few cents.
