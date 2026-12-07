@@ -43,6 +43,7 @@
 - **Original Plan**: `inception/plans/execution-plan.md` (approved 2026-11-24; Inception complete)
 - **Current Task Plan**: `inception/plans/task-2026-12-06-execution-plan.md` (initial scope approved 2026-12-07; CI/hook amendments are pending team review)
 - **Current Unit Plan**: `construction/plans/u1a-bounded-prediction-result-code-generation-plan.md` (amended after PBT-08 and baseline test failure; CI, fixed seed, and U2 hook deadline correction included; no user approval recorded for amendments)
+- **Current PR**: [#2](https://github.com/XxMorganxX/agents-class-final-project/pull/2), open from `prototype` to `main`; comparison includes 30 commits and 310 files from the existing prototype branch history
 - **Total Stages**: 13 (Operations placeholder not counted)
 - **Stages to Execute**: Application Design, Units Generation; then in Construction (after the milestone), per unit: Functional Design, NFR Requirements (light), NFR Design, Code Generation; then Build and Test
 - **Stages to Skip**: Reverse Engineering (greenfield); Infrastructure Design (local-only app, no cloud resources or IaC)
