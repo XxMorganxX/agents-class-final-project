@@ -3,7 +3,7 @@ import { createServer } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
 import { FakeClock, InMemoryFileSystem } from "../../../test/fakes";
 import { recordedPayload, recordedSession } from "../../../test/fixtures/hooks";
-import { CONFIG } from "../../shared/config";
+import { CONFIG, type PiConfig } from "../../shared/config";
 import { check, HookPayload } from "../../shared/schemas";
 import { EventLog } from "../event-log/event-log";
 import { nodeSpawn } from "../ports";
@@ -18,12 +18,20 @@ afterEach(async () => {
   await Promise.all(servers.splice(0).map((s) => s.stop()));
 });
 
-function harness(options: { token?: string | undefined; onPayload?: (p: HookPayload) => void } = {}) {
+function harness(
+  options: { token?: string | undefined; onPayload?: (p: HookPayload) => void; config?: Readonly<PiConfig> } = {},
+) {
   const fs = new InMemoryFileSystem();
   const log = new EventLog({ dir: "/appdata", debug: () => false, fs, clock: new FakeClock() });
   const received: HookPayload[] = [];
   const token = "token" in options ? options.token : TOKEN;
-  const server = new HookServer({ config: CONFIG, token: () => token, onPayload: options.onPayload ?? ((p) => received.push(p)), log, port: 0 });
+  const server = new HookServer({
+    config: options.config ?? CONFIG,
+    token: () => token,
+    onPayload: options.onPayload ?? ((p) => received.push(p)),
+    log,
+    port: 0,
+  });
   servers.push(server);
   const lines = async () => {
     await log.flush();
@@ -115,8 +123,13 @@ describe("HookServer (C5, US-06)", () => {
   });
 
   it("answers 413 to a body over the size limit, and 404 elsewhere, with the token checked first", async () => {
-    const { port, lines } = await started();
-    const huge = JSON.stringify({ ...recordedPayload("user-prompt-submit"), prompt: "x".repeat(CONFIG.hookServer.bodyLimitBytes) });
+    const config: Readonly<PiConfig> = {
+      ...CONFIG,
+      hookServer: { ...CONFIG.hookServer, bodyLimitBytes: 64 },
+    };
+    const { port, lines } = await started({ config });
+    const huge = JSON.stringify({ ...recordedPayload("user-prompt-submit"), prompt: "x".repeat(64) });
+    expect(huge.length).toBeGreaterThan(config.hookServer.bodyLimitBytes);
     expect((await post(port, huge)).status).toBe(413);
     const other = await fetch(`http://127.0.0.1:${port}/other`, { method: "POST", headers: { [HEADER]: TOKEN }, body: "{}" });
     expect(other.status).toBe(404);

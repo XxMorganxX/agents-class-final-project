@@ -862,6 +862,14 @@ Make the change, report the edits, and ask us for approval again."
 
 ---
 
+## GitHub CI Failure and Test Stabilization
+**Timestamp**: 2026-12-07T03:13:52Z
+**User Input**: "(No new user input; this follow-up was prompted by the first PR CI result.)"
+**AI Response**: "GitHub Actions run 47739969255 on the PR failed only in the pre-existing oversized-body hook-server test: the 1 MiB fetch failed with `ECONNRESET` while Fastify returned 413. Dependency installation, typecheck, and lint passed. Made the test deterministic by injecting a 64-byte body limit and asserting the request exceeds that limit; retained the 413, 404, and token-order checks. Restored temporary Node 24.15.0 to validate locally: the focused hook-server suite passed (13 tests), typecheck and lint passed, and the complete CI-mode suite passed (1,243 tests across 90 files). The fix and updated AI-DLC records are ready to commit; a new GitHub CI run is pending."
+**Context**: CONSTRUCTION - Build and Test follow-up. This is a test-fixture adjustment only; no production hook-server behavior changed.
+
+---
+
 ## Commit and Pull Request
 **Timestamp**: 2026-12-07T03:05:11Z
 **User Input**: "commit and get a pr down"

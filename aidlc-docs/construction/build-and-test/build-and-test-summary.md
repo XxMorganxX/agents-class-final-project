@@ -12,7 +12,7 @@
 ### Unit and property tests
 
 - **Test files:** 90 passed
-- **Tests:** 1,243 passed, 0 failed
+- **Tests:** 1,243 passed, 0 failed in the local follow-up run after stabilizing the oversized-body fixture
 - **Mode:** `CI=true`, using fast-check seed `20261207`
 - **Focused run:** 133 tests passed across the schema, config, hook-installer, and plugin suites
 - **Status:** Pass
@@ -34,13 +34,14 @@
 - **Typecheck:** Pass
 - **Lint:** Pass
 - **Git diff check:** Pass
-- **CI workflow:** Added to run dependency installation, typecheck, lint, and unit/property tests on pushes and pull requests. The workflow itself has not yet run on GitHub.
+- **CI workflow:** Runs dependency installation, typecheck, lint, and unit/property tests on pushes and pull requests. The first PR run passed install, typecheck, and lint, then failed one pre-existing hook-server oversized-body test with `ECONNRESET` while posting a 1 MiB body. The test now uses a small injected limit and still asserts a 413 response; the focused test and full suite pass locally. GitHub CI for the follow-up commit is pending.
 - **Security scan:** Not performed; the Security Baseline is disabled for this project. Dependency installation reported 12 audit advisories (3 critical, 2 high, 7 moderate); no dependency changes or automatic fixes were made.
 - **E2E app workflow:** Not run; full app packaging and launch are outside this task's verification.
 
 ## Overall status
 
-- **Task-level checks:** Pass
+- **Task-level local checks:** Pass
+- **GitHub CI:** Follow-up run pending; the initial PR run exposed the flaky oversized-body test described above.
 - **Release readiness:** Not assessed. This is a bounded change, not completion of all project units.
 - **Scope review:** CI and the hook-timeout correction were selected as a pragmatic fallback after blocking findings. They were not part of the original approval and are not recorded as team-approved.
 - **Ready for Operations:** No release-readiness claim is made; review of this task and its scope amendments is still required.

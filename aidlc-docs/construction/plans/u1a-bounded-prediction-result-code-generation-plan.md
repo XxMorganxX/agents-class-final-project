@@ -20,8 +20,9 @@
 - [x] **Step 6 — Preserve the hook's existing latency requirement.** After CI surfaced the existing US-07 timeout test exceeding 200 ms, set `timeouts.hookScriptMs` to 75 ms and keep the checked copies in `resources/pi-hook.mjs` and `plugin/hooks/pi-hook.mjs` synchronized. Do not weaken the test.
 - [x] **Step 7 — Configure reproducible PBT runs.** Add a shared test setup that fixes fast-check's seed in CI while retaining shrinking and failure reporting.
 - [x] **Step 8 — Add CI execution.** Add `.github/workflows/test.yml` to run typecheck, lint, and the complete unit/property suite on pushes and pull requests.
-- [x] **Step 9 — Review generated changes.** Ran `git diff --check`, inspected all changed implementation, test, CI, and AI-DLC files, and confirmed the worktree contains only task code and its documentation artifacts.
-- [x] **Step 10 — Update AI-DLC records.** Recorded implementation, scope amendments, and verification outcomes in `audit.md`; updated task progress in `aidlc-state.md`. Team review of the unapproved scope amendments is still pending.
+- [x] **Step 9 — Stabilize the oversized-body CI test.** After GitHub CI exposed an `ECONNRESET` while posting a 1 MiB test body, use a small test-specific body limit to verify the same 413 response without depending on a large socket write.
+- [x] **Step 10 — Review generated changes.** Ran `git diff --check`, inspected the implementation, test, CI, and AI-DLC changes, and confirmed only task code and its documentation artifacts changed.
+- [x] **Step 11 — Update AI-DLC records.** Recorded the CI failure, coupled test adjustment, and local verification in `audit.md`; updated task progress in `aidlc-state.md`. Team review of the unapproved scope amendments remains pending; GitHub CI for the follow-up commit is pending.
 
 ## Completion Criteria
 
