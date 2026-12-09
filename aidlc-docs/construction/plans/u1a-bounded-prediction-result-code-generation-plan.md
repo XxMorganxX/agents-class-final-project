@@ -22,7 +22,7 @@
 - [x] **Step 8 — Add CI execution.** Add `.github/workflows/test.yml` to run typecheck, lint, and the complete unit/property suite on pushes and pull requests.
 - [x] **Step 9 — Stabilize the oversized-body CI test.** After GitHub CI exposed an `ECONNRESET` while posting a 1 MiB test body, use a small test-specific body limit to verify the same 413 response without depending on a large socket write.
 - [x] **Step 10 — Review generated changes.** Ran `git diff --check`, inspected the implementation, test, CI, and AI-DLC changes, and confirmed only task code and its documentation artifacts changed.
-- [x] **Step 11 — Update AI-DLC records.** Recorded the CI failure, coupled test adjustment, and final local/GitHub verification in `audit.md`; updated task progress in `aidlc-state.md`. Team review of the unapproved scope amendments remains pending.
+- [x] **Step 11 — Update AI-DLC records.** Recorded the CI failure, coupled test adjustment, final local/GitHub verification, and user-requested PR merge in `audit.md`; updated task progress in `aidlc-state.md`.
 
 ## Completion Criteria
 

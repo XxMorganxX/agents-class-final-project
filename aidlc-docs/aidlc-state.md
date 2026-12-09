@@ -4,7 +4,7 @@
 - **Project Name**: Anti-Vibe Coding (Pi, the learning sidecar)
 - **Project Type**: Greenfield at Inception; existing prototype used as the codebase for this final-project task
 - **Start Date**: 2026-11-19T18:01:04Z
-- **Current Stage**: CONSTRUCTION - Build and Test complete; local and GitHub CI checks pass. Review is required; no release-readiness claim is made.
+- **Current Stage**: CONSTRUCTION - bounded task merged after local and GitHub CI passed. Operations and full-project release readiness have not been assessed.
 - **AI-DLC Version**: v1.0.1
 - **Input Documents**: `docs/founding-idea.md` (vision), `docs/technical-environment.md` (technical environment)
 
@@ -41,9 +41,9 @@
 
 ## Execution Plan Summary
 - **Original Plan**: `inception/plans/execution-plan.md` (approved 2026-11-24; Inception complete)
-- **Current Task Plan**: `inception/plans/task-2026-12-06-execution-plan.md` (initial scope approved 2026-12-07; CI/hook amendments are pending team review)
-- **Current Unit Plan**: `construction/plans/u1a-bounded-prediction-result-code-generation-plan.md` (amended after PBT-08 and baseline test failure; CI, fixed seed, and U2 hook deadline correction included; no user approval recorded for amendments)
-- **Current PR**: [#2](https://github.com/XxMorganxX/agents-class-final-project/pull/2), open from `prototype` to `main`; comparison includes 33 commits and 310 files from the existing prototype branch history
+- **Current Task Plan**: `inception/plans/task-2026-12-06-execution-plan.md` (initial scope approved 2026-12-07; CI/hook additions were pragmatically selected and the user subsequently requested merging the PR containing them)
+- **Current Unit Plan**: `construction/plans/u1a-bounded-prediction-result-code-generation-plan.md` (amended after PBT-08 and baseline test failure; CI, fixed seed, and U2 hook deadline correction included; subsequent merge was explicitly requested by the user)
+- **Current PR**: [#2](https://github.com/XxMorganxX/agents-class-final-project/pull/2), merged into `main` on 2026-12-09; merge commit `8dd97a04213feb8f04a402188be2e28e82a7d916`. The PR included the existing prototype history (33 commits and 310 changed files).
 - **Total Stages**: 13 (Operations placeholder not counted)
 - **Stages to Execute**: Application Design, Units Generation; then in Construction (after the milestone), per unit: Functional Design, NFR Requirements (light), NFR Design, Code Generation; then Build and Test
 - **Stages to Skip**: Reverse Engineering (greenfield); Infrastructure Design (local-only app, no cloud resources or IaC)
@@ -63,15 +63,15 @@
 - [ ] NFR Requirements - SKIP for current task (existing NFR-5.6 is explicit; no new NFR)
 - [ ] NFR Design - SKIP for current task (no new design pattern or logical component)
 - [ ] Infrastructure Design - SKIP (local-only app; no infrastructure change)
-- [x] Code Generation - implemented and verified for U1a / C2 and U2 / C6; CI and hook deadline additions were selected as pragmatic fallbacks, not team-approved amendments
+- [x] Code Generation - implemented and verified for U1a / C2 and U2 / C6; CI and hook deadline additions began as pragmatic fallbacks, and the user subsequently explicitly requested merging the PR containing them
 - [x] Build and Test - first GitHub CI run exposed a flaky oversized-body test; the fixture was stabilized, and the focused test, typecheck, lint, full 1,243-test suite, and GitHub Actions run 47741141432 all passed
 
 ### Final Project Task Progress (2026-12-07)
 - [x] Requirements Analysis approved; `inception/requirements/task-2026-12-06-bounded-prediction-result.md`
 - [x] Workflow Planning approved; `inception/plans/task-2026-12-06-execution-plan.md`
 - [x] U1a Code Generation Planning approved
-- [x] PBT-08 scope amendment: CI and a fixed fast-check seed selected as a pragmatic fallback; not a team decision, recorded in `construction/plans/u1a-pbt-08-clarification-questions.md` and `audit.md`
-- [x] U1a Code Generation - implementation and verification complete; scope amendments remain subject to team review
+- [x] PBT-08 scope amendment: CI and a fixed fast-check seed selected as a pragmatic fallback; the user's later merge request is recorded in `audit.md`
+- [x] U1a Code Generation - implementation and verification complete; merged to `main`
 - [x] Build and Test - task-scoped instructions and results in `construction/build-and-test/`; local and GitHub CI checks pass; no full-app or release-readiness claim
 
 ### 🟡 OPERATIONS PHASE
