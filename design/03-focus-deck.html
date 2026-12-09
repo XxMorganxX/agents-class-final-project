@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>03 Focus deck</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&amp;family=Bricolage+Grotesque:wght@600;700&amp;family=DM+Sans:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<link rel="stylesheet" href="shared.css">
+<style>
+.board { background: #D9D4F0; }
+.grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.win { width: 460px; background: #EFECFA; border: 1px solid #BDB5E6; border-radius: 22px; padding: 16px; gap: 14px; color: #15122B; font: 15px/22px 'DM Sans', sans-serif; box-shadow: 0 12px 32px rgba(21,18,43,.16); }
+.top { display: flex; align-items: center; gap: 14px; }
+.logo { font: 700 20px/1 'Bricolage Grotesque', sans-serif; }
+.segs { flex: 1; display: flex; gap: 4px; }
+.segs i { flex: 1; height: 6px; border-radius: 3px; background: #4B32E0; }
+.segs i.cur { background: #15122B; }
+.segs i.wait { background: #BDB5E6; }
+.end { border: 0; background: none; font-size: 13px; font-weight: 600; color: #4B32E0; padding: 6px 0; }
+.card { flex: 1; min-height: 0; overflow: hidden; background: #fff; border-radius: 24px; padding: 24px; display: flex; flex-direction: column; gap: 16px; color: #15122B; font: 15px/22px 'DM Sans', sans-serif; }
+.cell .card { padding: 20px; gap: 12px; font-size: 14px; line-height: 20px; border-radius: 20px; }
+.tag { align-self: flex-start; background: #4B32E0; color: #fff; border-radius: 999px; padding: 3px 12px; font-size: 12px; font-weight: 600; }
+.tag.hot { background: #C2410C; }
+.meta { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #544E73; }
+h3 { font: 600 24px/30px 'Bricolage Grotesque', sans-serif; }
+.cell h3 { font-size: 18px; line-height: 24px; }
+code, pre { font-family: 'JetBrains Mono', monospace; font-size: .82em; }
+pre { font-size: 11px; line-height: 17px; background: #F3F1FC; border-radius: 12px; padding: 12px; overflow: hidden; }
+.peek { align-self: flex-start; border: 1px solid #BDB5E6; background: #F6F4FD; border-radius: 999px; padding: 5px 14px; font: 500 12px/18px 'JetBrains Mono', monospace; }
+.opts { display: flex; flex-direction: column; gap: 10px; }
+.cell .opts { gap: 8px; }
+.opt { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border: 2px solid #E2DEF5; border-radius: 16px; background: #fff; min-height: 56px; }
+.cell .opt { min-height: 44px; padding: 8px 12px; border-radius: 12px; }
+.opt b { flex: none; width: 28px; height: 28px; border-radius: 8px; background: #EFECFA; display: grid; place-items: center; font-size: 13px; }
+.opt span { flex: 1; }
+.opt em { font-style: normal; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.opt.wrong { border-color: #B3261E; background: #FDF1F0; }
+.opt.wrong em { color: #B3261E; }
+.opt.right { border-color: #0B6B4F; background: #0B6B4F; color: #fff; }
+.opt.right b { background: #fff; color: #0B6B4F; }
+.fb { color: #3B3657; }
+.big { margin-top: auto; background: #15122B; color: #fff; border: 0; border-radius: 16px; padding: 15px; font-weight: 600; text-align: center; font-size: 16px; }
+.cell .big { padding: 11px; font-size: 14px; border-radius: 12px; }
+.links { display: flex; justify-content: center; gap: 24px; }
+.lnk { border: 0; background: none; padding: 2px 0; font-size: 13px; font-weight: 600; color: #4B32E0; }
+.foot { display: flex; justify-content: space-between; font-size: 13px; font-weight: 500; color: #544E73; padding: 0 6px; }
+.head { display: flex; align-items: center; justify-content: space-between; }
+.ring { width: 52px; height: 52px; border-radius: 50%; background: conic-gradient(#C2410C 60%, #F1E4DC 0); display: grid; place-items: center; }
+.ring b { width: 40px; height: 40px; border-radius: 50%; background: #fff; display: grid; place-items: center; font: 700 16px/1 'Bricolage Grotesque', sans-serif; color: #C2410C; }
+.ans { border: 2px solid #E2DEF5; border-radius: 12px; padding: 10px 12px; background: #FAF9FE; height: 84px; }
+.pill { border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 600; }
+.pill.partly { background: #FFF1D6; color: #6B4A00; }
+.pill.solid { background: #E3F3EC; color: #0B6B4F; }
+.pill.none { background: #EFECFA; color: #544E73; }
+.row { display: flex; align-items: center; gap: 8px; }
+.nums { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.num { height: 60px; border: 2px solid #E2DEF5; border-radius: 16px; background: #fff; text-align: center; font: 700 22px/1 'Bricolage Grotesque', sans-serif; }
+.num.sel { border-color: #4B32E0; background: #4B32E0; color: #fff; }
+.g { display: flex; flex-direction: column; align-items: center; }
+.node { border-radius: 10px; padding: 6px 12px; font-size: 13px; font-weight: 500; background: #EFECFA; text-align: center; }
+.node.hl { background: #4B32E0; color: #fff; font: 500 11px/20px 'JetBrains Mono', monospace; }
+.arr { width: 2px; height: 14px; background: #8E86B8; }
+.bus { width: 67%; height: 2px; background: #8E86B8; }
+.fan { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.fan > div { display: flex; flex-direction: column; align-items: center; }
+.fan .node { width: 100%; padding: 6px 2px; font-size: 12px; }
+.bars { display: grid; grid-template-columns: 32px 1fr 16px; gap: 12px 10px; align-items: center; font-weight: 500; }
+.bv { height: 26px; border-radius: 8px; background: #4B32E0; }
+.srow { display: flex; justify-content: space-between; align-items: center; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.two div { background: #EFECFA; border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; font-size: 12px; line-height: 16px; color: #544E73; }
+.two b { font: 700 22px/28px 'Bricolage Grotesque', sans-serif; color: #15122B; }
+</style>
+</head>
+<body>
+<div class="board">
+<div class="bar">03 Focus deck <small>One card fills the window. Answer it or set it aside; earlier cards live in a drawer. Big type, big targets.</small></div>
+<div class="stage">
+
+<div class="win">
+  <div class="top"><span class="logo">Pi</span><div class="segs" role="img" aria-label="Card 6 of 8, 2 waiting"><i></i><i></i><i></i><i></i><i></i><i class="cur"></i><i class="wait"></i><i class="wait"></i></div><button class="end">End session</button></div>
+  <div class="card">
+    <span class="tag">Multiple choice</span>
+    <div class="meta"><span>connection map</span><span>·</span><span>server/hub.js</span></div>
+    <h3>Sam opens the chat in two tabs. What does <code>clients.get("sam")</code> hold?</h3>
+    <button class="peek">View the code, lines 12–18</button>
+    <div class="opts">
+      <button class="opt wrong"><b>A</b><span>One socket. The second tab replaced the first.</span><em>Your answer</em></button>
+      <button class="opt right"><b>B</b><span>A Set with two sockets, one per tab.</span><em>Correct</em></button>
+      <button class="opt"><b>C</b><span>Two separate Map entries.</span></button>
+      <button class="opt"><b>D</b><span>Nothing until Sam sends a message.</span></button>
+    </div>
+    <p class="fb"><code>clients.get(id).add(ws)</code> adds each new socket to Sam's existing Set, so both tabs stay connected.</p>
+    <button class="big">Next card</button>
+    <div class="links"><button class="lnk">Drill down</button><button class="lnk">Dispute grade</button></div>
+  </div>
+  <div class="foot"><span>Earlier cards (5)</span><span>2 waiting · Haiku $0.06 of $0.50</span></div>
+</div>
+
+<div class="grid">
+  <div class="cell"><div class="cap">Multiple choice, before answering</div>
+    <div class="card">
+      <span class="tag">Multiple choice</span>
+      <h3>Sam opens the chat in two tabs. What does <code>clients.get("sam")</code> hold?</h3>
+      <button class="peek">View the code, lines 12–18</button>
+      <div class="opts">
+        <button class="opt"><b>A</b><span>One socket. Tab 2 replaced tab 1.</span></button>
+        <button class="opt"><b>B</b><span>A Set with two sockets, one per tab.</span></button>
+        <button class="opt"><b>C</b><span>Two separate Map entries.</span></button>
+        <button class="opt"><b>D</b><span>Nothing until Sam sends a message.</span></button>
+      </div>
+      <div class="links" style="margin-top:auto"><button class="lnk">Not now</button></div>
+    </div>
+  </div>
+
+  <div class="cell"><div class="cap">Explanation</div>
+    <div class="card">
+      <span class="tag">Explanation</span>
+      <h3>Why a Map of Sets</h3>
+      <p>Claude keyed <code>clients</code> by user ID and stored a Set of sockets under each key. One person can hold several live connections, so one socket per user would drop all but the last.</p>
+<pre>const clients = new Map();
+
+wss.on("connection", (ws, req) =&gt; {
+  const id = authenticate(req);
+  if (!clients.has(id))
+    clients.set(id, new Set());
+  clients.get(id).add(ws);
+});</pre>
+      <button class="big">Got it</button>
+    </div>
+  </div>
+
+  <div class="cell"><div class="cap">Written response, after grading</div>
+    <div class="card">
+      <div class="head"><span class="tag">Explain it back</span><span class="pill partly">Partly · 1 of 2</span></div>
+      <h3>When a tab closes, why remove the socket from the Set instead of deleting Sam from the Map?</h3>
+      <textarea class="ans" aria-label="Your answer" readonly>Because Sam might still have another tab open, and deleting the whole entry would disconnect that one too.</textarea>
+      <p class="fb"><b>Got:</b> other tabs for the same user stay connected. <b>One point is still missing.</b></p>
+      <button class="big">Drill down</button>
+      <div class="links"><button class="lnk">Show me the answer</button><button class="lnk">Dispute</button></div>
+    </div>
+  </div>
+
+  <div class="cell"><div class="cap">Quick-time, clock running</div>
+    <div class="card">
+      <div class="head"><span class="tag hot">Quick-time</span><div class="ring" role="img" aria-label="12 seconds left"><b>12</b></div></div>
+      <h3>One socket in the room just closed. What happens when <code>broadcast()</code> calls <code>ws.send()</code> on it?</h3>
+      <div class="opts">
+        <button class="opt"><b>A</b><span>send() throws, the loop stops.</span></button>
+        <button class="opt"><b>B</b><span>Message waits for a reconnect.</span></button>
+        <button class="opt"><b>C</b><span>Socket is skipped quietly.</span></button>
+        <button class="opt"><b>D</b><span>Everyone gets it twice.</span></button>
+      </div>
+      <div class="links" style="margin-top:auto"><button class="lnk">Skip</button></div>
+    </div>
+  </div>
+
+  <div class="cell"><div class="cap">Prediction, before the test runs</div>
+    <div class="card">
+      <span class="tag">Prediction · before</span>
+      <h3>Ana and Sam join #general, and Sam has two tabs open. Ana sends "hi". How many sockets receive it?</h3>
+      <div class="nums"><button class="num">1</button><button class="num">2</button><button class="num sel">3</button><button class="num">4</button></div>
+      <p class="fb">Pi shows the real result when Claude's test finishes, then asks again at the end of the session.</p>
+      <button class="big">Lock in 3</button>
+      <div class="links"><button class="lnk">Not now</button></div>
+    </div>
+  </div>
+
+  <div class="cell"><div class="cap">System design graph</div>
+    <div class="card">
+      <span class="tag">System design</span>
+      <h3>How one message reaches every tab</h3>
+      <div class="g">
+        <div class="node">Ana's tab</div><div class="arr"></div>
+        <div class="node">WebSocket server</div><div class="arr"></div>
+        <div class="node hl">hub.broadcast("general", msg)</div><div class="arr"></div>
+        <div class="bus"></div>
+        <div class="fan">
+          <div><div class="arr"></div><div class="node">Sam, tab 1</div></div>
+          <div><div class="arr"></div><div class="node">Sam, tab 2</div></div>
+          <div><div class="arr"></div><div class="node">Ana's tab</div></div>
+        </div>
+      </div>
+      <p class="fb">The violet step is the code Claude just wrote.</p>
+      <button class="big">Got it</button>
+    </div>
+  </div>
+
+  <div class="cell"><div class="cap">Data graphic (bar)</div>
+    <div class="card">
+      <span class="tag">Data</span>
+      <h3>Sockets held per user after the test's three joins</h3>
+      <div class="bars">
+        <span>ana</span><div><div class="bv" style="width:33%"></div></div><b>1</b>
+        <span>sam</span><div><div class="bv" style="width:66%"></div></div><b>2</b>
+        <span>lee</span><div><div class="bv" style="width:100%"></div></div><b>3</b>
+      </div>
+      <p class="fb">Sam has two tabs open and Lee has three, so one user can own several sockets.</p>
+      <button class="big">Got it</button>
+    </div>
+  </div>
+
+  <div class="cell"><div class="cap">Session summary</div>
+    <div class="card">
+      <div class="head"><span class="tag">Session summary</span><span class="meta">38 min</span></div>
+      <h3>What you showed this session</h3>
+      <div class="srow"><span>connection map</span><span class="pill solid">Solid</span></div>
+      <div class="srow"><span>broadcast loop</span><span class="pill partly">Shaky</span></div>
+      <div class="srow"><span>heartbeat</span><span class="pill none">Not yet shown</span></div>
+      <div class="two"><div><b>1 of 3</b><span>predictions right before</span></div><div><b>3 of 3</b><span>right after</span></div></div>
+      <p class="fb">9 cards answered, 2 skipped. Skips don't count against you.</p>
+      <button class="big">Close Pi</button>
+    </div>
+  </div>
+</div>
+
+</div>
+</div>
+</body>
+</html>

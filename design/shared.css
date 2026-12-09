@@ -1,0 +1,17 @@
+/* Layout shared by all five mock-ups: a title bar, the Pi window on the left,
+   and a grid of the other card types on the right. Each direction styles its own window and cards. */
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font-family: Inter, system-ui, sans-serif; }
+.board { height: 1140px; display: flex; flex-direction: column; background: #E3E6EB; }
+.bar { height: 60px; flex: none; display: flex; align-items: baseline; gap: 16px; padding: 20px 32px 0; font: 600 20px/1 Inter, system-ui, sans-serif; color: #16181D; }
+.bar small { font-weight: 400; font-size: 14px; color: #3D4350; }
+.stage { flex: 1; min-height: 0; display: flex; gap: 40px; padding: 16px 32px 32px; }
+.win { flex: none; display: flex; flex-direction: column; overflow: hidden; }
+.grid { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 20px 24px; }
+.cell { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.cap { font: 600 12px/1 Inter, system-ui, sans-serif; color: #3D4350; letter-spacing: .02em; }
+.sp { flex: 1; }
+button { font: inherit; color: inherit; cursor: pointer; text-align: left; }
+h2, h3, p, pre { margin: 0; }
+textarea { font: inherit; color: inherit; resize: none; display: block; width: 100%; }

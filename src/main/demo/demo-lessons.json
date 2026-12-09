@@ -1,0 +1,439 @@
+{
+  "nothingToTeach": "Nothing new is worth teaching right now.",
+  "lessons": [
+    {
+      "exercise": true,
+      "read": "src/hub.js",
+      "component": {
+        "type": "prediction",
+        "concept": "broadcast",
+        "fields": {
+          "phase": "before",
+          "situation": "Alice and Bob are both connected. Alice sends \"hi\". Whose sockets get the message?",
+          "options": [
+            "Only Alice's",
+            "Only Bob's",
+            "Both"
+          ],
+          "codeRef": {
+            "filePath": "src/hub.js",
+            "startLine": 20,
+            "endLine": 26
+          }
+        }
+      }
+    },
+    {
+      "exercise": false,
+      "read": "src/hub.js",
+      "component": {
+        "type": "explanation",
+        "concept": "broadcast",
+        "fields": {
+          "title": "Why broadcast skips the sender",
+          "text": "broadcast turns the message into text once, then walks every user in the hub. When it reaches the sender, `continue` jumps to the next user, so the sender never gets their own message back. Everyone else gets it on every socket they have open.",
+          "codeRef": {
+            "filePath": "src/hub.js",
+            "startLine": 22,
+            "endLine": 24
+          },
+          "terms": [
+            {
+              "term": "broadcast",
+              "definition": "Sending one message to every connected client, here everyone except the sender."
+            },
+            {
+              "term": "payload",
+              "definition": "The message as text, ready to send over the socket."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "exercise": true,
+      "read": "src/hub.js",
+      "askBuilder": true,
+      "component": {
+        "type": "multiple-choice",
+        "concept": "broadcast",
+        "fields": {
+          "question": "Bob has two tabs open and Alice sends one message. How many times is socket.send called?",
+          "options": [
+            "Once",
+            "Twice",
+            "Three times",
+            "Zero times"
+          ],
+          "correctIndex": 1,
+          "explanation": "Bob's Set holds two sockets and the inner loop sends to each one. Alice's own sockets are skipped by the continue.",
+          "needsBuilderVerification": true,
+          "codeRef": {
+            "filePath": "src/hub.js",
+            "startLine": 20,
+            "endLine": 26
+          }
+        }
+      }
+    },
+    {
+      "exercise": true,
+      "read": "src/hub.js",
+      "component": {
+        "type": "prediction",
+        "concept": "connection-registry",
+        "fields": {
+          "phase": "before",
+          "situation": "A user opens the chat in two tabs, then closes one. What does hub.byUser hold for that user afterwards?",
+          "codeRef": {
+            "filePath": "src/hub.js",
+            "startLine": 13,
+            "endLine": 18
+          }
+        }
+      }
+    },
+    {
+      "exercise": false,
+      "component": {
+        "type": "system-design-graph",
+        "concept": "connection-registry",
+        "fields": {
+          "title": "How the hub keeps track of connections",
+          "mermaid": "flowchart TD\n  T[Browser tab] -->|connects| S[server.js]\n  S -->|hub.join| H[byUser Map]:::hl\n  H -->|one Set per user| U[Sockets of one user]\n  T -->|closes| L[hub.leave]\n  L -->|deletes the user when the Set is empty| H",
+          "caption": "Every tab is its own socket; the Map groups them by user. The violet step is the Map Claude just wrote."
+        }
+      }
+    },
+    {
+      "exercise": true,
+      "read": "src/hub.js",
+      "component": {
+        "type": "written-response",
+        "concept": "connection-registry",
+        "fields": {
+          "prompt": "In your own words: why does the hub keep a Set of sockets for each user instead of one socket?",
+          "checklist": [
+            "A user can have several tabs open at once",
+            "Each tab is its own socket",
+            "leave removes the user once their last socket closes"
+          ],
+          "codeRef": {
+            "filePath": "src/hub.js",
+            "startLine": 7,
+            "endLine": 18
+          }
+        }
+      }
+    },
+    {
+      "exercise": false,
+      "component": {
+        "type": "data-graphic",
+        "concept": "connection-registry",
+        "fields": {
+          "kind": "table",
+          "title": "What byUser holds after three joins",
+          "columns": [
+            "User",
+            "Open tabs",
+            "Sockets in the Set"
+          ],
+          "rows": [
+            [
+              "alice",
+              2,
+              2
+            ],
+            [
+              "bob",
+              1,
+              1
+            ]
+          ],
+          "caption": "hub.countSockets() would return 3."
+        }
+      }
+    },
+    {
+      "exercise": true,
+      "read": "src/messages.js",
+      "component": {
+        "type": "prediction",
+        "concept": "input-validation",
+        "fields": {
+          "phase": "before",
+          "situation": "A client sends {\"type\":\"chat\",\"text\":\"\"}, a chat message with empty text. What does the server do?",
+          "options": [
+            "Broadcasts an empty message",
+            "Sends back an error",
+            "Crashes"
+          ],
+          "codeRef": {
+            "filePath": "src/messages.js",
+            "startLine": 2,
+            "endLine": 13
+          }
+        }
+      }
+    },
+    {
+      "exercise": true,
+      "read": "src/messages.js",
+      "component": {
+        "type": "quick-time",
+        "concept": "input-validation",
+        "fields": {
+          "question": "What does parseMessage return for chat text longer than 500 characters?",
+          "options": [
+            "null",
+            "The first 500 characters",
+            "It throws an error",
+            "The whole message"
+          ],
+          "correctIndex": 0,
+          "explanation": "Line 11 returns null when the text is empty or longer than 500 characters.",
+          "needsBuilderVerification": false,
+          "codeRef": {
+            "filePath": "src/messages.js",
+            "startLine": 9,
+            "endLine": 12
+          }
+        }
+      }
+    },
+    {
+      "exercise": true,
+      "read": "src/server.js",
+      "component": {
+        "type": "multiple-choice",
+        "concept": "input-validation",
+        "fields": {
+          "question": "Which approach would you have picked for checking that a client's message has the right shape?",
+          "options": [
+            "Check it in each handler that uses it",
+            "Check it once, in one function, before anything uses it",
+            "Check it on the client only",
+            "Don't check: JSON.parse is enough"
+          ],
+          "correctIndex": 1,
+          "explanation": "One gate means no handler can forget the check, and the rules live in one place. A client can send anything, so the server must check.",
+          "needsBuilderVerification": true,
+          "architectureCompare": {
+            "claudeBuilt": "One parseMessage function in messages.js that every incoming message goes through before the server uses it."
+          },
+          "codeRef": {
+            "filePath": "src/server.js",
+            "startLine": 15,
+            "endLine": 19
+          }
+        }
+      }
+    }
+  ],
+  "followUps": [
+    {
+      "exercise": false,
+      "component": {
+        "type": "explanation",
+        "concept": "broadcast",
+        "fields": {
+          "title": "Two loops, one skip",
+          "text": "The outer loop visits each user; the inner loop visits each of that user's sockets. The skip happens in the outer loop, so all of the sender's tabs are skipped at once.",
+          "codeRef": {
+            "filePath": "src/hub.js",
+            "startLine": 22,
+            "endLine": 25
+          },
+          "terms": [
+            {
+              "term": "loop",
+              "definition": "Code that runs once for each item in a collection."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "exercise": true,
+      "component": {
+        "type": "multiple-choice",
+        "concept": "broadcast",
+        "fields": {
+          "question": "Alice has one tab open and sends a message. How many sends reach Alice's own socket?",
+          "options": [
+            "0",
+            "1",
+            "2",
+            "It depends on Bob"
+          ],
+          "correctIndex": 0,
+          "explanation": "The continue on line 23 skips every socket of the sender.",
+          "needsBuilderVerification": false,
+          "codeRef": {
+            "filePath": "src/hub.js",
+            "startLine": 22,
+            "endLine": 24
+          }
+        }
+      }
+    },
+    {
+      "exercise": false,
+      "component": {
+        "type": "explanation",
+        "concept": "connection-registry",
+        "fields": {
+          "title": "leave cleans up after the last tab",
+          "text": "leave removes one socket from the user's Set. Only when the Set is empty does it delete the user from the Map, so a user with another tab open stays connected.",
+          "codeRef": {
+            "filePath": "src/hub.js",
+            "startLine": 13,
+            "endLine": 18
+          },
+          "terms": [
+            {
+              "term": "Set",
+              "definition": "A collection that holds each value at most once."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "exercise": true,
+      "component": {
+        "type": "quick-time",
+        "concept": "connection-registry",
+        "fields": {
+          "question": "After a user's last tab closes, is the user still in byUser?",
+          "options": [
+            "No, leave deletes the entry",
+            "Yes, with an empty Set",
+            "Yes, with null",
+            "Only until the next broadcast"
+          ],
+          "correctIndex": 0,
+          "explanation": "Line 17 deletes the user once their Set is empty.",
+          "needsBuilderVerification": false,
+          "codeRef": {
+            "filePath": "src/hub.js",
+            "startLine": 16,
+            "endLine": 17
+          }
+        }
+      }
+    },
+    {
+      "exercise": false,
+      "component": {
+        "type": "explanation",
+        "concept": "input-validation",
+        "fields": {
+          "title": "Untrusted until checked",
+          "text": "parseMessage treats every message as untrusted text. It returns null unless the text is JSON with type \"chat\" and a short, non-empty text, and the server answers null with an error.",
+          "codeRef": {
+            "filePath": "src/messages.js",
+            "startLine": 2,
+            "endLine": 13
+          },
+          "terms": [
+            {
+              "term": "untrusted input",
+              "definition": "Data from outside the program that could be anything, so it must be checked first."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "exercise": true,
+      "component": {
+        "type": "multiple-choice",
+        "concept": "input-validation",
+        "fields": {
+          "question": "What does parseMessage return for the text hello, which isn't JSON?",
+          "options": [
+            "null",
+            "\"hello\"",
+            "An empty object",
+            "It throws an error"
+          ],
+          "correctIndex": 0,
+          "explanation": "JSON.parse throws, the catch on line 6 catches it, and the function returns null.",
+          "needsBuilderVerification": false,
+          "codeRef": {
+            "filePath": "src/messages.js",
+            "startLine": 3,
+            "endLine": 8
+          }
+        }
+      }
+    }
+  ],
+  "afterPredictions": [
+    {
+      "exercise": true,
+      "component": {
+        "type": "prediction",
+        "concept": "broadcast",
+        "fields": {
+          "phase": "after",
+          "situation": "Alice, Bob and Carol are connected with one tab each. Bob sends a message. Who receives it?",
+          "options": [
+            "Alice and Carol",
+            "Only Carol",
+            "Everyone, Bob too"
+          ],
+          "codeRef": {
+            "filePath": "src/hub.js",
+            "startLine": 20,
+            "endLine": 26
+          }
+        }
+      }
+    },
+    {
+      "exercise": true,
+      "component": {
+        "type": "prediction",
+        "concept": "connection-registry",
+        "fields": {
+          "phase": "after",
+          "situation": "Alice had two tabs open and closes both. How many sockets does byUser hold for her now?",
+          "options": [
+            "0",
+            "1",
+            "2"
+          ],
+          "codeRef": {
+            "filePath": "src/hub.js",
+            "startLine": 13,
+            "endLine": 18
+          }
+        }
+      }
+    },
+    {
+      "exercise": true,
+      "component": {
+        "type": "prediction",
+        "concept": "input-validation",
+        "fields": {
+          "phase": "after",
+          "situation": "A client sends {\"type\":\"typing\"}. What does the server do?",
+          "options": [
+            "Sends back an error",
+            "Broadcasts it",
+            "Ignores it silently"
+          ],
+          "codeRef": {
+            "filePath": "src/messages.js",
+            "startLine": 9,
+            "endLine": 10
+          }
+        }
+      }
+    }
+  ]
+}

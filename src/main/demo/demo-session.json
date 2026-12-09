@@ -1,0 +1,44 @@
+{
+  "turns": [
+    {
+      "prompt": "Add a hub that keeps every connected socket and broadcasts each chat message to the others.",
+      "edits": [{ "tool": "Write", "file": "src/hub.js" }, { "tool": "Edit", "file": "src/server.js" }],
+      "endMessage": "The hub now tracks sockets per user and broadcast() sends to everyone except the sender."
+    },
+    {
+      "prompt": "Users can open several tabs. Keep one Set of sockets per user.",
+      "edits": [{ "tool": "Edit", "file": "src/hub.js" }],
+      "endMessage": "clients is now a Map from user id to a Set of sockets, and leave() removes only the closed socket."
+    },
+    {
+      "prompt": "Validate incoming messages before they are broadcast.",
+      "edits": [{ "tool": "Write", "file": "src/messages.js" }, { "tool": "Edit", "file": "src/server.js" }],
+      "endMessage": "parseMessage() rejects bad JSON, unknown types and over-long text, and the server answers with an error frame."
+    },
+    {
+      "prompt": "Add a heartbeat so dead connections are dropped.",
+      "edits": [{ "tool": "Write", "file": "src/heartbeat.js" }, { "tool": "Edit", "file": "src/server.js" }],
+      "endMessage": "Every socket gets a ping each interval and is terminated if it didn't answer the last one."
+    },
+    {
+      "prompt": "Tidy up the hub and make broadcast skip closed sockets.",
+      "edits": [{ "tool": "Edit", "file": "src/hub.js" }],
+      "endMessage": "broadcast() checks readyState before send, so a closed socket is skipped quietly."
+    },
+    {
+      "prompt": "Reject messages that are too long and add a test for it.",
+      "edits": [{ "tool": "Edit", "file": "src/messages.js" }, { "tool": "Edit", "file": "src/server.js" }],
+      "endMessage": "Messages over the limit get an error frame, and the hub test covers it."
+    },
+    {
+      "prompt": "Show who is online when someone joins.",
+      "edits": [{ "tool": "Edit", "file": "src/hub.js" }, { "tool": "Edit", "file": "src/server.js" }],
+      "endMessage": "Joining now sends the list of online users to the new socket."
+    },
+    {
+      "prompt": "Clean up the server's connection handler.",
+      "edits": [{ "tool": "Edit", "file": "src/server.js" }],
+      "endMessage": "The connection handler is split into join, message and close steps."
+    }
+  ]
+}
