@@ -893,3 +893,19 @@ Make the change, report the edits, and ask us for approval again."
 **Context**: User-requested commit and PR creation after Build and Test. CI/hook-timeout amendments remain called out for review; no merge performed.
 
 ---
+
+## GitHub Copilot AI-DLC Setup Verification
+**Timestamp**: 2026-12-11T23:24:59Z
+**User Input**: "Using our existing AI-DLC v1.0.1 workflow, please document the addition of GitHub Copilot as an additional coding agent."
+**AI Response**: "Documented GitHub Copilot alongside Claude Code as a coding agent used by the team. Verified that the official AI-DLC v1.0.1 core workflow rules are installed in `.github/copilot-instructions.md`, that this file matches the official downloaded core rules exactly, and that the shared detailed rules are present under `.aidlc-rule-details/`. Verified that GitHub Copilot recognizes the existing shared AI-DLC workflow through the repository's Copilot instruction file. This entry records the installation and verification review at the stated date and time; it does not record the Copilot setup as occurring in an earlier development session."
+**Context**: Documentation-only setup record. `.github/copilot-instructions.md`, `.aidlc-rule-details/`, `aidlc-state.md`, application code, requirements, design documents, and existing workflow approvals were not modified. No commit, push, or merge was performed.
+
+---
+
+## README AI-DLC Rules Documentation Adjustment
+**Timestamp**: 2026-12-11T23:27:16Z
+**User Input**: "Please update the Rules bullet under the AI-DLC setup section of README.md to explain that both CLAUDE.md and .github/copilot-instructions.md are unmodified copies of the official AI-DLC v1.0.1 core-workflow.md."
+**AI Response**: "Updated the README Rules bullet to state that both `CLAUDE.md` and `.github/copilot-instructions.md` are unmodified copies of the official AI-DLC v1.0.1 `core-workflow.md`. Preserved the existing information that shared detailed rules are in `.aidlc-rule-details/` and Claude-specific project context is in `.claude/CLAUDE.md`."
+**Context**: Documentation-only adjustment. No AI-DLC state, application code, requirements, design documents, approvals, or other files were modified. No commit, push, or merge was performed.
+
+---

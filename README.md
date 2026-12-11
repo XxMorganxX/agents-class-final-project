@@ -44,9 +44,9 @@ See the [founding idea](docs/founding-idea.md) and the [course requirements](doc
 
 ## AI-DLC setup
 
-- **Coding agent:** Claude Code
+- **Coding agents:** Claude Code and GitHub Copilot
 - **AI-DLC version:** v1.0.1 ([release](https://github.com/awslabs/aidlc-workflows/releases/tag/v1.0.1))
-- **Rules:** `CLAUDE.md` is an unmodified copy of `core-workflow.md`, and the rule details are in `.aidlc-rule-details/`. Project context for the agent is in `.claude/CLAUDE.md`.
+- **Rules:** `CLAUDE.md` and `.github/copilot-instructions.md` are unmodified copies of the official AI-DLC v1.0.1 `core-workflow.md`. The shared detailed rule files are in `.aidlc-rule-details/`, and Claude-specific project context is in `.claude/CLAUDE.md`.
 - **Artifacts:** AI-DLC writes everything to `aidlc-docs/`, including the `audit.md` and `aidlc-state.md` record.
 
 To start, open Claude Code in this repo and begin a prompt with "Using AI-DLC, …". The agent should show the AI-DLC welcome message and create `aidlc-docs/`.
