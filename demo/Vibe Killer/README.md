@@ -1,12 +1,18 @@
 # Vibe Killer · Video review
 
-Review the five-minute pitch and leave timestamped edit requests for one combined revision. The dashboard records feedback. The original videos stay unchanged.
+Review the revised five-minute pitch and leave timestamped edits for round two. Both video cuts include the first nine changes.
 
 ## Start reviewing
 
 1. [Download the review branch as a ZIP](https://github.com/XxMorganxX/agents-class-final-project/archive/refs/heads/codex/vibe-killer-video-review.zip) and unzip it. If you already have this branch, open `demo/Vibe Killer`.
 2. Double-click **Review Vibe Killer.html**. Keep both MP4s in the same folder as the page. You can review in your browser without installing anything.
 3. Choose **Narrated** for the voice-over or **Presenter** for music and click cues. Both cuts use the same timeline. **Rehearsal** opens the chapter list and speaker notes.
+
+## Revisit the first round
+
+**Past flags** shows the nine original notes alongside their original timestamps. Click a teal marker or a **Revised** timestamp to pause at the matching scene in the new cut. The corresponding note highlights during playback. This history works in both browser-only and server mode.
+
+**New edits** contains only your own feedback for the revised cut. The first round stays read-only and separate from the batch you copy.
 
 ## Leave edits
 
@@ -20,7 +26,7 @@ Click a timestamp to revisit the moment. Use the pencil to revise a prompt. To m
 
 Choose **Mark batch ready**, then **Copy all prompts**. Paste the list into the team's review thread with your name. Use **Reopen batch** if you need to revise it.
 
-Each reviewer has a separate queue. Marking a batch ready does **not** upload it or render a video. Send your list so the editor can combine everyone's notes against the original timestamps. In browser-only mode, keep using the same browser and file location, and copy your batch before clearing browser data.
+Each reviewer has a separate queue. Marking a batch ready does **not** upload it or render a video. Send your list so the editor can combine everyone's notes against the revised timeline. In browser-only mode, keep using the same browser and file location, and copy your batch before clearing browser data.
 
 ## Optional local file saving
 

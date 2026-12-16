@@ -25,6 +25,11 @@ export async function start(port=5346,file=join(dir,'Edit prompts.json')){
    const host='127.0.0.1:'+server.address().port
    if(req.headers.host!==host)return close(403,'Invalid host')
    const path=decodeURIComponent(req.url.split('?')[0])
+   if(path==='/history'){
+    if(req.method!=='GET')return close(405,'Read only')
+    const archive=join(dir,'.review-history','Original timeline - nine edits.json')
+    return close(200,existsSync(archive)?validate(JSON.parse(readFileSync(archive,'utf8'))):{notes:[]})
+   }
    if(path==='/batch'){
     if(req.method==='GET')return close(200,read())
     if(req.method!=='PUT'||req.headers.origin!=='http://'+host||req.headers['content-type']!=='application/json')return close(403,'Local requests only')
