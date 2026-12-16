@@ -4,11 +4,12 @@
  * irrelevant tools, reads the end-of-turn details for Stop, and hands the typed event on.
  *
  * C5 (U2) calls `accept`; C9 (U5) subscribes with `onEvent`. Every ignored event is logged as
- * metadata only: the reason and the hook event name, never the prompt, path or content (FR-1.3).
+ * metadata only: the reason, the hook event name if Pi knows it, and for a rejected payload the field
+ * that failed (CHK-3, EVT-7, EVT-8). Never the prompt, path or content (FR-1.3).
  * Never throws.
  */
 import { CONFIG, type PiConfig } from "../../shared/config";
-import { check, HookPayload, type BuilderEvent, type Iso } from "../../shared/schemas";
+import { checkHookPayload, firstFailingField, hookEventLabel, type BuilderEvent, type HookPayload, type Iso, type SchemaError } from "../../shared/schemas";
 import type { EventLog } from "../event-log/event-log";
 import type { Clock, FileSystem } from "../ports";
 import { toBuilderEvent } from "./to-builder-event";
@@ -57,8 +58,8 @@ export class HookIntake {
   }
 
   private async process(raw: unknown, at: Iso): Promise<IntakeOutcome> {
-    const checked = check(HookPayload, raw);
-    if (!checked.ok) return this.ignore("invalid-payload", raw);
+    const checked = checkHookPayload(raw);
+    if (!checked.ok) return this.ignore("invalid-payload", raw, checked.error);
     const bound = this.deps.boundSessionId?.();
     if (checked.value.hook_event_name === "SessionEnd") {
       // Only the bound session's end ends Pi's session: an unbound Pi can't tell which one matters.
@@ -109,9 +110,8 @@ export class HookIntake {
     return () => this.listeners.delete(listener);
   }
 
-  private ignore(reason: IntakeIgnoreReason, raw: unknown): IntakeOutcome {
-    const name = typeof raw === "object" && raw !== null ? (raw as { hook_event_name?: unknown }).hook_event_name : undefined;
-    this.deps.log.logEvent("hook-ignored", { reason, hookEvent: typeof name === "string" ? name : "unknown" });
+  private ignore(reason: IntakeIgnoreReason, raw: unknown, problems?: readonly SchemaError[]): IntakeOutcome {
+    this.deps.log.logEvent("hook-ignored", { reason, hookEvent: hookEventLabel(raw), ...(problems ? { field: firstFailingField(problems) } : {}) });
     return { kind: "ignored", reason };
   }
 

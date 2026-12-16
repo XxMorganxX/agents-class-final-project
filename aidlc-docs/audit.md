@@ -907,5 +907,146 @@ Make the change, report the edits, and ask us for approval again."
 **User Input**: "Please update the Rules bullet under the AI-DLC setup section of README.md to explain that both CLAUDE.md and .github/copilot-instructions.md are unmodified copies of the official AI-DLC v1.0.1 core-workflow.md."
 **AI Response**: "Updated the README Rules bullet to state that both `CLAUDE.md` and `.github/copilot-instructions.md` are unmodified copies of the official AI-DLC v1.0.1 `core-workflow.md`. Preserved the existing information that shared detailed rules are in `.aidlc-rule-details/` and Claude-specific project context is in `.claude/CLAUDE.md`."
 **Context**: Documentation-only adjustment. No AI-DLC state, application code, requirements, design documents, approvals, or other files were modified. No commit, push, or merge was performed.
+## Construction Start - All Units
+**Timestamp**: 2026-12-16T20:20:45Z
+**User Input**: "yes, add the statement and start U1a, work through setting up this entire AI-DLC plan workflow"
+**AI Response**: "Construction starts from the existing prototype (built 2026-11-29, see the 'Spike Build' entries). Each unit's design is reviewed and approved by the team, and the code is checked against it and changed where they differ. Created construction/plans/construction-plan.md with the approved unit order and stages. Compared U1a's definition with its existing code and ran the current checks: typecheck pass, lint pass, 1,243 of 1,243 tests pass. Created U1a's three question files (11 questions). No application code changed."
+**Context**: CONSTRUCTION - U1a. The chat discussion about how to approach Construction came just before this entry and is not reproduced here. Stage gate: waiting for the team's answers.
+
+---
+
+## U1a Design Questions - Answer Prompt
+**Timestamp**: 2026-12-16T20:20:45Z
+**AI Prompt**: "Please answer the questions in construction/plans/u1a-functional-design-plan.md (6), u1a-nfr-requirements-plan.md (3) and u1a-nfr-design-plan.md (2)."
+**Context**: CONSTRUCTION - U1a Functional Design, NFR Requirements and NFR Design questions, prepared together so the team can answer in one sitting. Each stage's documents are still written and approved in order.
+
+---
+
+## U1a Design Questions - Answers and Design Drafts
+**Timestamp**: 2026-12-16T20:47:46Z
+**User Input**: "yes use recommended then continue"
+**AI Response**: "Recorded the answers in U1a's three question files. Five questions had an option marked recommended, and those were accepted. The other six had none, so the agent applied option A, and each is marked for the team to confirm: the OpenAI alternative, how config problems are listed, config exceptions, version 1.0.0, startup failure, and log content for rejected messages. Found no contradictions. Drafted U1a's Functional Design, NFR Requirements, NFR Design and code generation plan, and U1b's design questions. The check of existing code found four differences to fix: rejected messages don't log the failing field, the window text names Haiku on either provider, the package identity, and the Node version pin. No application code changed."
+**Context**: CONSTRUCTION - U1a. The drafts were written together and are reviewed in one sitting, a change to the construction plan made by the agent for the deadline. PBT-09 compliant; PBT-02, 03, 07 and 08 apply at Code Generation.
+
+---
+
+## U1a Design and Code Plan - Approval Prompt
+**Timestamp**: 2026-12-16T20:47:46Z
+**AI Prompt**: "Please review construction/u1a/functional-design/, nfr-requirements/, nfr-design/ and plans/u1a-code-generation-plan.md. Request changes, or approve the three design stages and the code generation plan."
+**Context**: CONSTRUCTION - U1a review gate. No code changes until approved.
+
+---
+
+## U1a Design and Code Plan - Approval
+**Timestamp**: 2026-12-16T20:57:57Z
+**User Input**: "the teammates agreed via my texts,"
+**AI Response**: "Recorded as approval of U1a's Functional Design, NFR Requirements, NFR Design and code generation plan, including the six answers the agent had filled in with defaults. The teammates' agreement was relayed by Morgan; the texts themselves were not seen by the agent. Starting U1a Code Generation."
+**Context**: CONSTRUCTION - U1a. No changes were requested.
+
+---
+
+## U1a Code Generation - Result
+**Timestamp**: 2026-12-16T21:01:09Z
+**User Input**: "(No new user input; work under the approved U1a code generation plan.)"
+**AI Response**: "Completed the plan's 8 steps, tests first. Typecheck and lint pass. The 1,250-test suite passed 3 of 5 full runs; the other two had 3 failures and 1 failure, all in tests that run the real hook script. Those test files passed 3 of 3 runs alone and the previous code passed 4 of 4 full runs. Likely cause: the script's 75 ms limit (reduced from 150 ms on 2026-12-07) on a busy machine. Not proven and not fixed; carried to U2 as a design question. Also carried forward: the footer (U6) and summary card (U4) still name Haiku."
+**Context**: CONSTRUCTION - U1a. PBT-02, 03, 07, 08 and 09 compliant. Security and Resiliency extensions disabled.
+
+---
+
+## U1a Code Review - Approval Prompt
+**Timestamp**: 2026-12-16T21:01:09Z
+**AI Prompt**: "Please review U1a's code changes and construction/u1a/code/code-summary.md. Request changes, or approve and continue to U1b."
+**Context**: CONSTRUCTION - U1a Code Generation review gate.
+
+---
+
+## U1a Code Review - Approval; U1b Answers; Unit Order Change
+**Timestamp**: 2026-12-16T21:05:46Z
+**User Input**: "Go to aidlc-docs/aidlc-state.md and resume Construction.
+
+U1a code review: approved. Continue to U1b.
+
+U1b answers (recommended by the agent, reviewed and accepted by the team):
+1. A. Opened as an app, Pi has no session to follow, so it should teach from any session in the chosen project. /pi:start is there for following just one.
+2. A. Once a call has run, the money is spent, so record the true cost, stop further calls, and reword US-27 to match. Higher estimates would only end teaching early.
+3. A. One clear "limit reached" notice is easier to understand than Pi stopping and starting again.
+4. A. The log holds only metadata and stays small, and we need it to measure Pi across sessions.
+5. A. That file holds the student's own answers, so it shouldn't build up. Delete it at the next launch, and say so in the debug setting's help text.
+
+Order change: do U2 right after U1b, then U4, U3, U5, U6. Reason: the hook script's 75 ms limit may drop Claude Code events on a busy laptop, which would break the live demo. In U2, first reproduce the failure under load, then choose a limit that still meets US-07's 200 ms total. Record the order change in construction-plan.md.
+
+For each unit, draft the design documents and code plan together, mark a recommended option with a reason on every question, and stop for our review before changing code. Log our answers and approvals exactly as we give them."
+**AI Response**: "Recorded U1a Code Generation as approved, which completes U1a. Recorded the five U1b answers word for word in plans/u1b-design-questions.md. Recorded the new unit order (U1b, U2, U4, U3, U5, U6) in plans/construction-plan.md, with its effect on U2's dependencies. Reworded US-27 as answer 2 asks."
+**Context**: CONSTRUCTION - U1a closed, U1b started. The message arrived as pasted text from Morgan; it states that the team reviewed and accepted the answers.
+
+---
+
+## U1b Design and Code Plan - Drafts
+**Timestamp**: 2026-12-16T21:07:56Z
+**User Input**: "(No new user input; work under the team's instruction to draft the design documents and code plan together.)"
+**AI Response**: "Checked the five answers: no contradictions. Compared U1b's existing code with them. Answers 1, 3 and 4 match the code; answer 2 needs a property test and reworded comments; answer 5 needs new code. Found two more differences: a rejected hook event can be logged with the wrong field, and the sender's event name is copied into the metadata log. Added Questions 6 and 7, each with a recommended option and reason, and drafted with those options. Measured transcript parsing (1 ms at 1 MB, 52 ms at 49 MB) as input for U2. Ran U1b's existing tests: 274 of 274 pass. Temporary probe tests were run and removed. No application code changed."
+**Context**: CONSTRUCTION - U1b. PBT-09 compliant; PBT-01 properties listed; PBT-02, 03, 07 and 08 planned for Code Generation. Security and Resiliency extensions are disabled and were skipped.
+
+---
+
+## U1b Design and Code Plan - Approval Prompt
+**Timestamp**: 2026-12-16T21:07:56Z
+**AI Prompt**: "Please answer Questions 6 and 7 in construction/plans/u1b-design-questions.md, and review construction/u1b/functional-design/, nfr-requirements/, nfr-design/ and plans/u1b-code-generation-plan.md. Request changes, or approve the three design stages and the code generation plan."
+**Context**: CONSTRUCTION - U1b review gate. No code changes until approved.
+
+---
+
+## U1b Design and Code Plan - Approval
+**Timestamp**: 2026-12-16T21:08:56Z
+**User Input**: "approved lets move forward"
+**AI Response**: "Recorded as approval of U1b's Functional Design, NFR Requirements, NFR Design and code generation plan. Questions 6 and 7 were not answered by letter; the approved drafts use option A for both, so A is applied and marked that way in the question file. Starting U1b Code Generation. The separate question about committing and pushing was not answered explicitly, so nothing was committed."
+**Context**: CONSTRUCTION - U1b. No changes were requested.
+
+---
+
+## U1b Code Generation - Result
+**Timestamp**: 2026-12-16T21:11:08Z
+**User Input**: "(No new user input; work under the approved U1b code generation plan.)"
+**AI Response**: "Completed the plan's 9 steps, tests first (19 new tests and 1 updated test failed for the expected reasons before the code was written; the overspend property test passed at once, so the ledger's behavior didn't change). Typecheck and lint pass. The full suite passed 3 of 3 runs, 1,270 tests. Two existing launch tests were updated because a launch now writes a log line. Carried answers 2, 5 and 7 back to NFR-1.1, NFR-4.2, US-32 and the C16 and C17 designs. The hook script's intermittent failure didn't appear but is not fixed; it is U2's first task."
+**Context**: CONSTRUCTION - U1b. PBT-02, 03, 07, 08 and 09 compliant. Security and Resiliency extensions disabled.
+
+---
+
+## U1b Code Review - Approval Prompt
+**Timestamp**: 2026-12-16T21:11:08Z
+**AI Prompt**: "Please review U1b's code changes and construction/u1b/code/code-summary.md. Request changes, or approve and continue to U2."
+**Context**: CONSTRUCTION - U1b Code Generation review gate.
+
+---
+
+## U1b Code Review - Approval
+**Timestamp**: 2026-12-16T21:22:12Z
+**User Input**: "Approve. Move forward to utwo."
+**AI Response**: "Recorded U1b Code Generation as approved, which completes U1b. Starting U2 by reproducing the hook script failure under load. The separate question about committing and pushing was not answered, so nothing was committed."
+**Context**: CONSTRUCTION - U1b closed, U2 started.
+
+---
+
+## U2 Load Test and Handoff
+**Timestamp**: 2026-12-16T21:25:01Z
+**User Input**: "Provide me a handoff prop to clear context and restart."
+**AI Response**: "Reproduced the hook script failure: with 40 busy processes, today's script lost 28 of 40 events. Limits of 100, 125 and 150 ms lost 22 to 29. A trial version using a plain socket lost 1 or 2. Saved the results in plans/u2-load-test-findings.md. U2's design documents, questions and code plan are not drafted yet. Gave the user a handoff prompt."
+**Context**: CONSTRUCTION - U2, before the design drafts. No U2 application code changed. Nothing from 2026-12-16 is committed.
+
+---
+
+## Construction - Status Question
+**Timestamp**: 2026-12-16T23:36:32Z
+**User Input**: "What is still left to be done?"
+**AI Response**: Compared the repository with docs/final-project-requirements.md and listed the remaining units, Build and Test, carry-back, video, README check, push and submission. No design or code changed.
+**Context**: CONSTRUCTION, U2 design not yet drafted
+
+---
+
+## Commit Approval and U2 Start
+**Timestamp**: 2026-12-16T23:37:51Z
+**User Input**: "yes, commit and push, then draft U2"
+**AI Response**: Approved: commit the 2026-12-16 work (U1a, U1b, the U2 findings and their documents, without demo/) and push it to main with the earlier unpushed commit. Then draft U2's questions, design documents and code plan, and stop for review before changing code.
+**Context**: CONSTRUCTION - U2 design drafting
 
 ---

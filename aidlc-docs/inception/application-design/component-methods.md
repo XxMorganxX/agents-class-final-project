@@ -385,6 +385,7 @@ class EventLog {
   logRun(run: AgentRunLog): void;
   logEvent(kind: string, meta: Record<string, string | number | boolean>): void;   // metadata only
   logContent(kind: "prompt" | "model-output" | "student-answer", content: string): void;   // no-op unless debug
+  deletePreviousContent(): Promise<void>;   // once per launch; a failure blocks content for the session
   onWriteFailure(listener: (error: Error) => void): () => void;  // fires once
 }
 ```

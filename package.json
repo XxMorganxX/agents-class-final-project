@@ -1,9 +1,9 @@
 {
   "name": "pi-sidecar",
   "productName": "Pi",
-  "version": "0.0.0-spike",
+  "version": "1.0.0",
   "private": true,
-  "description": "Pi, a learning sidecar that runs beside Claude Code (throwaway spike prototype)",
+  "description": "Pi, a learning sidecar that runs beside Claude Code",
   "type": "module",
   "main": ".vite/build/electron-main.cjs",
   "engines": {

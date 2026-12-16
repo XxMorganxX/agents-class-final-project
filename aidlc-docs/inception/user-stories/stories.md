@@ -375,7 +375,7 @@ Unless a criterion names another sample, the sample is 10 outputs from recorded 
   - [test] Haiku: $0.25 per session.
   - [test] Builder calls: 15 per session.
   - [test] Videos: 3 per session.
-- [test] Cap accounting never goes over a cap and never counts one call twice. This is a property-based test.
+- [test] Cap accounting records the true cost of every call and never counts one call twice. Once a cap is met or passed, no further call starts, so spending can pass a cap only by what calls already running cost above their estimates. This is a property-based test. (Reworded 2026-12-16, U1b Question 2)
 - ⚠ [test] **Given** the Haiku cap is reached, **when** the next trigger arrives, **then** Pi stops intervening and shows a notice once. **End session** and the summary still work, using no more Haiku.
 - [test] Video work uses the student's Claude plan, not Pi's API key.
 
@@ -438,7 +438,8 @@ Unless a criterion names another sample, the sample is 10 outputs from recorded 
 
 **Acceptance criteria**
 - [test] Every agent run logs its trigger, tool calls, the component shown or the reason none was shown, timings and tokens.
-- [test] Full prompts, model outputs and student answers are logged only when the debug setting is on.
+- [test] Full prompts, model outputs and student answers are logged only when the debug setting is on. Pi deletes them at its next launch, and the setting says so. (Added 2026-12-16, U1b Question 5)
+- [test] Every launch is marked in the metadata log with Pi's version, the model provider and whether it is demo mode. (Added 2026-12-16, U1b Question 7)
 - [test] Logs are written to Pi's own app-data folder, never to the student's repo.
 - ⚠ [test] **Given** the log can't be written, **when** a run ends, **then** teaching continues, and the failure is reported once in the window.
 
@@ -454,6 +455,8 @@ Unless a criterion names another sample, the sample is 10 outputs from recorded 
 ---
 
 ## E9: Videos (Optional feature)
+
+> **Not built in this release (2026-12-16).** U7 missed its 2026-12-10 cutoff. US-V1 to US-V3, and the video-only criteria of US-07, US-09, US-27 and US-28, are not applicable (rule in `unit-of-work-story-map.md`).
 
 Video is off by default and isn't needed for the demo (AC-5). These stories don't count toward the 25 to 35 core range.
 

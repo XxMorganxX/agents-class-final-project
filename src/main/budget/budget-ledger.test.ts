@@ -260,6 +260,41 @@ describe("BudgetLedger properties", () => {
     );
   });
 
+  it("whatever calls really cost, spending passes a cap by no more than the overrun of the calls running when the last one started, and nothing starts afterwards (US-27)", () => {
+    // Each step starts a call or ends one; an ended call may cost up to five times its estimate.
+    const stepArb = fc.oneof(
+      fc.record({ op: fc.constant("start" as const), reserve: fc.double({ min: 0, max: 0.05, noNaN: true }), factor: fc.double({ min: 0, max: 5, noNaN: true }) }),
+      fc.record({ op: fc.constant("end" as const), index: fc.nat(10) }),
+    );
+    fc.assert(
+      fc.property(fc.double({ min: 0.01, max: 0.3, noNaN: true }), fc.array(stepArb, { maxLength: 60 }), (limit, steps) => {
+        const ledger = new BudgetLedger({ ...LIMITS, haikuUsd: limit });
+        const cost = (call: { reserved: number; factor: number }) => call.reserved * call.factor;
+        const running: { reservation: Reservation; reserved: number; factor: number }[] = [];
+        let trueCost = 0;
+        let allowedOverrun = 0;
+        for (const step of steps) {
+          if (step.op === "start") {
+            const before = ledger.snapshot();
+            const started = ledger.tryReserve("haikuUsd", step.reserve);
+            if (before.used.haikuUsd >= limit || before.reached.includes("haikuUsd")) expect(started.ok).toBe(false);
+            if (!started.ok) continue;
+            running.push({ reservation: started.value, reserved: step.reserve, factor: step.factor });
+            allowedOverrun = running.reduce((sum, call) => sum + Math.max(0, units("haikuUsd", cost(call)) - units("haikuUsd", call.reserved)), 0);
+          } else {
+            const [call] = running.splice(step.index, 1);
+            if (call === undefined) continue;
+            ledger.settle(call.reservation, cost(call));
+            trueCost += units("haikuUsd", cost(call));
+          }
+          const used = units("haikuUsd", ledger.snapshot().used.haikuUsd);
+          expect(used).toBe(trueCost);
+          expect(used).toBeLessThanOrEqual(units("haikuUsd", limit) + allowedOverrun);
+        }
+      }),
+    );
+  });
+
   it("a settle or release after settle or release changes nothing", () => {
     fc.assert(
       fc.property(limitsArb, fc.array(opArb, { maxLength: 40 }), fc.array(fc.tuple(fc.nat(40), fc.boolean()), { maxLength: 10 }), (limits, ops, repeats) => {

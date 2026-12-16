@@ -35,7 +35,7 @@ Pi is one Electron desktop app running beside Claude Code on the same laptop:
 | Runtime | Node.js 24 LTS (at least 22.19, which the pi SDK requires) | Required by the pi SDK. |
 | Package manager | npm with a committed `package-lock.json`. Run `npm ci --ignore-scripts`. | Matches how the pi harness is pinned elsewhere. Lifecycle scripts stay off. |
 | Agent harness | [`@earendil-works/pi-coding-agent`](https://www.npmjs.com/package/@earendil-works/pi-coding-agent) 1.4.0 (pinned) SDK | Gives Pi its agent loop, sessions, model runtime and custom tools (`pi.registerTool`). |
-| Model (Pi) | Claude Haiku 5.5 (`claude-haiku-5-5`) through pi's `anthropic` provider | Cheap and fast enough for question generation and grading. Swappable through pi's model runtime. |
+| Model (Pi) | Claude Haiku 5.5 (`claude-haiku-5-5`) through pi's `anthropic` provider | Cheap and fast enough for question generation and grading. Swappable through pi's model runtime. OpenAI `gpt-6-luna` is a supported alternative, chosen with `PI_MODEL_PROVIDER` in `.env`. |
 | Model (escalation) | Claude Code headless (`claude -p`), using the model on the student's Claude Code login | Hard reasoning goes to the Builder, as the founding idea requires (§5, §8). |
 | Desktop app | Electron (latest stable at project start, pinned exactly) with Electron Forge and its Vite plugin | Gives a dedicated chat window built for learning, with native video playback. Forge is Electron's official build tool. |
 | Hook server | Fastify 5, inside the Electron main process | Claude Code hooks need an HTTP endpoint. Fastify gives typed routes with schema validation. |
@@ -73,6 +73,8 @@ Pi runs **locally only**. Nothing is hosted.
 - A demo laptop needs Node, Claude Code logged in, an `ANTHROPIC_API_KEY`, and, for videos, the video engine prerequisites in §4.
 
 ## 4. Video engine integration
+
+> **Not built in this release (2026-12-16).** This section describes the planned design.
 
 Video generation is an **optional feature, off by default**. The student turns it on with a toggle in the Pi window's settings, and it can be switched off at any time. When it's off, or when the engine isn't available, Pi gives a text or diagram explanation instead. The setting's default lives in `config.ts` (`VIDEO_ENABLED_BY_DEFAULT = false`).
 

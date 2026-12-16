@@ -5,7 +5,8 @@
  * - Metadata only: `logEvent` keeps string, finite-number and boolean values, and cuts long strings,
  *   so a stray prompt or answer can't fill the metadata log. `logRun` copies only the run fields.
  * - Content (prompts, model output, student answers) goes through `logContent`, a no-op unless the
- *   debug setting is on at the moment of the call.
+ *   debug setting is on at the moment of the call. `deletePreviousContent` removes the last launch's
+ *   content, so the student's answers never build up (LOG-5). The metadata log is kept (LOG-4).
  * - The log methods never throw and never block teaching: lines are appended in order through one
  *   write queue. The first write failure is reported once through `onWriteFailure`; later lines are
  *   still attempted, so logging resumes when the disk recovers.
@@ -50,6 +51,8 @@ export class EventLog {
   private readonly maxString: number;
   private queue: Promise<void> = Promise.resolve();
   private dirReady = false;
+  /** The last launch's content is still on disk, so none is added to it this session (LOG-6). */
+  private contentBlocked = false;
   private failure: Error | undefined;
   private readonly failureListeners = new Set<(error: Error) => void>();
   private readonly told = new WeakSet<(error: Error) => void>();
@@ -96,6 +99,24 @@ export class EventLog {
   }
 
   /**
+   * Deletes the debug file; called once per launch. It goes through the write queue, so content logged
+   * after this call is written after the deletion. If the file can't be deleted, the failure is
+   * reported like a failed write and no content is written this session. Never rejects.
+   */
+  deletePreviousContent(): Promise<void> {
+    this.queue = this.queue.then(async () => {
+      try {
+        await this.deps.fs.remove(this.debugFilePath);
+      } catch (cause) {
+        this.contentBlocked = true;
+        this.logEvent("debug-log-not-deleted");
+        this.fail(cause);
+      }
+    });
+    return this.queue;
+  }
+
+  /**
    * Fires once, for the first write failure. A listener added after that failure is told once, too,
    * so the window can show it whenever it subscribes. Returns an unsubscribe function.
    */
@@ -116,6 +137,7 @@ export class EventLog {
   }
 
   private async append(file: string, line: string): Promise<void> {
+    if (file === this.debugFilePath && this.contentBlocked) return;
     try {
       if (!this.dirReady) {
         await this.deps.fs.mkdir(this.deps.dir);
