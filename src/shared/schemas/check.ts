@@ -24,6 +24,8 @@ export function check<S extends TSchema>(schema: S, value: unknown): Result<Stat
   }
 }
 
+const NOT_ALLOWED = "is not an allowed property";
+
 interface RawError {
   readonly keyword: string;
   readonly instancePath: string;
@@ -41,8 +43,18 @@ function toSchemaErrors(error: RawError): SchemaError[] {
   }
   // TypeBox reports each unknown key on its own (keyword "boolean"), plus one summary; keep only the former.
   if (error.keyword === "additionalProperties") return [];
-  if (error.keyword === "boolean") return [{ path: at, message: "is not an allowed property" }];
+  if (error.keyword === "boolean") return [{ path: at, message: NOT_ALLOWED }];
   return [{ path: at, message: error.message }];
+}
+
+/**
+ * Which field to name when a rejected message is logged (CHK-3). Only the field, never its value, and
+ * never an unknown field's name: the sender chose that name, so it could hold a student's words.
+ */
+export function firstFailingField(problems: readonly SchemaError[]): string {
+  const first = problems[0];
+  if (first === undefined || first.path === "") return "(whole message)";
+  return first.message === NOT_ALLOWED ? "(unknown field)" : first.path;
 }
 
 export function pointerToPath(pointer: string): string {

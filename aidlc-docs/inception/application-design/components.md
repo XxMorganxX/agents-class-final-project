@@ -258,7 +258,7 @@ test/
 - **Purpose:** session caps (NFR-1).
 - **Responsibilities:**
   - Track Haiku dollars, Builder calls and videos against the config caps.
-  - Reserve before spending and settle after, so the ledger never goes over a cap and never counts one call twice. The accounting is pure so it can be property-tested.
+  - Reserve before spending and settle after, so no call starts once a cap is met or passed, true costs are recorded, and no call is counted twice. The accounting is pure so it can be property-tested.
   - Announce once when a cap is reached.
 - **Interface:** `tryReserve()`, `settle()`, `release()`, `snapshot()`, `onCapReached()`.
 - **Stories:** US-27, US-24, US-V3.
@@ -267,7 +267,7 @@ test/
 - **Purpose:** metadata logs, and full content only in debug mode (NFR-4).
 - **Responsibilities:**
   - Append JSONL to Pi's app-data folder: run records (trigger, tool calls, outcome, timings, tokens), rejections, drops, cap events.
-  - Write prompts, model outputs and student answers only when the debug setting is on.
+  - Write prompts, model outputs and student answers only when the debug setting is on, and delete them at the next launch.
   - A write failure never stops teaching; it is reported once (US-32).
 - **Interface:** `logRun()`, `logEvent()`, `logContent()`, `onWriteFailure()`.
 - **Stories:** US-32, US-11.

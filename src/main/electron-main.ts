@@ -29,6 +29,7 @@ function main(): void {
   // `.env` lives in its app-data folder (~/Library/Application Support/Pi/.env).
   const pi = createApp({
     appDataDir: app.getPath("userData"),
+    version: app.getVersion(),
     appRoot: app.getAppPath(),
     ...(app.isPackaged ? { envDir: app.getPath("userData") } : {}),
   });

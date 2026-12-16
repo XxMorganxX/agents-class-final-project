@@ -4,7 +4,7 @@
 - **Project Name**: Anti-Vibe Coding (Pi, the learning sidecar)
 - **Project Type**: Greenfield at Inception; existing prototype used as the codebase for this final-project task
 - **Start Date**: 2026-11-19T18:01:04Z
-- **Current Stage**: CONSTRUCTION - bounded task merged after local and GitHub CI passed. Operations and full-project release readiness have not been assessed.
+- **Current Stage**: CONSTRUCTION - U2. The hook script failure is reproduced (`construction/plans/u2-load-test-findings.md`). Next: draft U2's questions, three design stages and code plan, then stop for the team's review. No U2 code changed. Operations not started.
 - **AI-DLC Version**: v1.0.1
 - **Input Documents**: `docs/founding-idea.md` (vision), `docs/technical-environment.md` (technical environment)
 
@@ -39,6 +39,9 @@
 - **PBT enforcement mode:** Partial. PBT-02, PBT-03, PBT-07, PBT-08 and PBT-09 are blocking; all other PBT rules are advisory. Full rules file loaded.
 - **Security Baseline / Resiliency Baseline:** opted out; full rules files not loaded. Skips are logged in audit.md.
 
+## Construction Starting Point
+Construction starts from the existing prototype (built 2026-11-29, see the "Spike Build" entries in `audit.md`). Each unit's design is reviewed and approved by the team, and the code is checked against it and changed where they differ. Plan: `construction/plans/construction-plan.md`.
+
 ## Execution Plan Summary
 - **Original Plan**: `inception/plans/execution-plan.md` (approved 2026-11-24; Inception complete)
 - **Current Task Plan**: `inception/plans/task-2026-12-06-execution-plan.md` (initial scope approved 2026-12-07; CI/hook additions were pragmatically selected and the user subsequently requested merging the PR containing them)
@@ -65,6 +68,22 @@
 - [ ] Infrastructure Design - SKIP (local-only app; no infrastructure change)
 - [x] Code Generation - implemented and verified for U1a / C2 and U2 / C6; CI and hook deadline additions began as pragmatic fallbacks, and the user subsequently explicitly requested merging the PR containing them
 - [x] Build and Test - first GitHub CI run exposed a flaky oversized-body test; the fixture was stabilized, and the focused test, typecheck, lint, full 1,243-test suite, and GitHub Actions run 47741141432 all passed
+
+The checkboxes above are for the bounded task of 2026-12-07 only. Progress for the full units:
+
+| Unit | Functional Design | NFR Requirements | NFR Design | Code Generation |
+|---|---|---|---|---|
+| U1a | Approved 2026-12-16 | Approved 2026-12-16 | Approved 2026-12-16 | Approved 2026-12-16 |
+| U1b | Approved 2026-12-16 | Approved 2026-12-16 | Approved 2026-12-16 | Approved 2026-12-16 |
+| U2 | In progress | In progress | In progress | Not started |
+| U4 | Not started | Not started | Not started | Not started |
+| U3 | Not started | Not started | Not started | Not started |
+| U5 | Not started | Not started | Not started | Not started |
+| U6 | Not started | Not started | Not started | Not started |
+| U7 (optional) | Dropped (cutoff 2026-12-10 passed) | | | |
+
+- [ ] Build and Test (whole product)
+- [ ] Changes carried back to the Inception documents, vision, technical environment and README
 
 ### Final Project Task Progress (2026-12-07)
 - [x] Requirements Analysis approved; `inception/requirements/task-2026-12-06-bounded-prediction-result.md`

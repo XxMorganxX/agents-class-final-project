@@ -42,6 +42,10 @@ The team changed these points during Requirements Analysis. The founding idea do
 | tech-env §5 recorded hook fixtures | Kept for automated tests. No replay mode for the demo | Q35 |
 | NFR-5.3 (this document): token put in the hook command | Token in a `0600` runtime file that Pi rewrites at each launch; the hook script reads it. Hook entries stay the same between sessions (helps FR-1.7 and AC-6) | Application Design Q11 and clarification 1, 2026-11-25 |
 | AC-5 (this document): "turning videos on shows what is missing" always required | Required only if the optional video unit (U7) is built. The first half of AC-5 (the demo runs without the video runner) is always required | Units Generation Clarification Question 6, 2026-11-25 |
+| FR-0.1 (this document): Claude Haiku 5.5 as the only model | Haiku 5.5 by default, with OpenAI `gpt-6-luna` as a supported alternative | U1a Functional Design Question 3, 2026-12-16 |
+| FR-7 (this document): optional videos | Not built in this release | U1a Functional Design Question 2, 2026-12-16 |
+| NFR-1.1 (this document): a fixed $0.25 cap | The cap stops new calls. Calls already running are charged at their true cost | U1b Question 2, 2026-12-16 |
+| NFR-4.2 (this document): no rule for how long debug content is kept | Deleted at the next launch | U1b Question 5, 2026-12-16 |
 
 The README's scope section was updated on 2026-11-23 to match these changes. `founding-idea.md` is unchanged.
 
@@ -57,7 +61,7 @@ The README's scope section was updated on 2026-11-23 to match these changes. `fo
 
 ### FR-0 Pi, the teaching assistant agent (team direction, 2026-11-20)
 
-- **FR-0.1** Pi is a teaching assistant agent built on the pi agent harness (`@earendil-works/pi-coding-agent`), with Claude Haiku 5.5 as its model. The agent decides what to teach, when, and with which lesson component. Fixed rules handle grading labels, caps and the session record.
+- **FR-0.1** Pi is a teaching assistant agent built on the pi agent harness (`@earendil-works/pi-coding-agent`), with Claude Haiku 5.5 as its default model. OpenAI `gpt-6-luna` is a supported alternative, chosen in `.env` (U1a Functional Design Question 3, 2026-12-16). The agent decides what to teach, when, and with which lesson component. Fixed rules handle grading labels, caps and the session record.
 - **FR-0.2** Things that start an agent run:
   - a hook event: a file edit, the end of Claude's turn, or a new prompt from the student
   - the student's response to a component
@@ -170,6 +174,8 @@ The README's scope section was updated on 2026-11-23 to match these changes. `fo
 
 ### FR-7 Optional video generation (team direction 3)
 
+> **Dropped from this release (2026-12-16).** The video unit (U7) missed its 2026-12-10 cutoff, so FR-7 isn't built and video-only criteria are not applicable (U1a Functional Design Question 2).
+
 - **FR-7.1** Video is off by default, and the student turns it on in the Pi window's settings. Pi works fully with videos off, or without the runner installed. (Q8, tech-env §4)
 - **FR-7.2** Before turning videos on, Pi checks that everything it needs is present:
   - macOS with a Metal GPU
@@ -199,7 +205,7 @@ The README's scope section was updated on 2026-11-23 to match these changes. `fo
 ## 6. Non-functional requirements
 
 ### NFR-1 Cost
-- **NFR-1.1** Haiku spending is capped at $0.25 per session, about 25 to 50 exercises. Pi stops intervening when it reaches the cap. (Q24)
+- **NFR-1.1** Haiku spending is capped at $0.25 per session, about 25 to 50 exercises. Pi stops intervening when it reaches the cap. Calls already running are charged at their true cost, so the total can end slightly above the cap (U1b Question 2, 2026-12-16). (Q24)
 - **NFR-1.2** At most 15 Builder calls per session. In the MVP these are used for answer-key checks. (Q25)
 - **NFR-1.3** At most 3 videos per session (FR-7.5). Video work uses the student's Claude plan, not Pi's API key.
 - **NFR-1.4** All caps live in one config file.
@@ -215,7 +221,7 @@ The README's scope section was updated on 2026-11-23 to match these changes. `fo
 
 ### NFR-4 Privacy and logging (Q28)
 - **NFR-4.1** Pi always logs metadata: event types, timings, token counts and errors.
-- **NFR-4.2** Full prompts, model outputs and student answers are logged only when a debug setting is on.
+- **NFR-4.2** Full prompts, model outputs and student answers are logged only when a debug setting is on. Pi deletes that debug file at its next launch (U1b Question 5, 2026-12-16).
 - **NFR-4.3** Logs and learning data are stored in Pi's own app-data folder, never in the student's repo. Pi sends a model only the code snippets and answers it needs.
 
 ### NFR-5 Security (Q30: Security extension off; tech-env §7 controls kept as requirements)

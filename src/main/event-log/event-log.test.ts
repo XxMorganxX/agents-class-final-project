@@ -1,6 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { FakeClock, InMemoryFileSystem } from "../../../test/fakes";
+import { arbText } from "../../../test/support/arbitraries";
 import { CONFIG } from "../../shared/config";
 import { EventLog, type AgentRunLog } from "./event-log";
 
@@ -225,5 +226,77 @@ describe("EventLog write failures (US-32)", () => {
     log.logContent("prompt", "p");
     await log.flush();
     expect(reported).toHaveLength(1);
+  });
+});
+
+describe("EventLog.deletePreviousContent (LOG-5, LOG-6)", () => {
+  async function secondLaunch(debug = true) {
+    const first = setup(true);
+    first.log.logContent("student-answer", "an old answer");
+    first.log.logEvent("old-event");
+    await first.log.flush();
+    const log = new EventLog({ dir: DIR, debug: () => debug, fs: first.fs, clock: first.clock });
+    const text = async (file: string) => {
+      await log.flush();
+      return (await first.fs.stat(file)) === undefined ? "" : first.fs.readText(file);
+    };
+    return { fs: first.fs, log, text };
+  }
+
+  it("deletes the last launch's content and leaves the metadata log alone", async () => {
+    const { fs, log, text } = await secondLaunch(false);
+    await log.deletePreviousContent();
+    expect(await fs.stat(DEBUG_FILE)).toBeUndefined();
+    expect(await text(META_FILE)).toMatch(/old-event/);
+  });
+
+  it("keeps content written after the deletion was asked for", async () => {
+    const { log, text } = await secondLaunch();
+    const deleted = log.deletePreviousContent();
+    log.logContent("student-answer", "a new answer");
+    await deleted;
+    expect(await text(DEBUG_FILE)).toMatch(/a new answer/);
+    expect(await text(DEBUG_FILE)).not.toMatch(/an old answer/);
+  });
+
+  it("is fine when there is nothing to delete", async () => {
+    const { log, read } = setup(true);
+    const reported: Error[] = [];
+    log.onWriteFailure((e) => reported.push(e));
+    await log.deletePreviousContent();
+    log.logContent("prompt", "p");
+    expect(await read(DEBUG_FILE)).toHaveLength(1);
+    expect(reported).toEqual([]);
+  });
+
+  it("when the file can't be deleted: never throws, reports it once, writes no content that session, and keeps the metadata log going", async () => {
+    const { fs, log, text } = await secondLaunch();
+    const reported: Error[] = [];
+    log.onWriteFailure((e) => reported.push(e));
+    fs.failNext("remove", "EPERM");
+    const deleted = log.deletePreviousContent();
+    log.logContent("student-answer", "asked for before the failure was known");
+    await expect(deleted).resolves.toBeUndefined();
+    log.logContent("student-answer", "asked for afterwards");
+    log.logEvent("still-logging");
+    expect(await text(DEBUG_FILE)).not.toMatch(/asked for/);
+    expect(await text(META_FILE)).toMatch(/debug-log-not-deleted/);
+    expect(await text(META_FILE)).toMatch(/still-logging/);
+    expect(reported).toHaveLength(1);
+  });
+
+  it("after a launch, nothing written to the debug file earlier remains, whatever it held", async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.array(arbText, { maxLength: 6 }), fc.array(arbText, { maxLength: 6 }), async (before, after) => {
+        const first = setup(true);
+        for (const content of before) first.log.logContent("student-answer", content);
+        await first.log.flush();
+        const log = new EventLog({ dir: DIR, debug: () => true, fs: first.fs, clock: first.clock });
+        await log.deletePreviousContent();
+        for (const content of after) log.logContent("student-answer", content);
+        await log.flush();
+        expect((await first.read(DEBUG_FILE)).map((line) => line.content)).toEqual(after);
+      }),
+    );
   });
 });

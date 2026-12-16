@@ -3,13 +3,13 @@
  * videos, with reserve-before-spend accounting.
  *
  * - `tryReserve` fails exactly when settled use + pending reservations + the amount would exceed the
- *   cap, or the cap was already reached. So when every call costs at most what it reserved, the
- *   ledger never goes over a cap, and nothing more is spent on a cap once it has been announced.
+ *   cap, or the cap was already reached. So no call starts once a cap is met, passed or announced, and
+ *   spending can pass a cap only by what calls already running cost above their reservations (BUD-3).
  * - `settle` charges the actual amount; `release` frees a reservation whose call never happened. A
  *   reservation the ledger didn't issue, or one already settled or released, is ignored, so one call
  *   is never counted twice. The ledger keeps its own copy of each pending amount.
- * - An actual cost above its reservation is still recorded (the money was spent), and the cap then
- *   counts as reached.
+ * - An actual cost above its reservation is still recorded, because the money was spent (BUD-2). If
+ *   that meets or passes the cap, the cap counts as reached.
  * - `onCapReached` fires once per cap: the first time a reservation is refused, or when settled use
  *   reaches the cap.
  *

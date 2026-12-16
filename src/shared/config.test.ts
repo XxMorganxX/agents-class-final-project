@@ -95,6 +95,10 @@ describe("CONFIG", () => {
     expect(CONFIG.prompts.toolShowComponent).toMatch(/correctIndex is 0-based/);
   });
 
+  it("tells the student when the debug log is deleted (LOG-8)", () => {
+    expect(CONFIG.windowText.debugHelp).toMatch(/deletes that log the next time it starts/);
+  });
+
   it("holds the event log's file names and keeps debug content off by default (US-32)", () => {
     expect(CONFIG.eventLog).toMatchObject({ fileName: "events.jsonl", debugFileName: "debug-content.jsonl", debugByDefault: false });
     expect(CONFIG.eventLog.fileName).not.toBe(CONFIG.eventLog.debugFileName);
@@ -130,6 +134,28 @@ describe("CONFIG", () => {
 describe("validateConfig", () => {
   it("rejects a negative cap and names it", () => {
     expect(problemPaths(withChange((c) => (c.caps.haikuUsd = -1)))).toContain("caps.haikuUsd");
+  });
+
+  it("names every invalid setting, not only the first (US-33)", () => {
+    const paths = problemPaths(withChange((c) => {
+      c.caps.haikuUsd = -1;
+      c.agent.stepLimit = 0;
+    }));
+    expect(paths).toEqual(expect.arrayContaining(["caps.haikuUsd", "agent.stepLimit"]));
+  });
+
+  it("names every broken rule between settings, not only the first (US-33)", () => {
+    const paths = problemPaths(withChange((c) => {
+      c.recovery.maxRetests = 2;
+      c.window.minWidth = c.window.width + 1;
+    }));
+    expect(paths).toEqual(expect.arrayContaining(["recovery.maxRetests", "window.minWidth"]));
+  });
+
+  it("uses no provider's name in text the student sees about spending or failures, because either may be running", () => {
+    const { modelUnavailable, haikuCapReached, capIdleBody } = CONFIG.windowText;
+    const { missing, fixHint } = CONFIG.setupText.keyCapReached;
+    for (const text of [modelUnavailable, haikuCapReached, capIdleBody, missing, fixHint]) expect(text).not.toMatch(/haiku|openai/i);
   });
 
   it("rejects a step limit of zero and names it", () => {

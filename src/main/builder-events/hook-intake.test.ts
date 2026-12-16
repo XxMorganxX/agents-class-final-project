@@ -89,6 +89,16 @@ describe("HookIntake", () => {
     expect(await intake.accept("not an object")).toEqual({ kind: "ignored", reason: "invalid-payload" });
   });
 
+  it("logs which field of a rejected event failed, and nothing the sender wrote (EVT-7, EVT-8)", async () => {
+    const { intake, lines } = setup();
+    await intake.accept({ session_id: "s1", cwd: FIXTURE_REPO_ROOT, hook_event_name: "UserPromptSubmit", prompt: 42 });
+    await intake.accept({ session_id: "s1", cwd: FIXTURE_REPO_ROOT, hook_event_name: "my private words" });
+    const [badPrompt, unknownEvent] = await lines();
+    expect(badPrompt).toMatchObject({ kind: "hook-ignored", reason: "invalid-payload", hookEvent: "UserPromptSubmit", field: "prompt" });
+    expect(unknownEvent).toMatchObject({ kind: "hook-ignored", reason: "invalid-payload", hookEvent: "unknown", field: "hook_event_name" });
+    expect(JSON.stringify(unknownEvent)).not.toMatch(/private/);
+  });
+
   it("matches the repo through symlinks (macOS /tmp is /private/tmp)", async () => {
     const fs = new InMemoryFileSystem({ "/private/tmp/chat/add.js": "x" });
     fs.symlink("/private/tmp", "/tmp");

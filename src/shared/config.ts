@@ -74,7 +74,7 @@ const CspDirectives = Type.Record(Type.String({ pattern: "^[a-z-]+$" }), Type.Ar
 
 export const PiConfigSchema = Section({
   /**
-   * Pi's own model calls (C12). Spike (spike/openai): two providers, chosen in `.env` by
+   * Pi's own model calls (C12). Two supported providers (MOD-1), chosen in `.env` by
    * `providerEnvVar`; left empty, the first provider listed here whose key is set. Both models cost
    * the same per token in pi's catalog, so `caps.haikuUsd` means the same on either.
    */
@@ -581,7 +581,7 @@ export const PiConfigSchema = Section({
 });
 
 export type PiConfig = Static<typeof PiConfigSchema>;
-/** A provider Pi can run its own model calls on (spike/openai). */
+/** A provider Pi can run its own model calls on (MOD-1). */
 export type ModelProvider = keyof PiConfig["model"]["providers"];
 
 export interface ConfigProblem {
@@ -809,8 +809,8 @@ const VALUES: PiConfig = {
     idleBody: "Keep building. When Claude changes your code or finishes a turn, Pi picks one thing worth learning and shows it here.",
     preparing: "Preparing a card…",
     preparingShort: "Preparing…",
-    modelUnavailable: "Pi can't reach Haiku right now. Your answers are kept, and Pi tries again on the next change.",
-    haikuCapReached: "This session's Haiku budget is used up, so Pi has stopped teaching. End session and your summary still work.",
+    modelUnavailable: "Pi can't reach its model right now. Your answers are kept, and Pi tries again on the next change.",
+    haikuCapReached: "This session's model budget is used up, so Pi has stopped teaching. End session and your summary still work.",
     builderCapReached: "Pi has used this session's Claude Code checks, so it asks only questions it can confirm from the code.",
     logWriteFailed: "Pi couldn't write its log file. Teaching goes on without it.",
     wrappingUpHeading: "Wrapping up the session",
@@ -819,9 +819,9 @@ const VALUES: PiConfig = {
     finishedBody: "Your summary is in Earlier cards. Close Pi when you're ready.",
     setupHeading: "Set up Pi",
     setupIntro: "Pi checks four things before it starts teaching. Fix anything that fails, then continue.",
-    debugHelp: "Also writes prompts, model output and your answers to a separate log on this machine, for debugging. Off by default.",
+    debugHelp: "Also writes prompts, model output and your answers to a separate log on this machine, for debugging. Pi deletes that log the next time it starts. Off by default.",
     capIdleHeading: "Pi has stopped teaching for this session.",
-    capIdleBody: "This session's Haiku budget is used up. End session to see your summary; it needs no more model calls.",
+    capIdleBody: "This session's model budget is used up. End session to see your summary; it needs no more model calls.",
     cardFailedHeading: "Pi couldn't show this card.",
     cardFailedBody: "Something went wrong while drawing it. Your other cards are fine. Move on to the next one.",
   },
@@ -867,7 +867,7 @@ const VALUES: PiConfig = {
     keyMissing: { missing: "an API key", fixHint: "Copy .env.example to .env, put an Anthropic key after ANTHROPIC_API_KEY= or an OpenAI key after OPENAI_API_KEY=, then restart Pi." },
     keyRejected: { missing: "a working API key", fixHint: "The model provider refused the key in .env. Check it was copied whole, save .env, then restart Pi." },
     keyUnreachable: { missing: "a connection to the model provider", fixHint: "Pi couldn't reach the model provider to check the key. Check your internet connection, then retry." },
-    keyCapReached: { missing: "Haiku budget for this session", fixHint: "This session's Haiku limit is used up. Restart Pi to check the key." },
+    keyCapReached: { missing: "model budget for this session", fixHint: "This session's model spending limit is used up. Restart Pi to check the key." },
     stepCrashed: { missing: "an answer from this check", fixHint: "Something went wrong while Pi ran this check. Retry; if it keeps failing, restart Pi." },
   },
   eventLog: { fileName: "events.jsonl", debugFileName: "debug-content.jsonl", debugByDefault: false, maxMetaStringChars: 200 },

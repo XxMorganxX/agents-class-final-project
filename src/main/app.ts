@@ -9,7 +9,8 @@
  *
  * U1b adds the shared core (`App.core`): the component registry (C3), the budget ledger (C16), the
  * event log (C17) and the hook intake (C8). It is built in start(), after the config is validated,
- * so nothing is built from an unchecked value.
+ * so nothing is built from an unchecked value. Each launch first logs `pi-started` and deletes the last
+ * launch's debug content.
  *
  * U4 registers the eight core lesson component types (C4) in the registry, graded with that same
  * validated config. The window registers the matching cards (`components/core-cards.ts`, U6).
@@ -101,6 +102,8 @@ export interface AppOverrides {
   hookServerPort?: number | "off";
   /** Demo mode (D-2). Defaults to `PI_FAKE_MODEL=1` in the environment. */
   demoMode?: boolean;
+  /** Pi's own version, for the log's `pi-started` line (LOG-7). */
+  version?: string;
   /** The app's root folder, where `resources/demo-repo` lives. Defaults to the working directory. */
   appRoot?: string;
   /** The folder holding `.env`. Defaults to appRoot; the installed Mac app passes its app-data folder. */
@@ -229,6 +232,10 @@ export function createApp(overrides: AppOverrides = {}): App {
     const log = new EventLog({ dir: appDataDir, debug: () => settings.debug, fs, clock, config });
     ledger.onCapReached((cap) => log.logEvent("cap-reached", { cap }));
     const demoMode = overrides.demoMode ?? isDemoMode(process.env, config);
+    // First line of every launch, so sessions can be told apart and demo runs left out (LOG-7).
+    log.logEvent("pi-started", { version: overrides.version ?? "unknown", provider: demoMode ? "none" : (env?.provider ?? "unknown"), demo: demoMode });
+    // Before anything can log content: the last launch's debug content goes (LOG-5).
+    await log.deletePreviousContent();
     const demoRepo = demoMode ? demoRepoRoot(appRoot, config) : undefined;
     // Late-bound: setup is built after the tutor, and its chosen repo can change at any time (US-03).
     const late: { setup?: SetupChecksPort } = {};

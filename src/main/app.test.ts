@@ -76,11 +76,13 @@ describe("createApp", () => {
     expect(options.spawns.calls).toEqual([]);
   });
 
-  it("creates Pi's app-data folder on start and writes nothing else", async () => {
+  it("creates Pi's app-data folder on start and writes only its log", async () => {
     const options = fakes();
-    await createApp(options).start();
+    const app = createApp(options);
+    await app.start();
+    await app.core.log.flush();
     expect(await options.fs.stat("/appdata/Pi")).toMatchObject({ kind: "directory" });
-    expect(options.fs.writes.map((w) => w.path)).toEqual(["/appdata/Pi"]);
+    expect([...new Set(options.fs.writes.map((w) => w.path))]).toEqual(["/appdata/Pi", `/appdata/Pi/${CONFIG.eventLog.fileName}`]);
   });
 
   it("reports an app-data folder it can't create instead of crashing", async () => {
@@ -93,8 +95,11 @@ describe("createApp", () => {
     const options = fakes();
     const app = createApp(options);
     await app.start();
+    await app.core.log.flush();
+    const writes = options.fs.writes.length;
     expect(await app.start()).toEqual({ ok: true, value: undefined });
-    expect(options.fs.writes).toHaveLength(1);
+    await app.core.log.flush();
+    expect(options.fs.writes).toHaveLength(writes);
   });
 
   it("can be stopped before it starts, and stopped twice", async () => {
@@ -195,6 +200,35 @@ describe("createApp shared core (U1b wiring)", () => {
     app.core.log.logEvent("before-stop", {});
     await app.stop();
     expect(await options.fs.readText(`/appdata/Pi/${CONFIG.eventLog.fileName}`)).toMatch(/before-stop/);
+  });
+
+  it("starts each launch's log with Pi's version, the provider and whether it is demo mode (LOG-7)", async () => {
+    const { lines } = await started({ version: "1.0.0", apiKey: "test-key" });
+    expect((await lines())[0]).toMatchObject({ kind: "pi-started", version: "1.0.0", provider: "anthropic", demo: false });
+  });
+
+  it("marks a demo launch, so it can be left out when measuring Pi (LOG-7)", async () => {
+    const { lines } = await started({ version: "1.0.0", demoMode: true });
+    expect((await lines())[0]).toMatchObject({ kind: "pi-started", provider: "none", demo: true });
+  });
+
+  it("deletes the last launch's debug content, even with debug off (LOG-5)", async () => {
+    const options = fakes();
+    const debugFile = `/appdata/Pi/${CONFIG.eventLog.debugFileName}`;
+    await options.fs.mkdir("/appdata/Pi");
+    await options.fs.writeFile(debugFile, "an old answer");
+    expect((await createApp(options).start()).ok).toBe(true);
+    expect(await options.fs.stat(debugFile)).toBeUndefined();
+  });
+
+  it("still starts when the old debug content can't be deleted (LOG-6)", async () => {
+    const options = fakes();
+    options.fs.failNext("remove", "EPERM");
+    const app = createApp(options);
+    expect((await app.start()).ok).toBe(true);
+    const reported: Error[] = [];
+    app.core.log.onWriteFailure((error) => reported.push(error));
+    expect(reported).toHaveLength(1);
   });
 
   it("keeps debug content off by default", async () => {
