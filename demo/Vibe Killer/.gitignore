@@ -1,0 +1,4 @@
+# Each reviewer keeps a local queue. Share the finished batch explicitly.
+/Edit prompts.json
+/Edit prompts.json.tmp
+.DS_Store

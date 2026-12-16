@@ -1,0 +1,453 @@
+1
+00:00:00,500 --> 00:00:03,711
+You’re a student. You ask a coding
+agent to build a chat app.
+
+2
+00:00:03,894 --> 00:00:07,775
+Minutes later, Alice sends a message.
+Bob gets it. The test passes.
+
+3
+00:00:08,347 --> 00:00:10,158
+Then Bob opens a second tab.
+
+4
+00:00:10,341 --> 00:00:13,518
+If he closes the first one,
+will the other still get messages?
+
+5
+00:00:14,313 --> 00:00:16,935
+You built the app,
+but the agent made the decisions.
+
+6
+00:00:17,119 --> 00:00:18,998
+It chose how to store connections,
+
+7
+00:00:18,998 --> 00:00:21,839
+where to send messages,
+and when to disconnect someone.
+
+8
+00:00:22,613 --> 00:00:24,881
+Vibe coding can let new developers skip
+
+9
+00:00:24,881 --> 00:00:27,494
+the practice that builds
+engineering judgment.
+
+10
+00:00:27,677 --> 00:00:31,419
+If those messages are urgent alerts,
+knowing who gets them matters.
+
+11
+00:00:32,047 --> 00:00:36,086
+We built Vibe Killer to help vibe
+coders become agentic engineers.
+
+12
+00:00:36,270 --> 00:00:38,939
+You keep building with AI,
+and you learn to predict,
+
+13
+00:00:38,939 --> 00:00:40,975
+explain, and challenge what it builds.
+
+14
+00:00:41,747 --> 00:00:44,007
+Claude Code builds and tests the project.
+
+15
+00:00:44,190 --> 00:00:47,003
+Alongside it,
+Vibe Killer runs a second agent,
+
+16
+00:00:47,003 --> 00:00:49,496
+a tutor, built on the Pi coding harness.
+
+17
+00:00:50,280 --> 00:00:52,822
+They use a custom agent-to-agent protocol.
+
+18
+00:00:53,006 --> 00:00:57,052
+Claude Code hooks report the prompt,
+tool activity, and the end of a turn.
+
+19
+00:00:57,680 --> 00:01:00,058
+The tutor has its own tools to find files,
+
+20
+00:01:00,058 --> 00:01:02,145
+search them, and read changed lines.
+
+21
+00:01:02,328 --> 00:01:03,877
+It can’t edit the project.
+
+22
+00:01:04,480 --> 00:01:07,185
+Suppose the tutor thinks
+Bob gets two copies.
+
+23
+00:01:07,185 --> 00:01:11,295
+The ask builder tool sends that answer
+to a read-only Claude Code check.
+
+24
+00:01:11,478 --> 00:01:14,804
+Agreement produces a receipt tied
+to that question and answer.
+
+25
+00:01:15,580 --> 00:01:19,066
+The tutor shows its questions
+in Vibe Killer’s desktop window.
+
+26
+00:01:19,249 --> 00:01:21,679
+Watch both agents in this
+scripted chat demo.
+
+27
+00:01:22,280 --> 00:01:24,206
+First, we’ll connect the project.
+
+28
+00:01:24,389 --> 00:01:26,156
+Then we’ll predict what the code does,
+
+29
+00:01:26,339 --> 00:01:27,649
+explain why it works,
+
+30
+00:01:27,832 --> 00:01:29,811
+apply that reasoning to a new problem,
+
+31
+00:01:29,995 --> 00:01:31,379
+and review what we learned.
+
+32
+00:01:31,980 --> 00:01:34,228
+How does the tutor follow
+along while I code?
+
+33
+00:01:34,847 --> 00:01:36,980
+I choose the folder Claude is working in.
+
+34
+00:01:37,163 --> 00:01:40,619
+Open Review hooks to see the three events,
+then install the hooks.
+
+35
+00:01:40,802 --> 00:01:44,074
+Once the login and API key
+checks pass, click Continue.
+
+36
+00:01:44,680 --> 00:01:46,990
+On the left,
+I ask Claude Code to broadcast
+
+37
+00:01:46,990 --> 00:01:49,023
+each chat message to the other users.
+
+38
+00:01:49,207 --> 00:01:53,131
+Claude writes this loop. The edit hook
+tells Vibe Killer which file changed.
+
+39
+00:01:53,314 --> 00:01:56,066
+The tutor reads it and asks
+a question on the right.
+
+40
+00:01:56,680 --> 00:01:58,620
+First, predict who gets a copy.
+
+41
+00:01:59,247 --> 00:02:01,952
+Alice sends “hi.” Which
+sockets get the message?
+
+42
+00:02:02,135 --> 00:02:04,058
+I choose Both and click Lock in.
+
+43
+00:02:04,680 --> 00:02:08,257
+I enter the test result,
+“Only Bob’s,” and click Add the result.
+
+44
+00:02:08,440 --> 00:02:11,371
+My guess is on the left.
+The result is on the right.
+
+45
+00:02:11,980 --> 00:02:14,261
+Look at the highlighted
+line in Claude’s code.
+
+46
+00:02:14,444 --> 00:02:17,886
+The loop skips the sender.
+That’s why only Bob gets a copy.
+
+47
+00:02:18,513 --> 00:02:21,680
+Next, I ask Claude to support
+multiple tabs per user.
+
+48
+00:02:21,864 --> 00:02:23,909
+Claude adds each socket to a set.
+
+49
+00:02:23,909 --> 00:02:27,641
+Now Vibe Killer asks how often
+the server sends to Bob’s two tabs.
+
+50
+00:02:27,824 --> 00:02:29,558
+I open the code and pick Once.
+
+51
+00:02:30,180 --> 00:02:34,018
+My answer turns red. I can reveal
+the answer or dispute the grade.
+
+52
+00:02:34,201 --> 00:02:36,337
+I click Drill down to see
+where I went wrong.
+
+53
+00:02:36,947 --> 00:02:38,789
+The outer loop visits each user.
+
+54
+00:02:38,972 --> 00:02:43,206
+The inner loop sends once per socket.
+Bob has two, so he gets two copies.
+
+55
+00:02:43,813 --> 00:02:45,679
+How many sends reach Alice herself?
+
+56
+00:02:45,862 --> 00:02:49,647
+I choose zero. The green row
+and the explanation confirm why.
+
+57
+00:02:50,280 --> 00:02:52,992
+Now let’s explain why one
+tab can stay connected.
+
+58
+00:02:53,613 --> 00:02:57,712
+Claude also changed how a tab disconnects.
+What stays when one closes?
+
+59
+00:02:57,896 --> 00:03:01,307
+I enter “One socket remains.”
+The comparison shows a match.
+
+60
+00:03:01,913 --> 00:03:04,140
+Follow the arrows from the browser tab.
+
+61
+00:03:04,140 --> 00:03:06,319
+The purple box groups sockets by user.
+
+62
+00:03:06,502 --> 00:03:09,153
+The table shows two
+for Alice and one for Bob.
+
+63
+00:03:09,153 --> 00:03:11,003
+Three connections, two people.
+
+64
+00:03:11,613 --> 00:03:15,399
+The Explain it back card asks why
+each user needs a set of sockets.
+
+65
+00:03:15,582 --> 00:03:17,742
+“It makes the chat faster” scores zero.
+
+66
+00:03:17,742 --> 00:03:20,184
+The checklist shows all
+three missing points.
+
+67
+00:03:20,813 --> 00:03:23,687
+Here’s a stronger answer.
+Each tab gets a socket.
+
+68
+00:03:23,687 --> 00:03:25,996
+Closing the last tab removes the user.
+
+69
+00:03:26,179 --> 00:03:28,545
+I click Check my answer. Two out of three.
+
+70
+00:03:29,147 --> 00:03:30,110
+What’s missing?
+
+71
+00:03:30,293 --> 00:03:32,584
+One person can have multiple tabs open.
+
+72
+00:03:32,584 --> 00:03:35,174
+That’s why one socket
+per user wouldn’t work.
+
+73
+00:03:35,780 --> 00:03:37,984
+Let’s apply this to message validation.
+
+74
+00:03:38,613 --> 00:03:41,225
+I ask Claude to validate
+incoming messages.
+
+75
+00:03:41,408 --> 00:03:45,283
+That length check gives Vibe Killer
+a new question. I have twenty seconds.
+
+76
+00:03:45,467 --> 00:03:48,687
+What does the parser return for more
+than five hundred characters?
+
+77
+00:03:49,313 --> 00:03:52,548
+I pick “The first five hundred
+characters.” That turns red.
+
+78
+00:03:52,731 --> 00:03:55,721
+I click Show me the answer.
+Line eleven returns null.
+
+79
+00:03:55,721 --> 00:03:57,913
+The server rejects the whole message.
+
+80
+00:03:58,513 --> 00:04:01,398
+On this earlier question about tabs,
+time runs out.
+
+81
+00:04:01,581 --> 00:04:02,875
+That counts as a skip.
+
+82
+00:04:03,059 --> 00:04:04,911
+Earlier cards shows both attempts.
+
+83
+00:04:05,680 --> 00:04:08,813
+Where should validation happen?
+I choose one shared function.
+
+84
+00:04:08,996 --> 00:04:13,023
+Claude’s server calls that parser
+before broadcasting. Our designs match.
+
+85
+00:04:13,647 --> 00:04:17,016
+Finally, can I predict the outcome
+when the example changes?
+
+86
+00:04:17,647 --> 00:04:20,030
+I click End session. The tutor brings back
+
+87
+00:04:20,030 --> 00:04:22,463
+the broadcast loop,
+with Bob as the sender.
+
+88
+00:04:22,646 --> 00:04:25,647
+I select Alice and Carol.
+The two columns agree.
+
+89
+00:04:26,280 --> 00:04:29,513
+Alice closes both tabs.
+I pick zero. Correct.
+
+90
+00:04:29,696 --> 00:04:31,753
+That answers our opening question.
+
+91
+00:04:31,753 --> 00:04:34,862
+The server removes a user
+only when their set is empty.
+
+92
+00:04:35,480 --> 00:04:39,047
+The summary compares two correct
+predictions before with three after.
+
+93
+00:04:39,230 --> 00:04:41,262
+All three topics still say Shaky.
+
+94
+00:04:41,262 --> 00:04:44,055
+I’d revisit the design I
+couldn’t fully explain.
+
+95
+00:04:44,847 --> 00:04:47,229
+Now I know what test to ask my agent for.
+
+96
+00:04:47,412 --> 00:04:51,484
+Close one tab, send an alert,
+and verify that the other tab receives it.
+
+97
+00:04:52,113 --> 00:04:53,703
+That’s the goal of Vibe Killer.
+
+98
+00:04:53,887 --> 00:04:56,402
+Use AI to build faster,
+and keep the judgment
+
+99
+00:04:56,402 --> 00:04:58,723
+to take responsibility for what you ship.
