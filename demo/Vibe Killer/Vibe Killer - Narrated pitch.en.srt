@@ -1,453 +1,484 @@
 1
-00:00:00,500 --> 00:00:03,711
-You’re a student. You ask a coding
-agent to build a chat app.
+00:00:00,500 --> 00:00:03,503
+You’re a junior developer.
+Claude Code builds you a chat app.
 
 2
-00:00:03,894 --> 00:00:07,775
-Minutes later, Alice sends a message.
+00:00:03,686 --> 00:00:06,831
+Alice sends a message.
 Bob gets it. The test passes.
 
 3
-00:00:08,347 --> 00:00:10,158
-Then Bob opens a second tab.
+00:00:07,347 --> 00:00:09,569
+You show the app to your lead
+engineer, who asks,
 
 4
-00:00:10,341 --> 00:00:13,518
-If he closes the first one,
-will the other still get messages?
+00:00:09,752 --> 00:00:12,034
+“Bob has two tabs open. If he closes one,
 
 5
-00:00:14,313 --> 00:00:16,935
-You built the app,
-but the agent made the decisions.
+00:00:12,034 --> 00:00:14,030
+will the other still get messages?”
 
 6
-00:00:17,119 --> 00:00:18,998
-It chose how to store connections,
+00:00:14,780 --> 00:00:15,916
+You have no idea.
 
 7
-00:00:18,998 --> 00:00:21,839
-where to send messages,
-and when to disconnect someone.
+00:00:16,099 --> 00:00:19,165
+Claude chose how to store connections,
+deliver messages,
 
 8
-00:00:22,613 --> 00:00:24,881
-Vibe coding can let new developers skip
+00:00:19,165 --> 00:00:22,036
+and handle disconnects.
+You skipped those decisions.
 
 9
-00:00:24,881 --> 00:00:27,494
-the practice that builds
-engineering judgment.
+00:00:22,780 --> 00:00:25,499
+Vibe coding makes it easy
+to skip that practice.
 
 10
-00:00:27,677 --> 00:00:31,419
-If those messages are urgent alerts,
-knowing who gets them matters.
+00:00:25,683 --> 00:00:28,883
+When messages are urgent alerts,
+you need to know who gets them.
 
 11
-00:00:32,047 --> 00:00:36,086
+00:00:29,480 --> 00:00:33,393
 We built Vibe Killer to help vibe
 coders become agentic engineers.
 
 12
-00:00:36,270 --> 00:00:38,939
+00:00:33,576 --> 00:00:36,160
 You keep building with AI,
 and you learn to predict,
 
 13
-00:00:38,939 --> 00:00:40,975
+00:00:36,160 --> 00:00:38,130
 explain, and challenge what it builds.
 
 14
-00:00:41,747 --> 00:00:44,007
+00:00:38,880 --> 00:00:41,070
 Claude Code builds and tests the project.
 
 15
-00:00:44,190 --> 00:00:47,003
+00:00:41,254 --> 00:00:43,936
 Alongside it,
 Vibe Killer runs a second agent,
 
 16
-00:00:47,003 --> 00:00:49,496
-a tutor, built on the Pi coding harness.
+00:00:43,936 --> 00:00:46,264
+a tutor built on the Pi coding harness.
 
 17
-00:00:50,280 --> 00:00:52,822
-They use a custom agent-to-agent protocol.
+00:00:47,013 --> 00:00:49,808
+A custom agent-to-agent
+protocol connects them.
 
 18
-00:00:53,006 --> 00:00:57,052
-Claude Code hooks report the prompt,
-tool activity, and the end of a turn.
+00:00:49,991 --> 00:00:53,693
+Claude Code hooks report each prompt,
+tool call, and completed turn.
 
 19
-00:00:57,680 --> 00:01:00,058
-The tutor has its own tools to find files,
-
-20
-00:01:00,058 --> 00:01:02,145
+00:00:54,280 --> 00:00:57,871
+Vibe Killer can find files,
 search them, and read changed lines.
 
-21
-00:01:02,328 --> 00:01:03,877
+20
+00:00:58,054 --> 00:00:59,559
 It can’t edit the project.
 
+21
+00:01:00,147 --> 00:01:02,684
+Suppose Vibe Killer
+predicts two sends to Bob.
+
 22
-00:01:04,480 --> 00:01:07,185
-Suppose the tutor thinks
-Bob gets two copies.
+00:01:02,684 --> 00:01:05,940
+Its ask builder tool checks that
+prediction with Claude Code.
 
 23
-00:01:07,185 --> 00:01:11,295
-The ask builder tool sends that answer
-to a read-only Claude Code check.
+00:01:06,124 --> 00:01:08,745
+If both agree,
+Vibe Killer records a receipt.
 
 24
-00:01:11,478 --> 00:01:14,804
-Agreement produces a receipt tied
-to that question and answer.
+00:01:09,480 --> 00:01:12,283
+Vibe Killer displays
+the question in its own window.
 
 25
-00:01:15,580 --> 00:01:19,066
-The tutor shows its questions
-in Vibe Killer’s desktop window.
-
-26
-00:01:19,249 --> 00:01:21,679
+00:01:12,466 --> 00:01:14,819
 Watch both agents in this
 scripted chat demo.
 
+26
+00:01:15,413 --> 00:01:16,704
+You’ll connect Vibe Killer,
+
 27
-00:01:22,280 --> 00:01:24,206
-First, we’ll connect the project.
+00:01:16,887 --> 00:01:18,200
+predict what the code does,
 
 28
-00:01:24,389 --> 00:01:26,156
-Then we’ll predict what the code does,
+00:01:18,383 --> 00:01:19,433
+explain why,
 
 29
-00:01:26,339 --> 00:01:27,649
-explain why it works,
+00:01:19,616 --> 00:01:20,997
+apply it to a new problem,
 
 30
-00:01:27,832 --> 00:01:29,811
-apply that reasoning to a new problem,
+00:01:21,180 --> 00:01:22,518
+and review what you learned.
 
 31
-00:01:29,995 --> 00:01:31,379
-and review what we learned.
+00:01:23,113 --> 00:01:26,292
+You’re the chat app developer.
+Start by connecting Vibe Killer.
 
 32
-00:01:31,980 --> 00:01:34,228
-How does the tutor follow
-along while I code?
+00:01:26,880 --> 00:01:28,778
+Choose the folder Claude is working in.
 
 33
-00:01:34,847 --> 00:01:36,980
-I choose the folder Claude is working in.
+00:01:28,962 --> 00:01:31,359
+Open Review hooks
+and install the three hooks.
 
 34
-00:01:37,163 --> 00:01:40,619
-Open Review hooks to see the three events,
-then install the hooks.
-
-35
-00:01:40,802 --> 00:01:44,074
+00:01:31,542 --> 00:01:34,912
 Once the login and API key
 checks pass, click Continue.
 
-36
-00:01:44,680 --> 00:01:46,990
-On the left,
-I ask Claude Code to broadcast
+35
+00:01:35,480 --> 00:01:37,626
+On the left, ask Claude Code to broadcast
 
-37
-00:01:46,990 --> 00:01:49,023
+36
+00:01:37,626 --> 00:01:39,592
 each chat message to the other users.
 
+37
+00:01:39,776 --> 00:01:42,996
+Claude writes this loop.
+The edit hook reports the changed file.
+
 38
-00:01:49,207 --> 00:01:53,131
-Claude writes this loop. The edit hook
-tells Vibe Killer which file changed.
+00:01:43,180 --> 00:01:44,628
+Vibe Killer reads the loop.
 
 39
-00:01:53,314 --> 00:01:56,066
-The tutor reads it and asks
-a question on the right.
+00:01:45,213 --> 00:01:47,470
+The loop gives Vibe Killer
+a question to ask.
 
 40
-00:01:56,680 --> 00:01:58,620
-First, predict who gets a copy.
+00:01:47,653 --> 00:01:50,313
+Before you run a test,
+who do you think gets the message?
 
 41
-00:01:59,247 --> 00:02:01,952
-Alice sends “hi.” Which
-sockets get the message?
+00:01:50,880 --> 00:01:52,782
+In the chat app, Alice sends “hi.”
 
 42
-00:02:02,135 --> 00:02:04,058
-I choose Both and click Lock in.
+00:01:52,966 --> 00:01:56,937
+Suppose you expect both users to get it.
+Choose Both and click Lock in.
 
 43
-00:02:04,680 --> 00:02:08,257
-I enter the test result,
+00:01:57,513 --> 00:02:00,690
+Enter the test result,
 “Only Bob’s,” and click Add the result.
 
 44
-00:02:08,440 --> 00:02:11,371
-My guess is on the left.
-The result is on the right.
+00:02:00,873 --> 00:02:03,450
+Vibe Killer compares
+your prediction with what happened.
 
 45
-00:02:11,980 --> 00:02:14,261
-Look at the highlighted
-line in Claude’s code.
+00:02:04,047 --> 00:02:07,511
+Line twenty-three skips the sender.
+Only Bob gets the message.
 
 46
-00:02:14,444 --> 00:02:17,886
-The loop skips the sender.
-That’s why only Bob gets a copy.
+00:02:07,694 --> 00:02:10,533
+Vibe Killer saves this
+attempt under Earlier cards.
 
 47
-00:02:18,513 --> 00:02:21,680
-Next, I ask Claude to support
+00:02:11,113 --> 00:02:13,864
+Now ask Claude to support
 multiple tabs per user.
 
 48
-00:02:21,864 --> 00:02:23,909
-Claude adds each socket to a set.
+00:02:14,047 --> 00:02:15,863
+Claude groups sockets in a set.
 
 49
-00:02:23,909 --> 00:02:27,641
-Now Vibe Killer asks how often
+00:02:15,863 --> 00:02:19,399
+Vibe Killer asks how many times
 the server sends to Bob’s two tabs.
 
 50
-00:02:27,824 --> 00:02:29,558
-I open the code and pick Once.
+00:02:19,583 --> 00:02:21,187
+Open the code and pick Once.
 
 51
-00:02:30,180 --> 00:02:34,018
-My answer turns red. I can reveal
-the answer or dispute the grade.
+00:02:21,780 --> 00:02:23,715
+Vibe Killer marks that answer wrong.
 
 52
-00:02:34,201 --> 00:02:36,337
-I click Drill down to see
-where I went wrong.
+00:02:23,715 --> 00:02:26,145
+You can reveal the answer
+or dispute the grade.
 
 53
-00:02:36,947 --> 00:02:38,789
-The outer loop visits each user.
+00:02:26,328 --> 00:02:28,331
+Choose Drill down to trace the mistake.
 
 54
-00:02:38,972 --> 00:02:43,206
-The inner loop sends once per socket.
-Bob has two, so he gets two copies.
+00:02:28,913 --> 00:02:31,467
+In the chat app,
+the outer loop visits Bob once.
 
 55
-00:02:43,813 --> 00:02:45,679
-How many sends reach Alice herself?
+00:02:31,650 --> 00:02:34,978
+The inner loop sends once per socket.
+Two tabs mean two sends.
 
 56
-00:02:45,862 --> 00:02:49,647
-I choose zero. The green row
-and the explanation confirm why.
+00:02:35,547 --> 00:02:37,958
+Vibe Killer checks
+your reasoning with a follow-up.
 
 57
-00:02:50,280 --> 00:02:52,992
-Now let’s explain why one
-tab can stay connected.
+00:02:37,958 --> 00:02:39,371
+How many sends reach Alice?
 
 58
-00:02:53,613 --> 00:02:57,712
-Claude also changed how a tab disconnects.
-What stays when one closes?
+00:02:39,555 --> 00:02:41,475
+Choose zero. She’s the sender.
 
 59
-00:02:57,896 --> 00:03:01,307
-I enter “One socket remains.”
-The comparison shows a match.
+00:02:42,047 --> 00:02:43,944
+Back to your lead engineer’s question.
 
 60
-00:03:01,913 --> 00:03:04,140
-Follow the arrows from the browser tab.
+00:02:43,944 --> 00:02:45,841
+Why does the other tab stay connected?
 
 61
-00:03:04,140 --> 00:03:06,319
-The purple box groups sockets by user.
+00:02:46,413 --> 00:02:50,123
+Claude changed how tabs disconnect.
+What remains when one closes?
 
 62
-00:03:06,502 --> 00:03:09,153
-The table shows two
-for Alice and one for Bob.
+00:02:50,306 --> 00:02:52,963
+Enter “One socket remains.”
+The results match.
 
 63
-00:03:09,153 --> 00:03:11,003
-Three connections, two people.
+00:02:53,547 --> 00:02:56,979
+Follow a tab to the purple box.
+It groups sockets by user.
 
 64
-00:03:11,613 --> 00:03:15,399
-The Explain it back card asks why
-each user needs a set of sockets.
+00:02:57,162 --> 00:03:00,758
+Alice has two. Bob has one.
+Three connections, two people.
 
 65
-00:03:15,582 --> 00:03:17,742
-“It makes the chat faster” scores zero.
+00:03:01,347 --> 00:03:03,512
+Vibe Killer’s Explain it back card asks
 
 66
-00:03:17,742 --> 00:03:20,184
-The checklist shows all
-three missing points.
+00:03:03,512 --> 00:03:05,584
+why each user needs a set of sockets.
 
 67
-00:03:20,813 --> 00:03:23,687
-Here’s a stronger answer.
-Each tab gets a socket.
+00:03:05,767 --> 00:03:08,177
+Suppose you type,
+“It makes the chat faster.”
 
 68
-00:03:23,687 --> 00:03:25,996
-Closing the last tab removes the user.
+00:03:08,360 --> 00:03:09,643
+Click Check my answer.
 
 69
-00:03:26,179 --> 00:03:28,545
-I click Check my answer. Two out of three.
+00:03:09,826 --> 00:03:13,332
+Vibe Killer scores that answer zero
+and lists three missing points.
 
 70
-00:03:29,147 --> 00:03:30,110
-What’s missing?
+00:03:13,913 --> 00:03:16,601
+Try a stronger answer.
+Each tab gets a socket.
 
 71
-00:03:30,293 --> 00:03:32,584
-One person can have multiple tabs open.
+00:03:16,601 --> 00:03:18,883
+Closing the last tab removes the user.
 
 72
-00:03:32,584 --> 00:03:35,174
+00:03:19,066 --> 00:03:20,729
+Submit it. Two out of three.
+
+73
+00:03:21,313 --> 00:03:22,246
+What’s missing?
+
+74
+00:03:22,429 --> 00:03:24,649
+One person can have multiple tabs open.
+
+75
+00:03:24,649 --> 00:03:27,158
 That’s why one socket
 per user wouldn’t work.
 
-73
-00:03:35,780 --> 00:03:37,984
-Let’s apply this to message validation.
-
-74
-00:03:38,613 --> 00:03:41,225
-I ask Claude to validate
-incoming messages.
-
-75
-00:03:41,408 --> 00:03:45,283
-That length check gives Vibe Killer
-a new question. I have twenty seconds.
-
 76
-00:03:45,467 --> 00:03:48,687
+00:03:27,747 --> 00:03:31,401
+Now apply that reasoning to timed
+questions and design choices.
+
+77
+00:03:31,980 --> 00:03:35,199
+Watch the timer on this question
+about closing the last tab.
+
+78
+00:03:35,383 --> 00:03:37,873
+Vibe Killer records a skip
+when time runs out.
+
+79
+00:03:38,613 --> 00:03:41,038
+Ask Claude to validate incoming messages.
+
+80
+00:03:41,222 --> 00:03:44,192
+Vibe Killer spots a length limit.
+You have twenty seconds.
+
+81
+00:03:44,375 --> 00:03:47,495
 What does the parser return for more
 than five hundred characters?
 
-77
-00:03:49,313 --> 00:03:52,548
-I pick “The first five hundred
+82
+00:03:48,080 --> 00:03:51,055
+Pick “The first five hundred
 characters.” That turns red.
 
-78
-00:03:52,731 --> 00:03:55,721
-I click Show me the answer.
+83
+00:03:51,239 --> 00:03:54,121
+Click Show me the answer.
 Line eleven returns null.
 
-79
-00:03:55,721 --> 00:03:57,913
-The server rejects the whole message.
-
-80
-00:03:58,513 --> 00:04:01,398
-On this earlier question about tabs,
-time runs out.
-
-81
-00:04:01,581 --> 00:04:02,875
-That counts as a skip.
-
-82
-00:04:03,059 --> 00:04:04,911
-Earlier cards shows both attempts.
-
-83
-00:04:05,680 --> 00:04:08,813
-Where should validation happen?
-I choose one shared function.
-
 84
-00:04:08,996 --> 00:04:13,023
-Claude’s server calls that parser
-before broadcasting. Our designs match.
+00:03:54,121 --> 00:03:56,358
+The parser rejects the entire message.
 
 85
-00:04:13,647 --> 00:04:17,016
-Finally, can I predict the outcome
-when the example changes?
+00:03:56,947 --> 00:04:00,338
+To revisit a question,
+open Earlier cards at the bottom left.
 
 86
-00:04:17,647 --> 00:04:20,030
-I click End session. The tutor brings back
+00:04:00,521 --> 00:04:03,411
+Vibe Killer lists each check,
+its topic, and your result.
 
 87
-00:04:20,030 --> 00:04:22,463
-the broadcast loop,
-with Bob as the sender.
+00:04:03,594 --> 00:04:06,700
+The tab question was skipped.
+The length question was missed.
 
 88
-00:04:22,646 --> 00:04:25,647
-I select Alice and Carol.
-The two columns agree.
+00:04:06,883 --> 00:04:09,953
+Open that one to compare
+your answer with the explanation.
 
 89
-00:04:26,280 --> 00:04:29,513
-Alice closes both tabs.
-I pick zero. Correct.
+00:04:10,136 --> 00:04:11,551
+Close it to keep working.
 
 90
-00:04:29,696 --> 00:04:31,753
-That answers our opening question.
+00:04:12,147 --> 00:04:15,005
+Where should validation happen?
+Choose one shared function.
 
 91
-00:04:31,753 --> 00:04:34,862
-The server removes a user
-only when their set is empty.
+00:04:15,188 --> 00:04:19,060
+Claude’s server calls that parser
+before broadcasting. The designs match.
 
 92
-00:04:35,480 --> 00:04:39,047
-The summary compares two correct
-predictions before with three after.
+00:04:19,647 --> 00:04:22,390
+Can you predict what happens
+when the example changes?
 
 93
-00:04:39,230 --> 00:04:41,262
-All three topics still say Shaky.
+00:04:22,980 --> 00:04:26,092
+Click End session.
+Vibe Killer changes the sender to Bob.
 
 94
-00:04:41,262 --> 00:04:44,055
-I’d revisit the design I
-couldn’t fully explain.
+00:04:26,276 --> 00:04:29,010
+Select Alice and Carol.
+The two columns agree.
 
 95
-00:04:44,847 --> 00:04:47,229
-Now I know what test to ask my agent for.
+00:04:29,580 --> 00:04:32,601
+Alice closes both tabs.
+Choose zero. Correct.
 
 96
-00:04:47,412 --> 00:04:51,484
+00:04:32,784 --> 00:04:35,133
+Now you can tell your lead engineer why.
+
+97
+00:04:35,133 --> 00:04:38,131
+The server removes Bob only
+when his last tab closes.
+
+98
+00:04:38,713 --> 00:04:40,871
+Your correct predictions
+went from two to three.
+
+99
+00:04:41,054 --> 00:04:42,917
+All three topics still say Shaky.
+
+100
+00:04:42,917 --> 00:04:45,385
+Revisit the design you
+couldn’t fully explain.
+
+101
+00:04:46,147 --> 00:04:47,879
+Ask Claude to test that promise.
+
+102
+00:04:48,063 --> 00:04:52,077
 Close one tab, send an alert,
 and verify that the other tab receives it.
 
-97
-00:04:52,113 --> 00:04:53,703
+103
+00:04:52,647 --> 00:04:54,188
 That’s the goal of Vibe Killer.
 
-98
-00:04:53,887 --> 00:04:56,402
+104
+00:04:54,372 --> 00:04:56,896
 Use AI to build faster,
 and keep the judgment
 
-99
-00:04:56,402 --> 00:04:58,723
+105
+00:04:56,896 --> 00:04:59,227
 to take responsibility for what you ship.
