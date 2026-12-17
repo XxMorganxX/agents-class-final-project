@@ -151,7 +151,7 @@ The README and `founding-idea.md` were updated on 2026-12-16 to match what was b
   - **Show me the answer.**
   - **Drill down:** up to two focused follow-ups and one retest with a new example, then Pi reveals the answer.
 - **FR-4.4** The student can mark any grade "disputed" in the session record. There is no recheck. (Q21)
-- **FR-4.5** Haiku flags questions whose correct answer depends on how the code runs. Pi holds each flagged question until the Builder confirms its answer key through read-only `claude -p`. The question is dropped if the Builder disagrees, times out, or the Builder-call cap is reached. (Q12)
+- **FR-4.5** Haiku flags questions whose correct answer depends on how the code runs. Pi holds each flagged question until the Builder confirms its answer key through read-only `claude -p`. The question is dropped if the Builder disagrees, times out, or the Builder-call cap is reached. (Q12) Since 2026-12-16 the Builder also checks the checklist of every written response, flagged or not. If it disagrees or times out, the card is dropped. If it can't check at all, the card is shown unchecked.
 
 ### FR-5 Before-and-after comprehension check (Q33, core)
 

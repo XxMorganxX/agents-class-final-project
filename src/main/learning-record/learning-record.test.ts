@@ -21,7 +21,7 @@ describe("LearningRecord (C15 store)", () => {
   it("starts empty and keeps events in the order they were appended", () => {
     const { record } = setup();
     expect(record.events()).toEqual([]);
-    const a: LearningEvent = { kind: "explained", cardId: "c1", concept: "broadcast", at: AT };
+    const a: LearningEvent = { kind: "explained", cardId: "c1", concept: "broadcast", type: "explanation", at: AT };
     const b: LearningEvent = { kind: "turn-ended", at: AT };
     record.append(a);
     record.append(b);

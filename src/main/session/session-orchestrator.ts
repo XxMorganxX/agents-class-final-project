@@ -527,7 +527,7 @@ export class SessionOrchestrator {
         at: card.shownAt,
       });
     } else {
-      this.append({ kind: "explained", cardId: card.cardId, concept: card.concept, at: card.shownAt });
+      this.append({ kind: "explained", cardId: card.cardId, concept: card.concept, type: card.type, at: card.shownAt });
     }
     this.emit(() => this.deps.feed.cardAdded(view));
   }

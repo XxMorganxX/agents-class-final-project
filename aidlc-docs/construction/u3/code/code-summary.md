@@ -33,6 +33,11 @@ BUD-8 (U1b), and C10 and C12 in `components.md` and `component-methods.md`. Requ
 |---|---|---|
 | REG-6 | The card tool's inputs are one object with `type`, `concept` and `fields`. Before, the model was told the tool takes no inputs, so no real card was ever shown | `src/components/registry/component-registry.ts` (U1b) |
 
+| RUN-5 | Each display-only type is shown once per concept until the student answers a question on it. The agent is told what it has shown | `src/main/tutor/lesson-order.ts`, `src/main/tutor/trigger-message.ts`, `src/main/learning-record/rules.ts` (U5) |
+| PIP-5 | Claude Code checks every written response's checklist (`agent.alwaysBuilderCheckedTypes`), and disagrees if any point is false or relies on something the question doesn't state | `src/main/session/card-pipeline.ts`, `src/shared/config.ts` |
+
+**Visible changes from RUN-5 and PIP-5:** fewer repeated explanations. "Explain it back" cards can take longer to appear, and each uses one of the 15 Claude Code checks. One existing cadence test changed: its second explanation card is now a table, because a repeat is refused.
+
 A card with another type's fields now gets past the tool, and C10 catches it: the model gets one chance to fix it, then the card is dropped (PIP-1). Before, the toolkit refused it and the model could try again in the same run. The fix-it call still accepts only the proposed type's fields.
 
 ## Still open

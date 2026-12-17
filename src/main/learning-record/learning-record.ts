@@ -29,7 +29,7 @@ export type LearningEvent =
       readonly phase?: PredictionPhase;
       readonly at: Iso;
     }
-  | { readonly kind: "explained"; readonly cardId: CardId; readonly concept: ConceptId; readonly at: Iso }
+  | { readonly kind: "explained"; readonly cardId: CardId; readonly concept: ConceptId; readonly type: ComponentType; readonly at: Iso }
   /** The answer text itself goes only to the debug log. */
   | { readonly kind: "answered"; readonly cardId: CardId; readonly at: Iso }
   | { readonly kind: "graded"; readonly cardId: CardId; readonly grade: Grade; readonly at: Iso }
@@ -78,7 +78,7 @@ function metadataOf(event: LearningEvent): LogMeta {
     case "question-asked":
       return { event: event.kind, cardId: event.cardId, concept: event.concept, componentType: event.type, ...(event.phase ? { phase: event.phase } : {}) };
     case "explained":
-      return { event: event.kind, cardId: event.cardId, concept: event.concept };
+      return { event: event.kind, cardId: event.cardId, concept: event.concept, componentType: event.type };
     case "graded": {
       const grade = event.grade;
       const detail: LogMeta =

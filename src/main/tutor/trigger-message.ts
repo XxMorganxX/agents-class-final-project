@@ -30,10 +30,11 @@ export function messageAllowsExercises(message: string, config: Readonly<PiConfi
 
 export function describeRecord(summary: RecordSummaryForAgent, config: Readonly<PiConfig> = CONFIG): string {
   const text = config.agentText;
+  const explained = (types: readonly string[] = []) => (types.length === 0 ? "" : `, ${fillTemplate(text.alreadyExplained, { types: types.join(", ") })}`);
   const concepts =
     summary.concepts.length === 0
       ? text.noConceptsYet
-      : `${text.conceptsSoFar}\n${summary.concepts.map((c) => `- ${c.concept}: ${c.label}, next: ${c.nextLessonHint}`).join("\n")}`;
+      : `${text.conceptsSoFar}\n${summary.concepts.map((c) => `- ${c.concept}: ${c.label}, next: ${c.nextLessonHint}${explained(c.explainedWith)}`).join("\n")}`;
   const asked = summary.alreadyAsked.slice(-config.agent.maxAlreadyAskedListed);
   const questions =
     asked.length === 0

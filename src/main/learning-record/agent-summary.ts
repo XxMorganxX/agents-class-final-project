@@ -3,7 +3,7 @@
  * `summarizeForAgent(events)` and read by U3's run context. The learning record is the agent's only
  * state (FR-0.5), so this is all the agent sees of the student's history.
  */
-import type { ConceptId, MasteryLabel } from "../../shared/schemas";
+import type { ComponentType, ConceptId, MasteryLabel } from "../../shared/schemas";
 
 /** FR-3.2: diagnose a new concept first; explain a missed one first; otherwise practise. */
 export type NextLessonHint = "diagnose-first" | "explain-first" | "practice";
@@ -12,6 +12,8 @@ export interface ConceptSummaryForAgent {
   readonly concept: ConceptId;
   readonly label: MasteryLabel;
   readonly nextLessonHint: NextLessonHint;
+  /** Display-only types shown on it since the student last answered a question on it (RUN-5). */
+  readonly explainedWith?: readonly ComponentType[];
 }
 
 /** A question the agent must not ask again this session (US-22). */

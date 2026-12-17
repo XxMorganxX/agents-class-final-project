@@ -11,7 +11,8 @@
  * 3. Snapshot: the exact lines and the file's hash, taken in step 2 (Q14 A).
  * 4. Answer-key check (Q9 C): a receipt from this trigger on that covers the final question and
  *    key needs no call; a flagged card without one goes to the Builder Bridge, within what is left
- *    of the 60 s limit.
+ *    of the 60 s limit. Types in `agent.alwaysBuilderCheckedTypes` go to it even when not flagged
+ *    (PIP-5); for those, a Builder that can't check leaves the card unchecked instead of dropping it.
  *    Disagrees, timeout, cap and any other Builder failure drop the card. The student sees nothing.
  * 5. Latency: a card not ready within 15 s of its trigger (60 s when Builder-checked) is dropped.
  *
@@ -250,7 +251,10 @@ export class CardPipeline {
       // The agent's own check of this exact key said no: no second call.
       if (offered.verdict === "disagrees" && offered.answerKeyHash === hashAnswerKey(answerKey)) return err("builder-disagrees");
     }
-    if (!proposal.needsBuilderVerification) return ok(undefined);
+    const flagged = proposal.needsBuilderVerification;
+    if (!flagged && !this.config.agent.alwaysBuilderCheckedTypes.includes(proposal.type)) return ok(undefined);
+    // Nobody asked for this check, so when it can't be made the card goes on as an unchecked one (PIP-5).
+    const notChecked = (reason: DropReason): Result<undefined, DropReason> => (flagged ? err(reason) : ok(undefined));
 
     const remaining = this.config.latency.builderCheckedCardReadyMs - this.elapsedSince(ctx.triggerAt);
     if (remaining <= 0) return err("latency-limit");
@@ -261,10 +265,10 @@ export class CardPipeline {
         { question: answerKey.question, key: answerKey.key, filePaths: snapshot === undefined ? [] : [snapshot.filePath] },
         limit.signal,
       );
-      if (!checked.ok) return err(BRIDGE_DROP[checked.error] ?? "builder-failed");
+      if (!checked.ok) return notChecked(BRIDGE_DROP[checked.error] ?? "builder-failed");
       return checked.value.verdict === "agrees" ? ok(checked.value) : err("builder-disagrees");
     } catch {
-      return err("builder-failed");
+      return notChecked("builder-failed");
     } finally {
       limit.cancel();
     }

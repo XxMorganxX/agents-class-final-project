@@ -35,13 +35,33 @@ The live runs used Alex's Linux laptop, a real key, real Claude Code and the rea
 
 **Question generation (AC-4):** before the first fix, 50 runs made 0 questions. With it, 50 runs made 15, for $0.036. AC-4 asks for 20, and no person has marked these yet. They are in the [review sheet](./ac4-review-2026-12-16.md).
 
-A separate Claude agent ran the code and checked the answer keys. This is an AI check, not the human review AC-4 asks for. It found 13 of 15 keys correct (86.7%), below the 90% target. The details are under the sheet. AC-4 is not met.
+A separate Claude agent ran the code and checked the answer keys. This is an AI check, not the human review AC-4 asks for. It found 13 of 15 keys correct (86.7%), below the 90% target. The details are under the sheet.
+
+**New prompts tried and taken out (AC-4).** The two wrong keys relied on something the question didn't say, so new question-writing prompts were tried in three runs of the generator. One Claude agent then scored every sheet under the same rules. The strict count fails a question that leaves out a fact its answer needs. The lenient count accepts it if the key is still the best option.
+
+| Questions | Made | Agent runs | Haiku cost | Keys right, strict | Keys right, lenient |
+|---|---|---|---|---|---|
+| [Original sheet](./ac4-review-2026-12-16.md), the prompts the app ships with | 15 | 50 | $0.036 | 13 of 15 (87%) | 15 of 15 |
+| [Run 1](./ac4-review-2026-12-16-run-1.md) | 20 | 49 | $0.0533 | 15 of 20 (75%) | 18 of 20 |
+| [Run 2](./ac4-review-2026-12-16-run-2.md) | 20 | 56 | $0.0620 | 15 of 20 (75%) | 19 of 20 |
+| [Run 3](./ac4-review-2026-12-16-run-3.md) | 1 | 16 | $0.1231 | 1 of 1 | Not recorded |
+
+- **Run 1** asked for every fact the answer depends on, and for questions that test different things.
+- **Run 2** also kept the options out of the question text, because four cards in run 1 repeated them or had extra letters.
+- **Run 3** also asked the model to name everyone present, check each wrong option and not give the answer away. It made one question for twice the cost of run 2. The cause isn't proven. It never reached the chat server code.
+
+There is no evidence that the new prompts helped, and the samples are small. Run 3 was clearly worse. The original question-writing prompts are back, so the original sheet is the one for the shipped prompts. The shipped combination, with the two changes below, wasn't scored with a new set of questions. These are AI checks, not the human review. AC-4 is not met.
+
+**Repeated explanations and unchecked written answers, fixed afterwards:**
+
+- The tutor had shown three nearly identical explanation cards in a row on one concept. Now each kind of explanation is shown once per concept until the student answers a question on it (RUN-5).
+- Claude Code now checks the checklist of every "Explain it back" card, and disagrees if any point is false or relies on something the question doesn't state (PIP-5).
+- Automated tests cover the repeat rule and when the check happens, and they failed on the old code. At about 11:17 to 11:20 PM Eastern the coordinating Claude session tried the final code once in the real app on Alex's Linux laptop, with real Claude Code, real Haiku and scripted clicks. Two tasks gave 8 cards, all ready in 4 to 6 seconds: each time a prediction, one diagram and two multiple-choice questions on different behavior. No concept got the same kind of explanation twice. Seven cards were answered, and the feed moved on each time. No "Explain it back" card came up, so its check is covered by automated tests only.
 
 **Still open, not changed:**
 
 - The log records a rejected card as `nothing-to-teach` / `model-declined`, which hides the real cause.
 - Edits Claude makes through a shell command are never noticed. The hook covers only Edit, Write and MultiEdit.
-- The tutor showed three nearly identical explanation cards in a row on one concept (user-to-connection mapping). Runs waiting behind each other didn't know what the earlier ones would show.
 - The setup screen doesn't refresh after `/pi:start` connects. The student must press **Check again**.
 
 ## Build
@@ -84,7 +104,7 @@ No coverage figure is measured.
 | AC-1 Chat app built live with Claude Code | **Not done** |
 | AC-2 The demo shows the app's real responses | **Partly.** The final video's demo opens with about 3.5 minutes of a real session: real Claude Code and real Haiku, with waits trimmed and some repeated cards cut. Claude operated the window and typed the answers, as Alex asked, so no teammate used it live. The last part, about 1 min 20 s, is demo mode and is labelled as scripted |
 | AC-3 Every answerable card type, the before-and-after check, no crash, tests pass | Met in demo mode by the end-to-end tests. Not met live: the recorded session didn't show every type, and it froze after End session (bug 3) |
-| AC-4 20 generated questions, at least 90% with a right answer key | **Not done.** After approval: 15 of 20 questions made, none marked by a person. An AI check found 13 of 15 keys correct (86.7%) |
+| AC-4 20 generated questions, at least 90% with a right answer key | **Not done.** After approval: 15 of 20 questions made, none marked by a person. An AI check found 13 of 15 keys correct (86.7%). New prompts were tried and taken out |
 | AC-5 Works without videos | The demo runs in a fresh clone with no video tools installed. The laptop itself wasn't new. The second half doesn't apply, because videos were dropped |
 | AC-6 Clean install, and hooks removed leave the settings file unchanged | **Partly.** Automated tests cover removal. No teammate has followed the README on a Mac, and the real settings file wasn't touched |
 
@@ -102,7 +122,7 @@ These story criteria need a person to look at real output, so they are open: ten
 ## Overall
 
 - **Build:** success from source. The Mac app is not verified.
-- **Automated tests:** all pass. With the three fixes, 1,339 passed and 1 was skipped on Linux.
+- **Automated tests:** all pass. With all the fixes, 1,347 passed and 1 was skipped on Linux.
 - **Ready for Operations:** not assessed. The project stops after Build and Test.
 
 ## Instructions

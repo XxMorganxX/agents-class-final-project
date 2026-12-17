@@ -118,13 +118,13 @@ describe("SessionOrchestrator cadence (US-16)", () => {
 
   it("shows explanations live while Claude works, up to the live limit, and logs the one it drops", async () => {
     const config = { ...structuredClone(ONE_RUN_PER_STOP), cadence: { ...ONE_RUN_PER_STOP.cadence, liveExplanationsPerTurn: 1 } } as PiConfig;
-    const h = await harness([before(C), explain(C, "First"), explain(C, "Second")], { config });
+    const h = await harness([before(C), explain(C, "First"), show("data-graphic", C, { kind: "table", title: "Second", columns: ["a", "b"], rows: [["1", "2"]] })], { config });
     await h.diagnose(C);
     await h.prompt();
     await h.edit();
     await h.edit();
     expect(h.cards().map((c) => c.type)).toEqual(["prediction", "explanation"]);
-    expect(await h.logLines()).toContainEqual(expect.objectContaining({ kind: "card-dropped", reason: "cadence", cadence: "turn-limit", componentType: "explanation" }));
+    expect(await h.logLines()).toContainEqual(expect.objectContaining({ kind: "card-dropped", reason: "cadence", cadence: "turn-limit", componentType: "data-graphic" }));
   });
 
   it("drops an exercise that was ready after a new prompt started the next turn, and logs why", async () => {
@@ -155,6 +155,22 @@ describe("SessionOrchestrator cadence (US-16)", () => {
     await h.prompt();
     await h.stop();
     expect(h.cards().filter((c) => c.isExercise)).toHaveLength(3);
+  });
+});
+
+describe("SessionOrchestrator repeated explanations (RUN-5)", () => {
+  it("shows one explanation of a concept until the student answers again, however many runs are queued", async () => {
+    const h = await harness([before(C), explain(C, "One"), explain(C, "Two"), mc(C), explain(C, "Three")]);
+    await h.diagnose(C);
+    await h.edit();
+    await h.edit();
+    expect(h.cards().map((c) => c.type)).toEqual(["prediction", "explanation"]);
+    expect(h.agentMessages()[2]).toContain("already explained with explanation");
+    await h.edit();
+    await h.o.handleResponse(h.last().cardId, { choice: 1 });
+    await h.prompt();
+    await h.edit();
+    expect(h.cards().map((c) => c.type)).toEqual(["prediction", "explanation", "multiple-choice", "explanation"]);
   });
 });
 

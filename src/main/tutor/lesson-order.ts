@@ -10,6 +10,8 @@
  *   the recovery of the card just answered (FR-4.3 drill-down and retest, FR-4.2 follow-up).
  * - FR-5: "before" predictions only for new concepts; "after" predictions only at End session, and
  *   End session shows nothing else.
+ * - RUN-5: a display-only type is shown once per concept until the student answers a question on it.
+ *   It never blocks the explanation a miss asks for, so "explain-first" always has a way on.
  * - FR-3.5, US-22: a question asked or skipped this session isn't asked again (FD rule 2 key).
  */
 import { CONFIG, type PiConfig } from "../../shared/config";
@@ -74,6 +76,10 @@ export function lessonOrderProblem(candidate: LessonCandidate, context: LessonCo
     return fillTemplate(prompts.refuseBeforePhase, values);
   } else if (hint === "explain-first" && candidate.isExercise && !isRecovery(candidate, context)) {
     return fillTemplate(prompts.refuseExplainFirst, values);
+  }
+  if (!candidate.isExercise && hint !== "explain-first") {
+    const shown = context.summary.concepts.find((entry) => entry.concept === candidate.concept)?.explainedWith ?? [];
+    if (shown.includes(candidate.type)) return fillTemplate(prompts.refuseRepeatExplanation, { ...values, type: candidate.type });
   }
   return repeat();
 }

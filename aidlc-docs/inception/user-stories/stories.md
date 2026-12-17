@@ -340,6 +340,7 @@ Unless a criterion names another sample, the sample is 10 outputs from recorded 
 - [test] Haiku flags each question whose answer depends on how the code runs. Flagged questions are held until checked.
 - [test] **Given** a flagged question, **when** the Builder (read-only `claude -p`) agrees with the key, **then** the question is shown.
 - ⚠ [test] **Given** the Builder disagrees, times out, or the cap of 15 Builder calls is reached, **when** that happens, **then** the question is dropped and logged, and the student sees nothing broken.
+- [test] **Given** a written-response question that isn't flagged, **when** it is ready, **then** the Builder checks its checklist too. If the Builder can't check, the question is shown unchecked. (Added in Build and Test, 2026-12-16)
 - [test] Each Builder call counts toward the session cap (US-27).
 - [review] AC-4: teammates hand-review 20 exercises generated from recorded hook fixtures. At least 90% have a correct answer key for the actual code.
 

@@ -96,6 +96,20 @@ export function nextLessonHint(events: readonly LearningEvent[], concept: Concep
   return explainedSince ? "practice" : "explain-first";
 }
 
+/**
+ * RUN-5: the display-only types shown on a concept since the student last answered a question on it.
+ * Any answer starts this again, right or wrong. A skip doesn't, because nothing was learned about them.
+ */
+export function explainedSinceAnswer(events: readonly LearningEvent[], concept: ConceptId): ComponentType[] {
+  const { asked } = indexOf(events);
+  const types = new Set<ComponentType>();
+  for (const event of events) {
+    if (event.kind === "answered" && asked.get(event.cardId)?.concept === concept) types.clear();
+    else if (event.kind === "explained" && event.concept === concept) types.add(event.type);
+  }
+  return [...types];
+}
+
 /** FD rule 2 (FR-3.5, US-22): a question with this key was asked, and maybe skipped, this session. */
 export function wasAskedOrSkipped(events: readonly LearningEvent[], questionKey: string): boolean {
   return events.some((event) => event.kind === "question-asked" && event.questionKey === questionKey);
@@ -216,7 +230,10 @@ export function buildSummary(events: readonly LearningEvent[], budget: BudgetSna
 export function summarizeForAgent(events: readonly LearningEvent[], config: Readonly<PiConfig> = CONFIG): RecordSummaryForAgent {
   const index = indexOf(events);
   return {
-    concepts: conceptsCovered(events).map((concept) => ({ concept, label: masteryLabel(events, concept, config), nextLessonHint: nextLessonHint(events, concept) })),
+    concepts: conceptsCovered(events).map((concept) => {
+      const explainedWith = explainedSinceAnswer(events, concept);
+      return { concept, label: masteryLabel(events, concept, config), nextLessonHint: nextLessonHint(events, concept), ...(explainedWith.length === 0 ? {} : { explainedWith }) };
+    }),
     alreadyAsked: [...index.asked.values()].map((card) => ({
       concept: card.concept,
       questionKey: card.questionKey,

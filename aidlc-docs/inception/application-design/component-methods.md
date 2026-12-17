@@ -329,7 +329,7 @@ class FakeBuilderBridge implements BuilderBridge {}
 ```ts
 type LearningEvent =
   | { kind: "question-asked"; cardId: CardId; concept: ConceptId; type: ComponentType; at: Iso }
-  | { kind: "explained"; cardId: CardId; concept: ConceptId; at: Iso }
+  | { kind: "explained"; cardId: CardId; concept: ConceptId; type: ComponentType; at: Iso }
   | { kind: "answered"; cardId: CardId; at: Iso }                       // answer text only goes to the debug log
   | { kind: "graded"; cardId: CardId; grade: Grade; at: Iso }
   | { kind: "skipped"; cardId: CardId; reason: "student" | "timeout"; at: Iso }
@@ -353,6 +353,7 @@ function conceptsCovered(events: readonly LearningEvent[]): ConceptId[];
 function predictionPairs(events: readonly LearningEvent[]): PredictionPair[];
 function sessionMetrics(events: readonly LearningEvent[], budget: BudgetSnapshot): SessionMetrics;
 function buildSummary(events: readonly LearningEvent[], budget: BudgetSnapshot): SessionSummary;   // becomes a session-summary card's fields
+function explainedSinceAnswer(events: readonly LearningEvent[], concept: ConceptId): ComponentType[];   // RUN-5: display-only types shown since the last answer
 function summarizeForAgent(events: readonly LearningEvent[]): RecordSummaryForAgent;
 
 interface PredictionPair { concept: ConceptId; before: "right" | "wrong" | "no-result" | "skipped" | "not-asked"; after: "right" | "wrong" | "no-result" | "skipped" | "not-asked" }

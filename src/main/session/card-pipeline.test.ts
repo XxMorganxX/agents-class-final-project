@@ -190,6 +190,32 @@ describe("CardPipeline.propose", () => {
     }
   });
 
+  describe("a written response's checklist is always checked (PIP-5)", () => {
+    const written = () =>
+      proposalFrom({ type: "written-response", concept: "broadcast", fields: { prompt: "Explain what broadcast does.", checklist: ["It skips the sender", "It sends to every socket"], codeRef: { filePath: "src/hub.js", startLine: 5, endLine: 9 } } });
+
+    it("is held until the Builder agrees, though the agent didn't flag it", async () => {
+      const { pipeline, ctx, fakeBuilder } = setup({ verdicts: [{ verdict: "agrees" }] });
+      const result = await pipeline.propose(written(), ctx());
+      expect(fakeBuilder.calls).toEqual([{ question: "Explain what broadcast does.", key: "It skips the sender\nIt sends to every socket", filePaths: ["src/hub.js"] }]);
+      expect(result.ok && result.value.builderChecked).toBe(true);
+    });
+
+    it("is dropped when the Builder disagrees", async () => {
+      const { pipeline, ctx } = setup({ verdicts: [{ verdict: "disagrees" }] });
+      expect(await pipeline.propose(written(), ctx())).toEqual(err("builder-disagrees"));
+    });
+
+    it("is still shown, unchecked, when the Builder can't check it", async () => {
+      for (const error of ["cap-reached", "cli-missing", "not-logged-in", "failed"] as const) {
+        const { pipeline, ctx } = setup({ verdicts: [{ error }] });
+        const result = await pipeline.propose(written(), ctx());
+        expect(result.ok && result.value.builderChecked, error).toBe(false);
+        expect(result.ok, error).toBe(true);
+      }
+    });
+  });
+
   it("drops without a second call when the agent's own receipt already says the Builder disagrees", async () => {
     const { pipeline, ctx, fakeBuilder } = setup({ verdicts: [{ verdict: "disagrees" }] });
     const asked = await fakeBuilder.checkAnswerKey({ question: mcQuestion, key: mcKey, filePaths: [] }, new AbortController().signal);

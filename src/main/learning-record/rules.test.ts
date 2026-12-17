@@ -33,7 +33,7 @@ const graded = (cardId: string, grade: Grade): LearningEvent => ({ kind: "graded
 const answered = (cardId: string): LearningEvent => ({ kind: "answered", cardId, at: AT });
 const skipped = (cardId: string, reason: "student" | "timeout" = "student"): LearningEvent => ({ kind: "skipped", cardId, reason, at: AT });
 const disputed = (cardId: string): LearningEvent => ({ kind: "disputed", cardId, at: AT });
-const explained = (cardId: string, concept: string): LearningEvent => ({ kind: "explained", cardId, concept, at: AT });
+const explained = (cardId: string, concept: string, type = "explanation"): LearningEvent => ({ kind: "explained", cardId, concept, type, at: AT });
 const closed = (cardId: string, openMs: number): LearningEvent => ({ kind: "card-closed", cardId, openMs, at: AT });
 const turnEnded: LearningEvent = { kind: "turn-ended", at: AT };
 
@@ -482,3 +482,22 @@ function shuffle<T>(items: readonly T[], seed: number): T[] {
   }
   return out;
 }
+
+describe("explainedWith: display-only types shown since the student last answered on the concept (RUN-5)", () => {
+  const question = (cardId: string, concept: string): LearningEvent => ({ kind: "question-asked", cardId, concept, type: "multiple-choice", question: cardId, questionKey: cardId, at: AT });
+  const answered = (cardId: string): LearningEvent => ({ kind: "answered", cardId, at: AT });
+  const of = (events: LearningEvent[], concept = "broadcast") => summarizeForAgent(events).concepts.find((c) => c.concept === concept)?.explainedWith ?? [];
+
+  it("lists each type once, per concept", () => {
+    const events = [question("q", "broadcast"), explained("a", "broadcast"), explained("b", "broadcast"), explained("c", "broadcast", "data-graphic"), explained("d", "heartbeat", "system-design-graph")];
+    expect(of(events)).toEqual(["explanation", "data-graphic"]);
+    expect(of(events, "heartbeat")).toEqual(["system-design-graph"]);
+  });
+
+  it("starts again after an answer on that concept, not after a skip or an answer on another", () => {
+    const shown = [question("q", "broadcast"), question("other", "heartbeat"), explained("a", "broadcast")];
+    expect(of([...shown, answered("q")])).toEqual([]);
+    expect(of([...shown, answered("other")])).toEqual(["explanation"]);
+    expect(of([...shown, { kind: "skipped", cardId: "q", reason: "student", at: AT }])).toEqual(["explanation"]);
+  });
+});

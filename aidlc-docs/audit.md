@@ -1415,3 +1415,13 @@ I think A, yes, but also, if someone has the hooks and the plugin, Pi needs to i
 **Context**: CONSTRUCTION - Build and Test, documentation only. Canvas accepts one link, so the README is how a grader reaches the video.
 
 ---
+
+## Go-ahead to Improve What the Tutor Writes - RUN-5 and PIP-5, and Prompts Tried and Taken Out
+**Timestamp**: 2026-12-17T04:20:28Z
+**User Input (Alex's own words, word for word, 10:55 PM Eastern, relayed by the coordinating Claude session)**: "Can we fix the responses? Like ideally we have until 12, so I'd like to get everything right in that aspect."
+**Interpretation (the coordinating session's, not Alex's words)**: "the responses" means the wrong AC-4 answer keys and the repeated cards. It is a go-ahead for this fix, not approval of any results.
+**AI Response**: "Updated the rules first, then wrote tests that failed on the old code, then the code. RUN-5: each display-only type is shown once per concept until the student answers a question on it; after a miss an explanation is always allowed, so no state refuses every card. PIP-5: Claude Code checks every written response's checklist; if it can't check, the card is shown unchecked as before. Also tried new question-writing prompts in three paid runs of the AC-4 generator: run 1, 20 questions in 49 agent runs, $0.0533; run 2, 20 in 56, $0.0620; run 3, 1 in 16, $0.1231. Total $0.2384. The coordinating session tried the final code once in the real app (about 11:17 to 11:20 PM Eastern, real Claude Code and Haiku, scripted clicks): 8 cards from two tasks, no repeated explanation type on a concept. No written-response card came up, so PIP-5 is covered by automated tests only."
+**Decision by the coordinating session (not Alex)**: keep the original question-writing prompts. One Claude agent scored every sheet under the same rules, strict then lenient: original 13/15 and 15/15, run 1 15/20 and 18/20, run 2 15/20 and 19/20, run 3 1/1 strict. There is no evidence the new prompts helped, and run 3 was clearly worse, for a cause that isn't proven. An earlier count for run 1 (16 and 19) was corrected, because question 10's key is also wrong. All three sheets are kept. The shipped combination wasn't scored with new questions.
+**Context**: CONSTRUCTION - changes found in Build and Test. These are AI checks. AC-4 stays not met until people mark the questions.
+
+---

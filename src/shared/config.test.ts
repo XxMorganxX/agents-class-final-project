@@ -62,6 +62,7 @@ describe("CONFIG", () => {
         "refuseExercise",
         "refuseExplainFirst",
         "refuseRepeat",
+        "refuseRepeatExplanation",
         "regenerateComponentSystem",
         "regenerateComponentUser",
         "toolAskBuilder",

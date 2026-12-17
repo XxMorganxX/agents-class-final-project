@@ -72,6 +72,31 @@ describe("lessonOrderProblem", () => {
     expect(lessonOrderProblem(candidate({ question: "Who receives a broadcast?" }), asked)).toBeUndefined();
   });
 
+  describe("repeated explanations (RUN-5)", () => {
+    const display = (type: string) => candidate({ type, isExercise: false, question: undefined });
+    const shown = (nextLessonHint: NextLessonHint, ...explainedWith: string[]) =>
+      context({ summary: { concepts: [{ concept: "broadcast", label: "shaky", nextLessonHint, explainedWith }], alreadyAsked: [] } });
+
+    it("refuses a display-only type already shown on the concept since the last answer, and says what to do instead", () => {
+      const problem = lessonOrderProblem(display("explanation"), shown("practice", "explanation"));
+      expect(problem).toMatch(/already/);
+      expect(problem).toContain("broadcast");
+      expect(lessonOrderProblem(display("system-design-graph"), shown("practice", "explanation"))).toBeUndefined();
+      expect(lessonOrderProblem({ ...display("explanation"), concept: "heartbeat" }, context({ summary: summary({ heartbeat: "practice", broadcast: "practice" }) }))).toBeUndefined();
+    });
+
+    it("property: no state refuses everything: after a miss any explanation passes, otherwise an exercise does", () => {
+      const types = ["explanation", "system-design-graph", "data-graphic"];
+      fc.assert(
+        fc.property(fc.subarray(types), fc.constantFrom<NextLessonHint>("explain-first", "practice"), (explainedWith, hint) => {
+          const ctx = shown(hint, ...explainedWith);
+          if (hint === "explain-first") for (const type of types) expect(lessonOrderProblem(display(type), ctx)).toBeUndefined();
+          else expect(lessonOrderProblem(candidate({ question: "Something new?" }), ctx)).toBeUndefined();
+        }),
+      );
+    });
+  });
+
   it("property: on a new concept, only a before prediction passes", () => {
     const types = ["explanation", "multiple-choice", "written-response", "quick-time", "system-design-graph", "data-graphic", "prediction"];
     fc.assert(

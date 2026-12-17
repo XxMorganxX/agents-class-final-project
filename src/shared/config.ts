@@ -67,6 +67,7 @@ const PromptsSchema = Section({
   refuseBeforePhase: NonEmpty,
   refuseAfterPhase: NonEmpty,
   refuseRepeat: NonEmpty,
+  refuseRepeatExplanation: NonEmpty,
 });
 export type PromptName = keyof Static<typeof PromptsSchema>;
 
@@ -117,6 +118,8 @@ export const PiConfigSchema = Section({
     runTimeoutMs: PositiveMs,
     /** Registered types the agent may not propose: the session summary is built from the record, never by the model (FR-6.3). */
     excludedComponentTypes: Type.Array(NonEmpty),
+    /** Types whose answer key the Builder always checks, flagged or not (PIP-5). */
+    alwaysBuilderCheckedTypes: Type.Array(NonEmpty),
     /** The "nothing to teach" reason is cut to this length before it reaches the orchestrator. */
     maxFinalTextChars: PositiveCount,
     /** Most questions already asked that the trigger message lists (the newest are kept). */
@@ -524,6 +527,8 @@ export const PiConfigSchema = Section({
     liveBeforePredictionAllowed: NonEmpty,
     noConceptsYet: NonEmpty,
     conceptsSoFar: NonEmpty,
+    /** Added to a concept's line: what it was already explained with (RUN-5). */
+    alreadyExplained: NonEmpty,
     noQuestionsYet: NonEmpty,
     alreadyAsked: NonEmpty,
     /** A list in the message that is empty. */
@@ -582,6 +587,7 @@ export const PiConfigSchema = Section({
     refuseBeforePhase: Type.Array(Type.String()),
     refuseAfterPhase: Type.Array(Type.String()),
     refuseRepeat: Type.Array(Type.String()),
+    refuseRepeatExplanation: Type.Array(Type.String()),
   }),
 });
 
@@ -696,6 +702,8 @@ What actually happened: {{actual}}`,
 Question: {{question}}
 Proposed answer: {{key}}
 
+The proposed answer may be one answer or a list of points, one per line. Reply "disagrees" if any single point is false for this code, or if it holds only under an assumption the question doesn't state. Don't disagree because a true point could be worded better or because more could be said.
+
 Reply with JSON only, no other text: {"verdict": "agrees" or "disagrees", "builderAnswer": "the correct answer in one or two sentences"}.`,
 
   apiKeyCheckSystem: `Reply with JSON only.`,
@@ -740,6 +748,8 @@ Problems Pi found:
   refuseAfterPhase: `Not shown: an "after" prediction is only shown when the session ends. Pick another component.`,
 
   refuseRepeat: `Not shown: that question was already asked or skipped this session. Ask something new.`,
+
+  refuseRepeatExplanation: `Not shown: the student already saw a card of type "{{type}}" on "{{concept}}" and hasn't answered a question on it since. Ask them about it if exercises are allowed, teach a different concept, or teach nothing.`,
 };
 
 const PROMPT_PLACEHOLDERS: { [K in PromptName]: string[] } = {
@@ -768,6 +778,7 @@ const PROMPT_PLACEHOLDERS: { [K in PromptName]: string[] } = {
   refuseBeforePhase: ["concept"],
   refuseAfterPhase: [],
   refuseRepeat: [],
+  refuseRepeatExplanation: ["concept", "type"],
 };
 
 const VALUES: PiConfig = {
@@ -788,7 +799,7 @@ const VALUES: PiConfig = {
     spawnKillGraceMs: 2_000,
   },
   retry: { maxRetries: 2, backoffMs: [500, 1_500] },
-  agent: { stepLimit: 8, runTimeoutMs: 60_000, excludedComponentTypes: ["session-summary"], maxFinalTextChars: 300, maxAlreadyAskedListed: 30 },
+  agent: { stepLimit: 8, runTimeoutMs: 60_000, excludedComponentTypes: ["session-summary"], alwaysBuilderCheckedTypes: ["written-response"], maxFinalTextChars: 300, maxAlreadyAskedListed: 30 },
   cadence: {
     exercisesPerTurn: 2,
     liveExplanationsPerTurn: 2,
@@ -1007,6 +1018,7 @@ const VALUES: PiConfig = {
     liveBeforePredictionAllowed: "Exception: a concept new this session may get its \"before\" prediction now, about code Claude has already written.",
     noConceptsYet: "No concept has been taught yet this session: every concept is new (diagnose-first).",
     conceptsSoFar: "Concepts so far (any concept not listed is new: diagnose-first):",
+    alreadyExplained: "already explained with {{types}} (don't show these on it again until they answer a question on it)",
     noQuestionsYet: "No question asked yet.",
     alreadyAsked: "Already asked or skipped (don't ask these again):",
     none: "none",
