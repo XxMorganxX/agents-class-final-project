@@ -73,6 +73,8 @@ export interface SessionOrchestratorDeps {
   readonly clock: Clock;
   /** The budgeted TutorModel, for the graders and the prediction judge (D-65: the design's deps don't name it). */
   readonly model: TutorModel;
+  /** The name the summary shows beside the model cost (SUM-2); Haiku when left out. */
+  readonly modelName?: string;
   readonly config?: Readonly<PiConfig>;
 }
 
@@ -763,7 +765,7 @@ export class SessionOrchestrator {
     }
     this.summaryShown = true;
     const events = this.deps.record.events();
-    const summary = buildSummary(events, this.deps.budget.snapshot(), { startedAt: this.startedAt, endedAt: this.now() }, this.config);
+    const summary = buildSummary(events, this.deps.budget.snapshot(), { startedAt: this.startedAt, endedAt: this.now() }, this.config, this.deps.modelName);
     const summaryType = this.config.session.summaryComponentType;
     const valid = this.deps.registry.validateFields(summaryType, summary);
     if (!valid.ok) this.deps.log.logEvent("summary-invalid", { problems: valid.error.length });

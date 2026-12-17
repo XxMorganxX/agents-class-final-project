@@ -52,7 +52,7 @@ Then, once for the whole product: Build and Test, followed by carrying changes b
 
 - [x] U1a (code approved 2026-12-16)
 - [x] U1b (code approved 2026-12-16)
-- [ ] U2
+- [x] U2
 - [ ] U4
 - [ ] U3
 - [ ] U5

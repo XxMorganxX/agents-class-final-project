@@ -228,6 +228,8 @@ describe("buildSummary (US-31, US-26)", () => {
     const summary = buildSummary([], ZERO_BUDGET);
     expect(summary).toMatchObject({ concepts: [], stillWeak: [], disputes: [], cardsAnswered: 0, durationMs: 0 });
     expect(summary.metrics.prediction).toEqual({ beforeRight: 0, afterRight: 0, pairs: 0 });
+    expect(summary.modelName).toBe("Haiku");
+    expect(buildSummary([], ZERO_BUDGET, undefined, CONFIG, "Model").modelName).toBe("Model");
   });
 });
 

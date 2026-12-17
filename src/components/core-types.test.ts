@@ -1,7 +1,7 @@
 import fc from "fast-check";
 import { Value } from "typebox/value";
 import { describe, expect, it } from "vitest";
-import { CORE_TYPE_ARBITRARIES } from "../../test/support/component-arbitraries";
+import { CORE_TYPE_ARBITRARIES, arbTableShaped } from "../../test/support/component-arbitraries";
 import { arbConceptId, arbJson } from "../../test/support/arbitraries";
 import { check } from "../shared/schemas";
 import { CORE_COMPONENT_TYPE_NAMES, coreComponentTypes, registerCoreComponentTypes } from "./core-types";
@@ -159,6 +159,21 @@ describe.each(TYPES)("%s fields and response (property tests)", (type) => {
       expect(registry.validateResponse(type, {}).ok).toBe(false);
     });
   }
+});
+
+describe("data-graphic tables (DAT-2)", () => {
+  it("accepts a table exactly when no row has more cells than there are columns (property)", () => {
+    fc.assert(
+      fc.property(arbTableShaped, (table) => {
+        expect(filledRegistry().validateFields("data-graphic", table).ok).toBe(table.rows.every((row) => row.length <= table.columns.length));
+      }),
+    );
+  });
+
+  it("says what is wrong, so the model can fix the card", () => {
+    const checked = filledRegistry().validateFields("data-graphic", { kind: "table", title: "t", columns: ["a", "b"], rows: [["1", "2", "3"]] });
+    expect(!checked.ok && checked.error.map((e) => e.message).join("; ")).toMatch(/more cells than there are columns/);
+  });
 });
 
 describe("show_component union over the core types (US-12, US-13)", () => {

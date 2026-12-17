@@ -95,6 +95,14 @@ describe("CardPipeline.propose", () => {
     expect(regenerations[0]).toContainEqual(expect.objectContaining({ path: expect.stringContaining("terms") }));
   });
 
+  it("sends back a table with a row longer than its columns, so the model can fix it (DAT-2)", async () => {
+    const { pipeline, ctx, regenerations } = setup();
+    const table = (rows: string[][]) => proposalFrom({ type: "data-graphic", concept: "broadcast", fields: { kind: "table", title: "Who gets it", columns: ["User", "Sockets"], rows } });
+    const result = await pipeline.propose(table([["Sam", "2", "lost"]]), ctx(table([["Sam", "2"]])));
+    expect(result.ok).toBe(true);
+    expect(JSON.stringify(regenerations)).toMatch(/more cells than there are columns/);
+  });
+
   it("drops a component that fails twice as invalid-twice and logs it", async () => {
     const { pipeline, ctx, regenerations, events } = setup();
     const bad = explanation({ terms: "none" });

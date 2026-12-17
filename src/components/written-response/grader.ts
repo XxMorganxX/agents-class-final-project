@@ -7,24 +7,22 @@
  */
 import { CONFIG, type PiConfig } from "../../shared/config";
 import { err, ok } from "../../shared/result";
-import { check, ChecklistJudgement, type Grade } from "../../shared/schemas";
+import { check, checklistJudgement, type Grade } from "../../shared/schemas";
 import { fillTemplate } from "../../shared/template";
 import type { MainComponentType } from "../registry/component-registry";
 import { WrittenResponse, writtenResponseDefinition, type WrittenResponseFields } from "./schema";
 
 type ChecklistGrade = Extract<Grade, { kind: "checklist" }>;
 
-const normalizePoint = (point: string) => point.replace(/\s+/g, " ").trim().toLowerCase();
-
 /**
- * Pure (FD rule 4). Only the card's own points count, matched ignoring case and spacing, and they
- * come back in the card's wording and order. Every point is either hit or missed. All hit: got-it;
- * at least one hit and a hit share of at least `partlyMinRatio`: partly; otherwise not-yet.
+ * Pure (GRD-3, GRD-5). `hitNumbers` are the points the answer covers, counted from 1. The points come
+ * back in the card's wording and order, and every point is either hit or missed. All hit: got-it; at
+ * least one hit and a hit share of at least `partlyMinRatio`: partly; otherwise not-yet.
  */
-export function checklistVerdict(checklist: readonly string[], judgement: ChecklistJudgement, partlyMinRatio: number): ChecklistGrade {
-  const said = new Set(judgement.hit.map(normalizePoint));
-  const hit = checklist.filter((point) => said.has(normalizePoint(point)));
-  const missed = checklist.filter((point) => !said.has(normalizePoint(point)));
+export function checklistVerdict(checklist: readonly string[], hitNumbers: readonly number[], partlyMinRatio: number): ChecklistGrade {
+  const said = new Set(hitNumbers);
+  const hit = checklist.filter((_, i) => said.has(i + 1));
+  const missed = checklist.filter((_, i) => !said.has(i + 1));
   const verdict =
     checklist.length > 0 && missed.length === 0
       ? "got-it"
@@ -44,22 +42,22 @@ export function writtenResponseType(config: Readonly<PiConfig> = CONFIG): MainCo
       const answer = checked.value.text;
       const ratio = config.grading.partlyMinRatio;
       // Nothing written: nothing to grade, so no model call is spent on it.
-      if (answer.trim() === "") return ok(checklistVerdict(fields.checklist, { hit: [], missed: [] }, ratio));
+      if (answer.trim() === "") return ok(checklistVerdict(fields.checklist, [], ratio));
 
       const user = fillTemplate(config.prompts.checklistGradingUser, {
         prompt: fields.prompt,
-        checklist: fields.checklist.map((point) => `- ${point}`).join("\n"),
+        checklist: fields.checklist.map((point, i) => `${i + 1}. ${point}`).join("\n"),
         filePath: snapshot?.filePath ?? fields.codeRef.filePath,
         snippet: snapshot?.snippet ?? "",
         answer,
       });
       const judged = await model.generateJson(
-        ChecklistJudgement,
+        checklistJudgement(fields.checklist.length),
         { system: config.prompts.checklistGradingSystem, user, maxTokens: config.maxTokens.checklistGrading },
         signal,
       );
       if (!judged.ok) return err({ kind: "model-failed", error: judged.error });
-      return ok(checklistVerdict(fields.checklist, judged.value.value, ratio));
+      return ok(checklistVerdict(fields.checklist, judged.value.value.hit, ratio));
     },
   };
 }

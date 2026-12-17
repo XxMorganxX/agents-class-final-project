@@ -109,12 +109,12 @@ Each folder exports a `MainComponentType` from `schema.ts` plus `grader.ts`, and
 |---|---|---|---|
 | explanation | `text`, `codeRef`, `terms[]` | none | none |
 | multiple-choice | `question`, `options[4]`, `correctIndex`, `explanation`, `needsBuilderVerification`, `verificationReceiptId?`, `codeRef`, `architectureCompare?` | `{ choice: number }` | right/wrong *FD* |
-| written-response | `prompt`, `checklist[]`, `codeRef` | `{ text: string }` | checklist through `model.generateJson` *FD* |
+| written-response | `prompt`, `checklist[]`, `codeRef` | `{ text: string }` | checklist through `model.generateJson`, which replies with point numbers *FD* |
 | quick-time | as multiple-choice, plus `countdownSeconds` (from config) | `{ choice: number } \| { timedOut: true }` | right/wrong; timeout gives `skipped` |
 | system-design-graph | `title`, `mermaid` | none | none |
-| data-graphic | `kind: "bar" \| "line" \| "table"`, `data` (inline rows) | none | none |
+| data-graphic | `kind: "bar" \| "line" \| "table"`, `data` (inline rows; a table row can't be longer than its columns) | none | none |
 | prediction | `phase: "before" \| "after"`, `situation`, `options?`, `codeRef` | `{ choice: number } \| { text: string }` | `judgePrediction` when the actual result arrives *FD* |
-| session-summary | `SessionSummary` (built by C15, never by the model) | none | none |
+| session-summary | `SessionSummary` (built by C15, never by the model; includes the model's name for the cost line) | none | none |
 
 ```ts
 // prediction/grader.ts

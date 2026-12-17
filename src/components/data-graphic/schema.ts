@@ -31,15 +31,20 @@ export type ChartFields = Static<typeof ChartFields>;
 
 const Cell = Type.Union([Type.String(), Type.Number()]);
 
-export const TableFields = Type.Object(
-  {
-    kind: Type.Literal("table"),
-    title: Text,
-    columns: Type.Array(Text, { minItems: 2, maxItems: CONFIG.cards.dataTableMaxColumns }),
-    rows: Type.Array(Type.Array(Cell, { minItems: 1, maxItems: CONFIG.cards.dataTableMaxColumns }), { minItems: 1, maxItems: maxRows }),
-    caption: Caption,
-  },
-  { additionalProperties: false },
+/** A row longer than the columns is refused, so no value is dropped (DAT-2); a shorter one is padded. */
+export const TableFields = Type.Refine(
+  Type.Object(
+    {
+      kind: Type.Literal("table"),
+      title: Text,
+      columns: Type.Array(Text, { minItems: 2, maxItems: CONFIG.cards.dataTableMaxColumns }),
+      rows: Type.Array(Type.Array(Cell, { minItems: 1, maxItems: CONFIG.cards.dataTableMaxColumns }), { minItems: 1, maxItems: maxRows }),
+      caption: Caption,
+    },
+    { additionalProperties: false },
+  ),
+  (table) => table.rows.every((row) => row.length <= table.columns.length),
+  () => "a row has more cells than there are columns",
 );
 export type TableFields = Static<typeof TableFields>;
 

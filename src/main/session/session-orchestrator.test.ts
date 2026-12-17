@@ -245,7 +245,7 @@ describe("SessionOrchestrator responses (US-18, US-19, US-21, US-22)", () => {
   });
 
   it("gives 'partly' one follow-up from the agent, then is done (US-19)", async () => {
-    const h = await harness([before(C), written(C), mc(C, "Follow-up: what does add return?")], { json: [{ value: { hit: ["adds a and b"], missed: ["returns the result"] } }] });
+    const h = await harness([before(C), written(C), mc(C, "Follow-up: what does add return?")], { json: [{ value: { hit: [1] } }] });
     await h.diagnose(C);
     await h.edit();
     const card = h.last();
@@ -259,7 +259,7 @@ describe("SessionOrchestrator responses (US-18, US-19, US-21, US-22)", () => {
 
   it("keeps the answer when grading fails, says grading will retry, then grades it and clears the model notice (US-19, US-28)", async () => {
     const h = await harness([before(C), written(C)], {
-      json: [{ error: { kind: "network", retriable: true, message: "offline" } }, { value: { hit: ["adds a and b", "returns the result"], missed: [] } }],
+      json: [{ error: { kind: "network", retriable: true, message: "offline" } }, { value: { hit: [1, 2] } }],
     });
     await h.diagnose(C);
     await h.edit();
@@ -328,7 +328,7 @@ describe("SessionOrchestrator recovery (US-25, US-26)", () => {
   });
 
   it("starts a drill-down offer after 'not yet' too", async () => {
-    const h = await harness([before(C), written(C)], { json: [{ value: { hit: [], missed: ["adds a and b", "returns the result"] } }] });
+    const h = await harness([before(C), written(C)], { json: [{ value: { hit: [] } }] });
     await h.diagnose(C);
     await h.edit();
     await h.o.handleResponse(h.last().cardId, { text: "no idea" });
@@ -604,7 +604,7 @@ describe("SessionOrchestrator, review fixes (J1, US-14, US-16, US-21, US-23, US-
   });
 
   it("US-23: a card's file changed without an Edit event (Bash, the student's editor) gets the note when it is graded", async () => {
-    const h = await harness([before(C), written(C)], { json: [{ value: { hit: ["adds a and b"], missed: ["returns the result"] } }] });
+    const h = await harness([before(C), written(C)], { json: [{ value: { hit: [1] } }] });
     await h.diagnose(C);
     await h.prompt();
     await h.stop();

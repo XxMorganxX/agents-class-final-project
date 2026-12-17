@@ -196,6 +196,7 @@ const SAMPLES: [caption: string, card: CardView][] = [
         stillWeak: ["broadcast", "heartbeat"],
         disputes: [],
         cardsAnswered: 9,
+        modelName: "Haiku",
         metrics: {
           prediction: { beforeRight: 1, afterRight: 3, pairs: 3 },
           comprehension: { teachBacks: 2, gotItOrPartly: 2 },

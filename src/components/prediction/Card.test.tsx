@@ -145,4 +145,11 @@ describe("prediction card, verification of U4", () => {
     const field = screen.getByRole("textbox", { name: "What actually happened?" });
     expect(field.getAttribute("maxLength") ?? field.getAttribute("maxlength")).toBe(String(CONFIG.cards.actualResultMaxChars));
   });
+
+  it("gives each open card its own result box, so a label always reaches its own (CRD-5)", () => {
+    show(numbers, { phase: "answered", response: { choice: 2 } });
+    show(sentences, { phase: "answered", response: { choice: 1 } });
+    const boxes = screen.getAllByLabelText("What actually happened?");
+    expect(new Set(boxes.map((box) => box.id)).size).toBe(2);
+  });
 });

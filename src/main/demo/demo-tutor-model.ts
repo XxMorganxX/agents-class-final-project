@@ -163,11 +163,11 @@ export class DemoTutorModel implements TutorModel {
     const checklistSection = valueAfter(user.slice(0, user.lastIndexOf(labelBefore(template, "answer"))), labelBefore(template, "checklist"), true);
     const points = checklistSection
       .split("\n")
-      .filter((line) => line.startsWith("- "))
-      .map((line) => line.slice(2).trim());
+      .map((line) => /^(\d+)\. (.*)$/.exec(line))
+      .filter((match) => match !== null);
     const said = words(answer, KEYWORD_MIN_CHARS);
-    const hit = points.filter((point) => [...words(point, KEYWORD_MIN_CHARS)].some((w) => said.has(w)));
-    return { hit, missed: points.filter((point) => !hit.includes(point)) };
+    const covered = points.filter((point) => [...words(point[2] ?? "", KEYWORD_MIN_CHARS)].some((w) => said.has(w)));
+    return { hit: covered.map((point) => Number(point[1])) };
   }
 
   /** Right when the prediction and the actual result share a meaning word. */

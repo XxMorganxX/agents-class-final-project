@@ -14,6 +14,7 @@ const summary: SessionSummary = {
   stillWeak: ["broadcast", "heartbeat"],
   disputes: [{ cardId: "card-7", concept: "broadcast", type: "multiple-choice" }],
   cardsAnswered: 9,
+  modelName: "Haiku",
   metrics: {
     prediction: { beforeRight: 1, afterRight: 3, pairs: 3 },
     comprehension: { teachBacks: 4, gotItOrPartly: 3 },
@@ -28,6 +29,7 @@ const zero: SessionSummary = {
   stillWeak: [],
   disputes: [],
   cardsAnswered: 0,
+  modelName: "Haiku",
   metrics: {
     prediction: { beforeRight: 0, afterRight: 0, pairs: 0 },
     comprehension: { teachBacks: 0, gotItOrPartly: 0 },
@@ -70,6 +72,12 @@ describe("session-summary card (US-31)", () => {
     expect(screen.getByText(/9 cards answered, 2 skipped\. Skips don’t count against you\./)).toBeTruthy();
     expect(screen.getByText(/Cards stayed open 42 s \(median\), 1\.5 cards per Claude turn/)).toBeTruthy();
     expect(screen.getByText(/Haiku \$0\.06, 4 Builder calls, 0 videos, prediction gain \+67 points/)).toBeTruthy();
+  });
+
+  it("names the model that ran, so it is right on OpenAI too (SUM-2)", () => {
+    show({ ...summary, modelName: "Model" });
+    expect(screen.getByText(/^Model \$0\.06, 4 Builder calls/)).toBeTruthy();
+    expect(screen.queryByText(/Haiku/)).toBeNull();
   });
 
   it("says so when no concepts were taught, with every metric at zero and nothing broken", () => {

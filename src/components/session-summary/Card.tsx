@@ -77,7 +77,7 @@ export function SessionSummaryCard({ card, act }: CardProps<SessionSummary, neve
         <li>{`${comprehension.gotItOrPartly} of ${comprehension.teachBacks} teach-backs got it or partly`}</li>
         <li>{`Cards stayed open ${openTime(interruption.medianOpenMs)} (median), ${oneDecimal.format(interruption.cardsPerTurn)} cards per Claude turn`}</li>
         <li>
-          {`Haiku $${efficiency.haikuUsd.toFixed(2)}, ${plural(efficiency.builderCalls, "Builder call", "Builder calls")}, ${plural(efficiency.videos, "video", "videos")}, prediction gain ${gainPoints(efficiency.predictionGain)}`}
+          {`${summary.modelName} $${efficiency.haikuUsd.toFixed(2)}, ${plural(efficiency.builderCalls, "Builder call", "Builder calls")}, ${plural(efficiency.videos, "video", "videos")}, prediction gain ${gainPoints(efficiency.predictionGain)}`}
         </li>
         {summary.stillWeak.length > 0 ? <li>{`Still weak: ${summary.stillWeak.map(conceptTitle).join(", ")}`}</li> : null}
         {summary.disputes.length > 0 ? (

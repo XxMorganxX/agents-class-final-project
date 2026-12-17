@@ -17,7 +17,7 @@ import { readEnv } from "../../src/main/env";
 import { NodeFileSystem, systemClock } from "../../src/main/ports";
 import { PiTutorModel } from "../../src/main/tutor/pi-tutor-model";
 import { CONFIG } from "../../src/shared/config";
-import { ApiKeyCheckReply, ChecklistJudgement } from "../../src/shared/schemas";
+import { ApiKeyCheckReply, checklistJudgement } from "../../src/shared/schemas";
 import { fillTemplate } from "../../src/shared/template";
 
 const workDir = mkdtempSync(join(tmpdir(), "pi-openai-live-"));
@@ -52,16 +52,16 @@ describe("PiTutorModel on OpenAI (live)", () => {
     const checklist = ["A user can have several tabs open at once", "Each tab is its own socket"];
     const user = fillTemplate(CONFIG.prompts.checklistGradingUser, {
       prompt: "Why does the hub keep a Set of sockets per user?",
-      checklist: checklist.map((p) => `- ${p}`).join("\n"),
+      checklist: checklist.map((p, i) => `${i + 1}. ${p}`).join("\n"),
       filePath: "src/hub.js",
       snippet: "this.byUser = new Map(); // userId -> Set of sockets (one per open tab)",
       answer: "Because one person can have the chat open in a few tabs, and each tab has its own connection.",
     });
-    const result = await openai(realKey ?? "").generateJson(ChecklistJudgement, { system: CONFIG.prompts.checklistGradingSystem, user, maxTokens: CONFIG.maxTokens.checklistGrading }, signal());
+    const result = await openai(realKey ?? "").generateJson(checklistJudgement(checklist.length), { system: CONFIG.prompts.checklistGradingSystem, user, maxTokens: CONFIG.maxTokens.checklistGrading }, signal());
     expect(result.ok).toBe(true);
     if (result.ok) {
       console.log("grading:", result.value.value, result.value.usage);
-      for (const point of [...result.value.value.hit, ...result.value.value.missed]) expect(checklist).toContain(point);
+      expect(result.value.value.hit.length).toBeGreaterThan(0);
     }
   });
 });

@@ -189,7 +189,7 @@ export interface SessionTiming {
  * The session-summary card's fields (FR-6.3, US-31, D-33). Built from the record only, never by the
  * model. Still weak: covered concepts that aren't solid. Cards answered: exercises answered, not skipped.
  */
-export function buildSummary(events: readonly LearningEvent[], budget: BudgetSnapshot, timing?: SessionTiming, config: Readonly<PiConfig> = CONFIG): SessionSummary {
+export function buildSummary(events: readonly LearningEvent[], budget: BudgetSnapshot, timing?: SessionTiming, config: Readonly<PiConfig> = CONFIG, modelName: string = config.model.providers.anthropic.shownAs): SessionSummary {
   const index = indexOf(events);
   const pairs = predictionPairs(events);
   const concepts = pairs.map((pair) => ({ concept: pair.concept, label: masteryLabel(events, pair.concept, config), before: pair.before, after: pair.after }));
@@ -207,6 +207,7 @@ export function buildSummary(events: readonly LearningEvent[], budget: BudgetSna
     stillWeak: concepts.filter((row) => row.label !== "solid").map((row) => row.concept),
     disputes,
     cardsAnswered: answered.size,
+    modelName,
     metrics: sessionMetrics(events, budget),
   };
 }

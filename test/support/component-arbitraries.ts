@@ -94,19 +94,23 @@ export const arbChartFields: fc.Arbitrary<ChartFields> = fc.record(
   { requiredKeys: ["kind", "title", "points"] },
 );
 
-export const arbTableFields: fc.Arbitrary<TableFields> = fc.record(
-  {
-    kind: fc.constant("table" as const),
-    title: arbNonEmptyText,
-    columns: fc.array(arbNonEmptyText, { minLength: 2, maxLength: maxColumns }),
-    rows: fc.array(fc.array(fc.oneof(fc.string({ maxLength: 12 }), arbNumber), { minLength: 1, maxLength: maxColumns }), {
-      minLength: 1,
-      maxLength: maxRows,
-    }),
-    caption: arbNonEmptyText,
-  },
-  { requiredKeys: ["kind", "title", "columns", "rows"] },
-);
+/** A table whose rows have at most `cells` cells each, whatever the number of columns. */
+const arbTableWith = (columns: number, cells: number): fc.Arbitrary<TableFields> =>
+  fc.record(
+    {
+      kind: fc.constant("table" as const),
+      title: arbNonEmptyText,
+      columns: fc.array(arbNonEmptyText, { minLength: columns, maxLength: columns }),
+      rows: fc.array(fc.array(fc.oneof(fc.string({ maxLength: 12 }), arbNumber), { minLength: 1, maxLength: cells }), { minLength: 1, maxLength: maxRows }),
+      caption: arbNonEmptyText,
+    },
+    { requiredKeys: ["kind", "title", "columns", "rows"] },
+  );
+const arbColumnCount = fc.integer({ min: 2, max: maxColumns });
+
+export const arbTableFields: fc.Arbitrary<TableFields> = arbColumnCount.chain((columns) => arbTableWith(columns, columns));
+/** Like a table, but its rows may be longer than its columns (not valid then, DAT-2). */
+export const arbTableShaped: fc.Arbitrary<TableFields> = arbColumnCount.chain((columns) => arbTableWith(columns, maxColumns));
 
 export const arbDataGraphicFields: fc.Arbitrary<DataGraphicFields> = fc.oneof(arbChartFields, arbTableFields);
 
@@ -143,6 +147,7 @@ export const arbSessionSummary: fc.Arbitrary<SessionSummary> = fc.record({
   stillWeak: fc.array(arbConceptId, { maxLength: 3 }),
   disputes: fc.array(fc.record({ cardId: arbCardId, concept: arbConceptId, type: arbComponentType }), { maxLength: 3 }),
   cardsAnswered: arbCount,
+  modelName: fc.constantFrom("Haiku", "Model"),
   metrics: fc.record({
     prediction: fc.record({ beforeRight: arbCount, afterRight: arbCount, pairs: arbCount }),
     comprehension: fc.record({ teachBacks: arbCount, gotItOrPartly: arbCount }),

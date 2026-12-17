@@ -4,7 +4,7 @@
  * prediction once it is in. The result comes from a test Claude already ran, or from the student
  * through the card's result field. Pi never runs code.
  */
-import { useState } from "react";
+import { useId, useState } from "react";
 import { CONFIG } from "../../shared/config";
 import { check, type CardState, type Grade } from "../../shared/schemas";
 import type { CardProps } from "../registry/CardRegistry";
@@ -49,13 +49,14 @@ function sentPrediction(state: CardState): PredictionResponse | undefined {
 function ActualResultField({ state, add }: { readonly state: CardState; add(result: { text: string }): void }) {
   const [text, setText] = useState("");
   const send = useSendOnce(state);
+  const id = useId();
   return (
     <>
-      <label className="field-label" htmlFor="pi-actual-result">
+      <label className="field-label" htmlFor={id}>
         What actually happened?
       </label>
       <textarea
-        id="pi-actual-result"
+        id={id}
         className="ans"
         maxLength={CONFIG.cards.actualResultMaxChars}
         value={text}

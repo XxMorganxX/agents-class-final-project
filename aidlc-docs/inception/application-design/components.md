@@ -129,7 +129,7 @@ test/
 - **Purpose:** the eight core types from FR-2.7. Video types live in C21.
 - **Responsibilities, per type folder:**
   - `schema.ts`: the fields the agent fills in and the response schema.
-  - `grader.ts` (types the student answers): right/wrong for multiple choice and quick-time; checklist grading for written response through `TutorModel.generateJson`; prediction pairing with the actual result.
+  - `grader.ts` (types the student answers): right/wrong for multiple choice and quick-time; checklist grading for written response through `TutorModel.generateJson`, where the model names the covered points by number (U4, 2026-12-16); prediction pairing with the actual result.
   - `Card.tsx`: renders fields as text only (no HTML from the model), plus the card's own controls (answer, Skip, Dispute, Show me the answer, Drill down).
 - **Types:** explanation, multiple-choice, written-response, quick-time, system-design-graph (Mermaid, falls back to a code block), data-graphic (bar, line, table from inline data), prediction (before or after, with an actual-result field), session-summary.
 - **Stories:** US-14, US-15, US-18, US-19, US-20, US-21, US-29, US-31.

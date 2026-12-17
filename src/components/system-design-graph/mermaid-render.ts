@@ -31,6 +31,8 @@ async function load(): Promise<Mermaid> {
   loading ??= import("mermaid").then(({ default: mermaid }) => {
     mermaid.initialize({
       startOnLoad: false,
+      // A drawing that fails draws nothing, instead of adding an error picture to the page (DGM-2).
+      suppressErrorRendering: true,
       // Labels are escaped and the output sanitized; no click handlers or HTML labels.
       securityLevel: "strict",
       htmlLabels: false,

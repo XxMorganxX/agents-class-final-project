@@ -63,6 +63,8 @@ export const SessionSummary = Type.Object(
     disputes: Type.Array(DisputedGrade),
     /** Exercises answered (not skipped); the mock-up's "9 cards answered, 2 skipped". */
     cardsAnswered: Count,
+    /** The name beside the model cost: "Haiku", or "Model" on OpenAI (SUM-2). */
+    modelName: Type.String({ minLength: 1 }),
     metrics: SessionMetrics,
   },
   { additionalProperties: false },

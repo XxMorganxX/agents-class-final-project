@@ -429,7 +429,7 @@ Unless a criterion names another sample, the sample is 10 outputs from recorded 
   - [test] Prediction: "after" predictions right compared with "before" predictions right.
   - [test] Comprehension: the share of teach-backs graded "got it" or "partly".
   - [test] Interruption cost: how long cards stayed open, how many were skipped, and cards per Claude turn.
-  - [test] Efficiency: Haiku dollars, Builder calls and videos, next to the before-and-after gain.
+  - [test] Efficiency: model dollars (shown as "Haiku", or "Model" on OpenAI), Builder calls and videos, next to the before-and-after gain.
 - [test] There is no live record panel. The summary is the only view of the record.
 - ⚠ [test] **Given** a session with no concepts taught, **when** **End session** is pressed, **then** the summary says so, and all metrics show zero, with no errors.
 

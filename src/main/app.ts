@@ -242,7 +242,7 @@ export function createApp(overrides: AppOverrides = {}): App {
     const repoRoot = () => overrides.repoRoot ?? late.setup?.currentRepo() ?? demoRepo;
     const hookIntake = new HookIntake({ repoRoot, boundSessionId: () => binding?.sessionId, fs, clock, log, config });
     const tutor = buildTutor(config, { registry, ledger, log, demoMode, repoRoot, env });
-    const session = buildSession(config, { registry, ledger, log, tutor });
+    const session = buildSession(config, { registry, ledger, log, tutor, modelName: config.model.providers[env?.provider ?? "anthropic"].shownAs });
     hookIntake.onEvent((event) => session.orchestrator.handleBuilderEvent(event));
     // The bound Claude Code session ended, so Pi's session ends and shows its summary.
     hookIntake.onSessionEnded(() => void session.orchestrator.endSession());
@@ -333,13 +333,13 @@ export function createApp(overrides: AppOverrides = {}): App {
     };
   }
 
-  function buildSession(config: Readonly<PiConfig>, core: { registry: ComponentRegistry; ledger: BudgetLedger; log: EventLog; tutor: TutorCore }): SessionCore {
-    const { registry, ledger, log, tutor } = core;
+  function buildSession(config: Readonly<PiConfig>, core: { registry: ComponentRegistry; ledger: BudgetLedger; log: EventLog; tutor: TutorCore; modelName: string }): SessionCore {
+    const { registry, ledger, log, tutor, modelName } = core;
     const feed = new FeedRelay();
     if (overrides.feed !== undefined) feed.connect(overrides.feed);
     // A new record at every start: no learning state is carried into a later session (FR-6.4).
     const record = new LearningRecord({ log });
-    const orchestrator = new SessionOrchestrator({ agent: tutor.agent, pipeline: tutor.pipeline, record, budget: ledger, registry, feed, log, clock, model: tutor.model, config });
+    const orchestrator = new SessionOrchestrator({ agent: tutor.agent, pipeline: tutor.pipeline, record, budget: ledger, registry, feed, log, clock, model: tutor.model, modelName, config });
     return { record, orchestrator, feed };
   }
 

@@ -122,7 +122,7 @@ describe("SessionOrchestrator: work in flight when End session is pressed", () =
   });
 
   it("waits for a grading retry still pending at End session, so the summary counts that answer", async () => {
-    const h = await harness([before(C), written(C), after(C)], [{ error: { kind: "network", retriable: true, message: "offline" } }, { value: { hit: ["adds a and b", "returns the result"], missed: [] } }]);
+    const h = await harness([before(C), written(C), after(C)], [{ error: { kind: "network", retriable: true, message: "offline" } }, { value: { hit: [1, 2] } }]);
     await h.stop();
     await h.o.handleResponse(h.last().cardId, { choice: 0 });
     await h.edit();

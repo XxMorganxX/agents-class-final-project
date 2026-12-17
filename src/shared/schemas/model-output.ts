@@ -4,12 +4,12 @@
  */
 import { Type, type Static } from "typebox";
 
-/** checklistGradingSystem prompt: points drawn only from the card's checklist (FD rule 4). */
-export const ChecklistJudgement = Type.Object({
-  hit: Type.Array(Type.String()),
-  missed: Type.Array(Type.String()),
-});
-export type ChecklistJudgement = Static<typeof ChecklistJudgement>;
+/**
+ * checklistGradingSystem prompt: the numbers (from 1) of the checklist points the answer covers.
+ * A number that isn't on the list fails the check, so it never becomes a grade (GRD-3, GRD-4).
+ */
+export const checklistJudgement = (points: number) => Type.Object({ hit: Type.Array(Type.Integer({ minimum: 1, maximum: points })) });
+export type ChecklistJudgement = Static<ReturnType<typeof checklistJudgement>>;
 
 /** predictionJudgeSystem prompt (FD rule 3). */
 export const PredictionJudgement = Type.Object({

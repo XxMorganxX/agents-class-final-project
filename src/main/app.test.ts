@@ -177,7 +177,7 @@ describe("createApp shared core (U1b wiring)", () => {
 
   it("grades written responses with the validated config the app was started with (U4)", async () => {
     const { app } = await started({ config: invalidConfig((c) => (c.grading.partlyMinRatio = 1)) });
-    const model = new FakeTutorModel({ json: [{ value: { hit: ["a"], missed: ["b"] } }] });
+    const model = new FakeTutorModel({ json: [{ value: { hit: [1] } }] });
     const grade = await app.core.registry.get("written-response")!.grade!({
       fields: { prompt: "Why?", checklist: ["a", "b"], codeRef: { filePath: "server/hub.js", startLine: 1, endLine: 2 } },
       response: { text: "a" },
@@ -580,6 +580,23 @@ describe("createApp pairing (U2 wiring, services.md S4)", () => {
     const app = createApp(options);
     expect((await app.start()).ok).toBe(true);
     await app.stop();
+  });
+
+  it("the summary names Haiku, also in demo mode, and says Model on OpenAI (SUM-2)", async () => {
+    const summaryModelName = async (overrides: Omit<AppOverrides, "fs" | "spawn">, env?: string) => {
+      const feed = new RecordingFeedSink();
+      const options = fakes({ feed, appRoot: "/opt/pi", ...overrides });
+      await options.fs.mkdir("/opt/pi");
+      if (env !== undefined) await options.fs.writeFile("/opt/pi/.env", env);
+      const app = createApp(options);
+      expect((await app.start()).ok).toBe(true);
+      await app.orchestrator.endSession();
+      await app.stop();
+      return (feed.cards().at(-1)?.fields as { modelName?: string } | undefined)?.modelName;
+    };
+    expect(await summaryModelName({ model: undefined }, "ANTHROPIC_API_KEY=sk-ant-test\n")).toBe("Haiku");
+    expect(await summaryModelName({ model: undefined }, "OPENAI_API_KEY=sk-openai-test\n")).toBe("Model");
+    expect(await summaryModelName({ model: undefined, builder: undefined, demoMode: true })).toBe("Haiku");
   });
 
   it("refuses an unknown PI_MODEL_PROVIDER and says which values work (spike/openai)", async () => {

@@ -1154,3 +1154,50 @@ I think A, yes, but also, if someone has the hooks and the plugin, Pi needs to i
 **Context**: CONSTRUCTION - U2 Code Generation review gate. The generated code is not approved. The commit and push were authorized separately and don't count as approval of the code.
 
 ---
+
+## U2 Commit and Push
+**Timestamp**: 2026-12-17T01:09:26Z
+**User Input**: "(No new user input; Alex's earlier message asked to commit and push when tests pass.)"
+**AI Response**: "Fetched first: main had not moved. Committed U2's code, design documents and records as b889ce5 and pushed to main without force. GitHub CI run 49947671824 passed. A new branch, all-work, appeared on the remote during this work. It isn't merged. It adds demo videos and also changes audit.md and aidlc-state.md, so merging it will need care."
+**Context**: CONSTRUCTION - U2. The code review is still open.
+
+---
+
+## U4 Design and Code Plan - Drafts
+**Timestamp**: 2026-12-17T01:09:26Z
+**User Input**: "(No new user input; Alex's earlier message said 'Draft U4 too.')"
+**AI Response**: "Checked the eight card types against US-14, 15, 18, 19, 20, 21 and 23 and drafted two questions, the three design stages and the code plan. Tests in a scratch copy confirmed four mismatches: a fully covered checklist is graded 'Not yet' when the model adds a dash or drops a full stop; a failed diagram leaves Mermaid's drawing in the page; a table drops cells beyond its columns; two open prediction cards share a field id. The carried 'Haiku' wording is Question 1, because the summary is in the recorded demo. No U4 code changed. Reading session-orchestrator.ts also showed that a long test run's ending is cut off; this is left for U5."
+**Context**: CONSTRUCTION - U4. PBT-09 compliant; PBT-02, 03, 07 and 08 planned for Code Generation. Security and Resiliency extensions are disabled. Drafts are uncommitted.
+
+---
+
+## U4 Design and Code Plan - Approval Prompt
+**Timestamp**: 2026-12-17T01:09:26Z
+**AI Prompt**: "Please answer Questions 1 and 2 in construction/plans/u4-design-questions.md, then review U4's Functional Design, NFR Requirements, NFR Design and code generation plan. Request changes, or approve and continue to U4 Code Generation."
+**Context**: CONSTRUCTION - U4 design and code plan gates. U2's code must be approved before U4's code starts.
+
+---
+
+## U2 Code Review and U4 Design - Approval and Answers
+**Timestamp**: 2026-12-17T01:13:33Z
+**User Input (Alex, word for word, relayed by the coordinating Claude session)**: "I approve the U2 code. U4: 1A so it matches the video, 2A because right answers shouldn't be marked wrong. I approve the U4 design and code plan. Start coding, commit and push when tests pass. Then draft U3, U5 and U6 together. Use Vibe Killer as the app's name. Start the presentation script."
+**AI Response**: "Recorded as Alex's approval of U2's generated code, which completes U2, and of U4's Functional Design, NFR Requirements, NFR Design and code generation plan, with Question 1 A and Question 2 A. The coordinating assistant suggested this wording and Alex sent it. Alex did not say the team agreed. It doesn't approve U4's generated code, which has its own review. 'Use Vibe Killer as the app's name' is a decision for U6's design. The presentation script is the coordinating session's work, not this agent's."
+**Status**: U2 complete; U4 design and code plan approved
+**Context**: CONSTRUCTION - U2 code review gate, U4 design gates.
+
+---
+
+## U4 Code Generation - Result
+**Timestamp**: 2026-12-17T01:20:16Z
+**User Input**: "(No new user input; work under the approved U4 code generation plan.)"
+**AI Response**: "Completed the plan's 8 steps, tests first (22 tests failed against the old code for the expected reasons). Typecheck and lint pass. The full suite passed 3 of 3 runs on Linux with Node 26: 1,307 passed, 1 skipped. The 4 end-to-end tests passed in a separate copy with these changes, and the six demo screenshots match docs/images/demo by eye. Test files touched beyond those the plan names: core-types, card-pipeline and the two session-orchestrator tests, app.test.ts, the gallery page, and test/live/openai-provider.live.test.ts, all because they use the changed shapes. No new decision came up. Nothing visible changes with Haiku or in demo mode. Grading by number hasn't run against a real model; that is U3's live check."
+**Context**: CONSTRUCTION - U4. PBT-02, 03, 07, 08 and 09 compliant. Security and Resiliency extensions disabled. Alex asked for a commit and push to main when tests pass.
+
+---
+
+## U4 Code Review - Approval Prompt
+**Timestamp**: 2026-12-17T01:20:16Z
+**AI Prompt**: "Please review U4's code changes and construction/u4/code/code-summary.md. Request changes, or approve and continue to U3, U5 and U6."
+**Context**: CONSTRUCTION - U4 Code Generation review gate. The generated code is not approved. The commit and push were authorized separately and don't count as approval of the code.
+
+---

@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 import { createApp, type App } from "../../src/main/app";
 import { CONFIG } from "../../src/shared/config";
-import { ApiKeyCheckReply, ChecklistJudgement } from "../../src/shared/schemas";
+import { ApiKeyCheckReply, checklistJudgement } from "../../src/shared/schemas";
 import { fillTemplate } from "../../src/shared/template";
 
 const DEMO_REPO = fileURLToPath(new URL("../../resources/demo-repo", import.meta.url));
@@ -44,14 +44,14 @@ describe("PiTutorModel against real Haiku (live)", () => {
     const checklist = ["A user can have several tabs open at once", "Each tab is its own socket"];
     const user = fillTemplate(CONFIG.prompts.checklistGradingUser, {
       prompt: "Why does the hub keep a Set of sockets per user?",
-      checklist: checklist.map((p) => `- ${p}`).join("\n"),
+      checklist: checklist.map((p, i) => `${i + 1}. ${p}`).join("\n"),
       filePath: "src/hub.js",
       snippet: "this.byUser = new Map(); // userId -> Set of sockets (one per open tab)",
       answer: "Because one person can have the chat open in a few tabs, and each tab has its own connection.",
     });
-    const result = await tutor.model.generateJson(ChecklistJudgement, { system: CONFIG.prompts.checklistGradingSystem, user, maxTokens: CONFIG.maxTokens.checklistGrading }, signal());
+    const result = await tutor.model.generateJson(checklistJudgement(checklist.length), { system: CONFIG.prompts.checklistGradingSystem, user, maxTokens: CONFIG.maxTokens.checklistGrading }, signal());
     expect(result.ok).toBe(true);
-    if (result.ok) for (const point of [...result.value.value.hit, ...result.value.value.missed]) expect(checklist).toContain(point);
+    if (result.ok) expect(result.value.value.hit.length).toBeGreaterThan(0);
   });
 
   it("the written-response grader gives got-it to a full answer and not-yet to a wrong one (CQ4)", async () => {

@@ -4,7 +4,7 @@ import { FakeClock } from "../../../test/fakes";
 import { registerCoreComponentTypes } from "../../components/core-types";
 import { ComponentRegistry } from "../../components/registry/component-registry";
 import { CONFIG, type PiConfig } from "../../shared/config";
-import { ChecklistJudgement, PredictionJudgement, type Trigger } from "../../shared/schemas";
+import { checklistJudgement, PredictionJudgement, type Trigger } from "../../shared/schemas";
 import { fillTemplate } from "../../shared/template";
 import { EventLog } from "../event-log/event-log";
 import type { RecordSummaryForAgent } from "../learning-record/agent-summary";
@@ -127,17 +127,17 @@ describe("a demo session through the real agent and pipeline", () => {
 });
 
 describe("DemoTutorModel.generateJson", () => {
-  it("grades a written answer by the checklist points it mentions, in the card's wording", async () => {
+  it("grades a written answer by the numbers of the checklist points it mentions", async () => {
     const model = new DemoTutorModel({ clock: new FakeClock(), config: quickConfig() });
     const user = fillTemplate(CONFIG.prompts.checklistGradingUser, {
       prompt: "Why a Set?",
-      checklist: "- A user can have several tabs open at once\n- Each tab is its own socket",
+      checklist: "1. A user can have several tabs open at once\n2. Each tab is its own socket",
       filePath: "src/hub.js",
       snippet: "",
       answer: "Because a user may have several tabs open.",
     });
-    const result = await model.generateJson(ChecklistJudgement, { system: CONFIG.prompts.checklistGradingSystem, user, maxTokens: 10 }, new AbortController().signal);
-    expect(result.ok && result.value.value).toEqual({ hit: ["A user can have several tabs open at once"], missed: ["Each tab is its own socket"] });
+    const result = await model.generateJson(checklistJudgement(2), { system: CONFIG.prompts.checklistGradingSystem, user, maxTokens: 10 }, new AbortController().signal);
+    expect(result.ok && result.value.value).toEqual({ hit: [1] });
   });
 
   it("judges a prediction by its meaning words", async () => {
