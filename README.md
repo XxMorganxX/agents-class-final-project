@@ -42,7 +42,7 @@ A fixed quiz can't do this, because the right question depends on the code Claud
 - OpenAI was added as a second choice of model.
 - `/pi:start` became the main way to connect.
 
-**Not proven yet:** all automated tests pass, but the first live runs, on December 16, found three bugs they had missed: every card the real model wrote was rejected, some predictions were graded backwards, and answering an open card after End session froze the window. All three are fixed, but live checking since is small, and the last fix hasn't been tried live. No person has yet reviewed the questions the model writes. An AI check found 13 of 15 answer keys correct, below our 90% target. The [test summary](aidlc-docs/construction/build-and-test/build-and-test-summary.md) lists what was and wasn't checked.
+**Not proven yet:** all automated tests pass, but the first live runs, on December 16, found three bugs they had missed: every card the real model wrote was rejected, some predictions were graded backwards, and answering an open card after End session froze the window. All three are fixed. The demo in our final video shows one real session, from before the last fix, which hasn't been tried live. Claude operated the app in that session, not a student, and the end of the demo is scripted. No person has yet reviewed the questions the model writes. An AI check found 13 of 15 answer keys correct, below our 90% target. The [test summary](aidlc-docs/construction/build-and-test/build-and-test-summary.md) lists what was and wasn't checked.
 
 Left for later: student-drawn diagrams, difficulty that adapts, and memory across sessions. The [requirements](aidlc-docs/inception/requirements/requirements.md) (§3) list every change from our [founding idea](docs/founding-idea.md).
 
@@ -95,7 +95,7 @@ You need [Node.js](https://nodejs.org) 24.15 or later (or 22.22.2+) with npm 11,
 ### Demo mode
 
 ```sh
-git clone https://github.com/XxMorganxX/agents-class-final-project.git
+git clone --single-branch https://github.com/XxMorganxX/agents-class-final-project.git
 cd agents-class-final-project
 npm run setup     # installs the packages, then Electron
 npm run demo      # builds the app and opens it

@@ -29,7 +29,7 @@
 
 ## 3. Changes from the founding idea
 
-The team changed these points during Requirements Analysis. The founding idea document itself is unchanged.
+The team changed these points during Requirements Analysis. The founding idea document itself was not changed then. It was updated on 2026-12-16 to match what was built.
 
 | Founding idea | Now | Decided by |
 |---|---|---|
@@ -49,7 +49,7 @@ The team changed these points during Requirements Analysis. The founding idea do
 | NFR-5.3 (this document): one runtime file in Pi's app-data folder | The same, plus an owner-only copy in `~/.pi-sidecar/` for the plugin | U2 Functional Design, 2026-12-16 |
 | "Pi" (this document): the app's name | The app is called Vibe Killer. This document and the design documents keep "Pi" as its working name, and so do `/pi:start`, the plugin, `Pi.app` and the code | Alex, 2026-12-16, to match the recorded video |
 | NFR-4.2 (this document): no rule for how long debug content is kept | Deleted at the next launch | U1b Question 5, 2026-12-16 |
-| AC-2 and Q35 (this document): no replay mode | The app has a demo mode, `PI_FAKE_MODEL=1`, with a scripted model and Claude Code. It needs no key. The recorded demo uses it, so AC-2 is not met | Built 2026-11-30; recorded at Build and Test, 2026-12-16 |
+| AC-2 and Q35 (this document): no replay mode | The app has a demo mode, `PI_FAKE_MODEL=1`, with a scripted model and Claude Code. It needs no key. The final video shows a real session first and uses demo mode only at the end, labelled as scripted. AC-2 is partly met | Built 2026-11-30; recorded at Build and Test, 2026-12-16 |
 | NFR-6.1 (this document): macOS only | Real use is still for macOS. Demo mode and the tests also run on Linux | Build and Test, 2026-12-16 |
 | §3 of tech-env: runs from source, no installer | `npm run install:mac` installs a Mac app. Running from source still works | Built 2026-11-30 |
 | NFR-8.1 (this document): one end-to-end test | Four, all in demo mode | Build and Test, 2026-12-16 |
@@ -275,7 +275,7 @@ The README and `founding-idea.md` were updated on 2026-12-16 to match what was b
 
 - **AC-1 Demo app:** a real-time WebSocket chat server in TypeScript, built live with Claude Code. (Q32)
 - **AC-2 Live demo only:** a teammate uses Claude Code in real time, and the video shows Pi's real responses. (Q35)
-  *Note (2026-12-16):* a scripted demo mode was built as well, and the recorded demo uses it. Not met unless a live session is recorded.
+  *Note (2026-12-16):* partly met. The final video's demo opens with about 3.5 minutes of a real session: real Claude Code and real Haiku, with waits trimmed and some repeated cards cut. Claude operated the app, not a teammate. The last part, about 1 min 20 s, is the scripted demo mode and is labelled so.
 - **AC-3 End to end:** in one session on the demo app, every MVP component type that responds to the student appears at least once. The before-and-after check runs end to end, nothing crashes, and the automated tests pass. (Q34)
 - **AC-4 Answer-key quality:** teammates hand-review 20 exercises generated from recorded hook fixtures. At least 90% have a correct answer key for the actual code. (Q34)
 - **AC-5 Works without videos:** a clean machine without the video runner runs the full demo flow, and turning videos on shows what is missing.

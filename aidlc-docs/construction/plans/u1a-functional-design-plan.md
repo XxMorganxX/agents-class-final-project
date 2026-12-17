@@ -55,6 +55,8 @@ X) Other (please describe after [Answer]: tag below)
 
 [Answer]: A. No option was marked recommended here. The agent applied A under the team's instruction "yes use recommended then continue"; the team confirms or changes it at the design review.
 
+*Note (2026-12-16): confirmed with no changes when U1a was approved. See `audit.md`, 2026-12-16T20:57:57Z, which covers the six answers the agent filled in.*
+
 ## Question 4
 When a setting is invalid, US-33 says Pi refuses to start and names the value. If several are wrong, what should the message show?
 
@@ -68,6 +70,8 @@ X) Other (please describe after [Answer]: tag below)
 
 [Answer]: A. Not marked recommended in this file; A was shown to the team as the current behavior. Applied under "yes use recommended then continue"; the team confirms or changes it at the design review.
 
+*Note (2026-12-16): confirmed with no changes when U1a was approved. See `audit.md`, 2026-12-16T20:57:57Z, which covers the six answers the agent filled in.*
+
 ## Question 5
 A test fails if a prompt or limit appears outside the config module. The code allows exceptions when a line carries a `config-ok:` comment with a reason (about 19 lines today, for things like drawing sizes). Is that acceptable under US-33?
 
@@ -79,6 +83,8 @@ X) Other (please describe after [Answer]: tag below)
 
 [Answer]: A. Not marked recommended in this file; A was shown to the team as the current behavior. Applied under "yes use recommended then continue"; the team confirms or changes it at the design review.
 
+*Note (2026-12-16): confirmed with no changes when U1a was approved. See `audit.md`, 2026-12-16T20:57:57Z, which covers the six answers the agent filled in.*
+
 ## Question 6
 `package.json` still calls the app "throwaway spike prototype", version `0.0.0-spike`. What should the submitted product be called?
 
@@ -89,3 +95,5 @@ B) Version `0.1.0` with the same description, to signal a first MVP
 X) Other (please describe after [Answer]: tag below)
 
 [Answer]: A. No option was marked recommended here. The agent applied A under the team's instruction "yes use recommended then continue"; the team confirms or changes it at the design review.
+
+*Note (2026-12-16): confirmed with no changes when U1a was approved. See `audit.md`, 2026-12-16T20:57:57Z, which covers the six answers the agent filled in.*

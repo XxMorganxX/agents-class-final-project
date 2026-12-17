@@ -37,18 +37,18 @@ flowchart TD
         RE["Reverse Engineering<br/><b>SKIP</b>"]
         RA["Requirements Analysis<br/><b>COMPLETED</b>"]
         US["User Stories<br/><b>COMPLETED</b>"]
-        WP["Workflow Planning<br/><b>IN PROGRESS</b>"]
-        AD["Application Design<br/><b>EXECUTE</b>"]
-        UG["Units Generation<br/>Planning and Generation<br/><b>EXECUTE</b>"]
+        WP["Workflow Planning<br/><b>COMPLETED</b>"]
+        AD["Application Design<br/><b>COMPLETED</b>"]
+        UG["Units Generation<br/>Planning and Generation<br/><b>COMPLETED</b>"]
     end
 
     subgraph CONSTRUCTION["CONSTRUCTION PHASE - after the milestone"]
-        FD["Functional Design<br/><b>EXECUTE</b>"]
-        NFRA["NFR Requirements<br/><b>EXECUTE</b>"]
-        NFRD["NFR Design<br/><b>EXECUTE</b>"]
+        FD["Functional Design<br/><b>COMPLETED</b>"]
+        NFRA["NFR Requirements<br/><b>COMPLETED</b>"]
+        NFRD["NFR Design<br/><b>COMPLETED</b>"]
         ID["Infrastructure Design<br/><b>SKIP</b>"]
-        CG["Code Generation<br/>Planning and Generation<br/><b>EXECUTE</b>"]
-        BT["Build and Test<br/><b>EXECUTE</b>"]
+        CG["Code Generation<br/>Planning and Generation<br/><b>COMPLETED</b>"]
+        BT["Build and Test<br/><b>COMPLETED</b>"]
     end
 
     subgraph OPERATIONS["OPERATIONS PHASE"]
@@ -84,11 +84,11 @@ flowchart TD
     style RE fill:#BDBDBD,stroke:#424242,stroke-width:2px,stroke-dasharray: 5 5,color:#000
     style ID fill:#BDBDBD,stroke:#424242,stroke-width:2px,stroke-dasharray: 5 5,color:#000
     style OPS fill:#BDBDBD,stroke:#424242,stroke-width:2px,stroke-dasharray: 5 5,color:#000
-    style AD fill:#FFA726,stroke:#E65100,stroke-width:3px,stroke-dasharray: 5 5,color:#000
-    style UG fill:#FFA726,stroke:#E65100,stroke-width:3px,stroke-dasharray: 5 5,color:#000
-    style FD fill:#FFA726,stroke:#E65100,stroke-width:3px,stroke-dasharray: 5 5,color:#000
-    style NFRA fill:#FFA726,stroke:#E65100,stroke-width:3px,stroke-dasharray: 5 5,color:#000
-    style NFRD fill:#FFA726,stroke:#E65100,stroke-width:3px,stroke-dasharray: 5 5,color:#000
+    style AD fill:#4CAF50,stroke:#1B5E20,stroke-width:3px,color:#fff
+    style UG fill:#4CAF50,stroke:#1B5E20,stroke-width:3px,color:#fff
+    style FD fill:#4CAF50,stroke:#1B5E20,stroke-width:3px,color:#fff
+    style NFRA fill:#4CAF50,stroke:#1B5E20,stroke-width:3px,color:#fff
+    style NFRD fill:#4CAF50,stroke:#1B5E20,stroke-width:3px,color:#fff
     style Start fill:#CE93D8,stroke:#6A1B9A,stroke-width:3px,color:#000
     style Stop fill:#CE93D8,stroke:#6A1B9A,stroke-width:3px,color:#000
     style End fill:#CE93D8,stroke:#6A1B9A,stroke-width:3px,color:#000
@@ -102,24 +102,24 @@ flowchart TD
 ### Text alternative
 
 ```
-Phase 1: INCEPTION (this milestone)
+Phase 1: INCEPTION (the November milestone)
 - Workspace Detection ....... COMPLETED (2026-11-19)
 - Reverse Engineering ....... SKIP (greenfield)
 - Requirements Analysis ..... COMPLETED (2026-11-23)
 - User Stories .............. COMPLETED (2026-11-24)
-- Workflow Planning ......... IN PROGRESS
-- Application Design ........ EXECUTE
-- Units Generation .......... EXECUTE
+- Workflow Planning ......... COMPLETED (2026-11-24)
+- Application Design ........ COMPLETED (2026-11-25)
+- Units Generation .......... COMPLETED (2026-11-25)
   >> Milestone stop point: stop after Units Generation is approved
 
 Phase 2: CONSTRUCTION (final project, two-week build), repeated per unit
-- Functional Design ......... EXECUTE (units with business logic)
-- NFR Requirements .......... EXECUTE (light; stack is already chosen)
-- NFR Design ................ EXECUTE (units that carry NFRs)
+- Functional Design ......... COMPLETED 2026-12-16 (units with business logic)
+- NFR Requirements .......... COMPLETED 2026-12-16 (light; stack is already chosen)
+- NFR Design ................ COMPLETED 2026-12-16 (units that carry NFRs)
 - Infrastructure Design ..... SKIP (runs locally, no cloud resources)
-- Code Generation ........... EXECUTE (always)
+- Code Generation ........... COMPLETED 2026-12-16 (always; U7 dropped)
 Then, once for all units:
-- Build and Test ............ EXECUTE (always)
+- Build and Test ............ COMPLETED 2026-12-16 (always)
 
 Phase 3: OPERATIONS
 - Operations ................ PLACEHOLDER
@@ -162,7 +162,7 @@ Phase 3: OPERATIONS
 Not applicable (greenfield). The build order of the units is decided in Units Generation.
 
 ## Estimated Timeline
-- **Total stages:** 13. 6 completed (Workspace Detection, Requirements Analysis, User Stories, Workflow Planning, Application Design, Units Generation), 5 to execute in Construction (Functional Design, NFR Requirements, NFR Design, Code Generation, Build and Test), 2 skipped (Reverse Engineering, Infrastructure Design). Operations is a placeholder and is not counted.
+- **Total stages:** 13. 11 completed: 6 in Inception (Workspace Detection, Requirements Analysis, User Stories, Workflow Planning, Application Design, Units Generation) and 5 in Construction (Functional Design, NFR Requirements, NFR Design, Code Generation, Build and Test). 2 skipped (Reverse Engineering, Infrastructure Design). Operations is a placeholder and is not counted.
 - **This milestone (due 2026-11-24, 11:59 PM):** Workflow Planning, Application Design and Units Generation. Each has a team approval and a checkpoint commit.
 - **Construction (final project, due 2026-12-16):** the two-week build window from the Run Scope. Functional Design, NFR Requirements, NFR Design and Code Generation run once per unit, then Build and Test runs once. The number of units, and so the per-unit schedule, is set in Units Generation.
 
@@ -176,4 +176,4 @@ Not applicable (greenfield). The build order of the units is decided in Units Ge
   - Every story maps to exactly one unit before Construction starts
   - PBT Partial: PBT-09 met at NFR Requirements; PBT-02, 03, 07 and 08 met at Code Generation
   - AC-3 to AC-6 pass at Build and Test
-  - Construction does not start in this run (milestone stop point)
+  - For the November milestone only: Construction does not start in that run (milestone stop point). It started on 2026-12-16

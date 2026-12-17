@@ -24,6 +24,8 @@ X) Other (please describe after [Answer]: tag below)
 
 [Answer]: A. Not marked recommended in this file; A was shown to the team as the current behavior. Applied under "yes use recommended then continue"; the team confirms or changes it at the design review.
 
+*Note (2026-12-16): confirmed with no changes when U1a was approved. See `audit.md`, 2026-12-16T20:57:57Z, which covers the six answers the agent filled in.*
+
 ## Question 2
 When a message fails its schema check, Pi drops it and logs it (NFR-5.6). What should the log contain, given NFR-4 keeps student content out of normal logs?
 
@@ -34,3 +36,5 @@ B) The content as well, but only when the debug setting is on
 X) Other (please describe after [Answer]: tag below)
 
 [Answer]: A. No option was marked recommended here. The agent applied A under the team's instruction "yes use recommended then continue"; the team confirms or changes it at the design review.
+
+*Note (2026-12-16): confirmed with no changes when U1a was approved. See `audit.md`, 2026-12-16T20:57:57Z, which covers the six answers the agent filled in.*

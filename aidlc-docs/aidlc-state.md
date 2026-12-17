@@ -61,15 +61,6 @@ Construction starts from the existing prototype (built 2026-11-29, see the "Spik
 - [x] Units Generation (approved 2026-11-25; plan `inception/plans/unit-of-work-plan.md` with 15 answers, 6 clarifications in three rounds and the team changes before approval; `inception/application-design/`: unit-of-work.md (8 units: U1a, U1b, U4, U3, U5, U2, U6, U7 optional), unit-of-work-dependency.md, unit-of-work-story-map.md (36 stories, each in one unit); AC-5 and J2 notes added per clarification 6)
 
 ### 🟢 CONSTRUCTION PHASE
-- [ ] Functional Design - SKIP for current task (no new business logic)
-- [ ] NFR Requirements - SKIP for current task (existing NFR-5.6 is explicit; no new NFR)
-- [ ] NFR Design - SKIP for current task (no new design pattern or logical component)
-- [ ] Infrastructure Design - SKIP (local-only app; no infrastructure change)
-- [x] Code Generation - implemented and verified for U1a / C2 and U2 / C6; CI and hook deadline additions began as pragmatic fallbacks, and the user subsequently explicitly requested merging the PR containing them
-- [x] Build and Test - first GitHub CI run exposed a flaky oversized-body test; the fixture was stabilized, and the focused test, typecheck, lint, full 1,243-test suite, and GitHub Actions run 47741141432 all passed
-
-The checkboxes above are for the bounded task of 2026-12-07 only. Progress for the full units:
-
 | Unit | Functional Design | NFR Requirements | NFR Design | Code Generation |
 |---|---|---|---|---|
 | U1a | Approved 2026-12-16 | Approved 2026-12-16 | Approved 2026-12-16 | Approved 2026-12-16 |
@@ -85,6 +76,17 @@ The checkboxes above are for the bounded task of 2026-12-07 only. Progress for t
 - [x] Changes carried back to the Inception documents, vision, technical environment and README
 
 ### Final Project Task Progress (2026-12-07)
+This is the bounded task of 2026-12-07 only, not the full units above.
+
+Construction stages for the task:
+- [-] Functional Design - SKIP for current task (no new business logic)
+- [-] NFR Requirements - SKIP for current task (existing NFR-5.6 is explicit; no new NFR)
+- [-] NFR Design - SKIP for current task (no new design pattern or logical component)
+- [-] Infrastructure Design - SKIP (local-only app; no infrastructure change)
+- [x] Code Generation - implemented and verified for U1a / C2 and U2 / C6; CI and hook deadline additions began as pragmatic fallbacks, and the user subsequently explicitly requested merging the PR containing them
+- [x] Build and Test - first GitHub CI run exposed a flaky oversized-body test; the fixture was stabilized, and the focused test, typecheck, lint, full 1,243-test suite, and GitHub Actions run 47741141432 all passed
+
+Task steps:
 - [x] Requirements Analysis approved; `inception/requirements/task-2026-12-06-bounded-prediction-result.md`
 - [x] Workflow Planning approved; `inception/plans/task-2026-12-06-execution-plan.md`
 - [x] U1a Code Generation Planning approved

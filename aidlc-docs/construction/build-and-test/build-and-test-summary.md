@@ -14,7 +14,7 @@ The live runs used Alex's Linux laptop, a real key, real Claude Code and the rea
 
 - `/pi:start` connected from a real session, and all four setup checks passed.
 - With bugs 1 and 2 fixed, one real session prepared 14 cards: predictions, explanations, diagrams, multiple choice and a drill-down.
-- In that session a wrong prediction was graded wrong, using Claude's own test run, and a right one was graded right. The footer read $0.01.
+- In that session a wrong prediction was graded wrong, using Claude's own test run, and a right one was graded right. Predictions were right 1 of 2 times before and 2 of 2 after, and the cost was $0.01. This session is the one in the final video. It ran before bug 3 was fixed, so the window had to be reloaded to reach the summary.
 
 **Bug 1, fixed: no real card was ever shown.** Haiku called `show_component`, and every call was rejected: 4 of 4 in one tutor run, then 3 of 3 in the next. The tool's inputs were a list of alternatives, and the pi toolkit sends Claude only named inputs, so Haiku was told the tool takes none. The scripted model skips that step, so every automated test passed.
 
@@ -82,8 +82,8 @@ No coverage figure is measured.
 | Criterion | Result |
 |---|---|
 | AC-1 Chat app built live with Claude Code | **Not done** |
-| AC-2 The demo shows the app's real responses | **Not met** by the recorded demo, which uses demo mode, where the model and Claude Code are scripted |
-| AC-3 Every answerable card type, the before-and-after check, no crash, tests pass | Met in demo mode by the end-to-end tests. Not tried in a live session |
+| AC-2 The demo shows the app's real responses | **Partly.** The final video's demo opens with about 3.5 minutes of a real session: real Claude Code and real Haiku, with waits trimmed and some repeated cards cut. Claude operated the window and typed the answers, as Alex asked, so no teammate used it live. The last part, about 1 min 20 s, is demo mode and is labelled as scripted |
+| AC-3 Every answerable card type, the before-and-after check, no crash, tests pass | Met in demo mode by the end-to-end tests. Not met live: the recorded session didn't show every type, and it froze after End session (bug 3) |
 | AC-4 20 generated questions, at least 90% with a right answer key | **Not done.** After approval: 15 of 20 questions made, none marked by a person. An AI check found 13 of 15 keys correct (86.7%) |
 | AC-5 Works without videos | The demo runs in a fresh clone with no video tools installed. The laptop itself wasn't new. The second half doesn't apply, because videos were dropped |
 | AC-6 Clean install, and hooks removed leave the settings file unchanged | **Partly.** Automated tests cover removal. No teammate has followed the README on a Mac, and the real settings file wasn't touched |

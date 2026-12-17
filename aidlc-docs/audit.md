@@ -1391,3 +1391,11 @@ I think A, yes, but also, if someone has the hooks and the plugin, Pi needs to i
 **Context**: CONSTRUCTION - Build and Test, live checks.
 
 ---
+
+## Documentation Corrections After an Audit of a Fresh Clone
+**Timestamp**: 2026-12-17T03:46:46Z
+**User Input**: "(no new message; the coordinating Claude session sent the corrections and cited Alex's earlier words, word for word: "id like you to do all of this  except the peer evals")"
+**AI Response**: "Checked each reported point against the files before changing it, and all seven held. Added --single-branch to the README's clone commands, moved the December 7 checklist under its own heading in aidlc-state.md, marked finished stages in execution-plan.md and the December 6 task plan, added dated notes to the six U1a answers citing the approval at 2026-12-16T20:57:57Z without rewording them, corrected the line about the founding idea, and updated AC-2, the README and the Build and Test summary for the live session in the final video. The details of the video came from the coordinating session; this agent has not watched it. Still not done: the Mac app check, the README followed on a Mac, AC-4 and the human reviews."
+**Context**: CONSTRUCTION - Build and Test, documentation only.
+
+---

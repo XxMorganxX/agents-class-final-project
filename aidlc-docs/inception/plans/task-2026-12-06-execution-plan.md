@@ -40,7 +40,7 @@ flowchart TD
 
 ### Text Alternative
 
-Requirements Analysis and Workflow Planning are approved. The original U1a code-generation plan was approved. Its implementation now also contains CI and a hook deadline correction selected as a pragmatic fallback; team review of those scope amendments is pending. Functional Design, NFR Requirements, NFR Design, and Infrastructure Design are skipped for this isolated contract change. Build and Test awaits code-generation review. Operations remains a placeholder.
+Requirements Analysis and Workflow Planning are approved. The original U1a code-generation plan was approved. Its implementation now also contains CI and a hook deadline correction selected as a pragmatic fallback; team review of those scope amendments is pending. Functional Design, NFR Requirements, NFR Design, and Infrastructure Design are skipped for this isolated contract change. Build and Test is complete, and the work was merged on 2026-12-09 at the user's request (see `audit.md`). Operations remains a placeholder.
 
 ## Stages
 
@@ -52,12 +52,12 @@ Requirements Analysis and Workflow Planning are approved. The original U1a code-
 
 ### Construction
 
-- [ ] Functional Design — **SKIP**; no new business logic or domain model
-- [ ] NFR Requirements — **SKIP**; no new NFR, and the existing NFR-5.6 contract is explicit
-- [ ] NFR Design — **SKIP**; no new design pattern or logical component
-- [ ] Infrastructure Design — **SKIP**; local-only app, no infrastructure change
-- [ ] Code Generation — **IN PROGRESS** for U1a / C2 Shared Schemas and the fallback CI/C6 scope amendment
-- [ ] Build and Test — **EXECUTE** focused validation for this task
+- [-] Functional Design — **SKIP**; no new business logic or domain model
+- [-] NFR Requirements — **SKIP**; no new NFR, and the existing NFR-5.6 contract is explicit
+- [-] NFR Design — **SKIP**; no new design pattern or logical component
+- [-] Infrastructure Design — **SKIP**; local-only app, no infrastructure change
+- [x] Code Generation — **COMPLETED**, merged to `main` on 2026-12-09 in PR #2, for U1a / C2 Shared Schemas and the fallback CI/C6 scope amendment
+- [x] Build and Test — **COMPLETED**, focused validation for this task
 
 ### Operations
 
