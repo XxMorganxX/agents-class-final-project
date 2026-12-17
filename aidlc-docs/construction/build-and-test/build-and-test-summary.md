@@ -73,7 +73,18 @@ After the project was submitted, Alex asked for a bug hunt and a draft pull requ
 | Typecheck and lint | Pass |
 | Full suite, Linux | 1,466 passed, 2 skipped (one needs a Mac, one needs the fish shell). Passed on 3 of 3 runs |
 | End to end, demo mode, Linux | 4 of 4 passed |
-| A real model, real Claude Code, a Mac | **Not run** |
+| Real Claude Code and real Haiku, Linux | One live try passed, see below |
+| A Mac (opening the installed app), the fish shell | **Not run** |
+
+**The live try** was one run of commit `c2d49d0` by the coordinating Claude session on Alex's Linux laptop, about 1:12 to 1:17 AM Eastern, with scripted clicks. It cost about $0.01.
+
+- Cards kept coming after `/clear` then `/pi:start`, and after End session then `/pi:start`, which started a fresh feed.
+- Of 18 tutor runs, 15 showed a card, 2 found nothing to teach and 1 failed. The failed one was the End-session run still in progress when `/pi:start` was sent.
+- No reply was cut off by the 2,000-token limit. In four runs the first card was refused, then corrected in the same run.
+- One system design card couldn't be drawn and showed its text instead (DGM-1).
+- No "Explain it back" card came up, so Claude Code's check of those cards and the reading of its verdict have automated tests only. So do most of the smaller fixes.
+
+**Small open item:** the failed run is logged with the reason `timeout` after 5.5 seconds. The likely cause is that `/pi:start` stopped it, so the reason is misleading. It wasn't changed.
 
 **The team decides:** BND-3 to BND-6 (what `/pi:start` and `/clear` do to a session), PIP-8 (time limits count from the run's start, while NFR-2.1 and US-17 say "from the event") and PIP-9 (60 seconds for the whole run once a check has started).
 

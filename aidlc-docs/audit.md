@@ -1442,3 +1442,11 @@ I think A, yes, but also, if someone has the hooks and the plugin, Pi needs to i
 **Context**: CONSTRUCTION - Build and Test, after the December 16 deadline. The branch must not be merged until the project is graded.
 
 ---
+
+## Bug Hunt After Submission - Live Try of the Branch
+**Timestamp**: 2026-12-17T06:17:46Z
+**User Input**: None. The coordinating Claude session ran this check and reported the result.
+**AI Response**: "Recorded one live try of commit c2d49d0, about 1:12 to 1:17 AM Eastern on 2026-12-17, on Alex's Linux laptop with real Claude Code, real Haiku and scripted clicks, for about $0.01. It passed. Cards kept coming after /clear then /pi:start, and after End session then /pi:start. Of 18 tutor runs, 15 showed a card, 2 found nothing to teach and 1 failed: the End-session run in progress when /pi:start was sent, logged as timeout, probably misleading. No reply was cut off, and four first cards were corrected in the same run. One system design card showed its text because it couldn't be drawn. No written-response card came up. This updates the entry above, which says no real model or Claude Code was used; that was true when it was written."
+**Context**: CONSTRUCTION - Build and Test, documentation only. A Mac and the fish shell are still untested. This isn't team approval, and the pull request stays a draft.
+
+---
