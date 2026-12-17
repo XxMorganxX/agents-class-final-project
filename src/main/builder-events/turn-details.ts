@@ -88,9 +88,26 @@ export function parseTurnDetails(text: string, config: Readonly<PiConfig> = CONF
   };
 }
 
-/** A Bash command counts as a test run when it matches one of config.builderEvents.testCommandPatterns. */
+/** Text that only mentions a command: a file written with `<<EOF`, then anything in quotes. */
+const HEREDOC = /<<-?\s*(['"]?)(\w+)\1[^\n]*\n[\s\S]*?(?:\n\s*\2\s*(?=\n|$)|$)/g;
+const SHELL_C = /\b(?:ba|z|da)?sh\s+-l?c\s+(['"])([\s\S]*?)\1/g;
+const QUOTED = /'[^']*'|"(?:[^"\\]|\\[\s\S])*"/g;
+const ASSIGNMENTS = /^(?:\w+=\S*\s+)+/;
+
+/**
+ * EVT-9: a Bash command counts as a test run when one of its parts (between `&&`, `;`, `|` and line
+ * ends) matches `testCommandPatterns` and isn't an install, a search, a commit or the like.
+ */
 export function isTestCommand(command: string, config: Readonly<PiConfig> = CONFIG): boolean {
-  return config.builderEvents.testCommandPatterns.some((source) => new RegExp(source).test(command));
+  const { testCommandPatterns, notTestCommandPatterns } = config.builderEvents;
+  const matches = (patterns: readonly string[], part: string) => patterns.some((source) => new RegExp(source).test(part));
+  return command
+    .replace(HEREDOC, "\n")
+    .replace(SHELL_C, "; $2 ;")
+    .replace(QUOTED, "''")
+    .split(/[;&|\n()]+/)
+    .map((part) => part.trim().replace(ASSIGNMENTS, ""))
+    .some((part) => !part.startsWith("#") && matches(testCommandPatterns, part) && !matches(notTestCommandPatterns, part));
 }
 
 interface Part {

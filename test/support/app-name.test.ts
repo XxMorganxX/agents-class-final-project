@@ -39,7 +39,7 @@ describe("the app's name (NAM-1)", () => {
     const errors: Parameters<typeof describeStartupError>[0][] = [
       { kind: "config-invalid", problems: ["caps"] },
       { kind: "missing-env", variable: "ANTHROPIC_API_KEY or OPENAI_API_KEY" },
-      { kind: "unknown-provider", variable: "PI_MODEL_PROVIDER", value: "x", known: ["anthropic", "openai"] },
+      { kind: "unknown-provider", variable: "PI_MODEL_PROVIDER", known: ["anthropic", "openai"] },
       { kind: "port-in-use" },
       { kind: "hook-server-failed" },
       { kind: "app-data-unavailable", path: "/data" },

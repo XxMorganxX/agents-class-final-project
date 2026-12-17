@@ -178,4 +178,33 @@ describe("isTestCommand", () => {
     expect(isTestCommand("node server.js")).toBe(false);
     expect(isTestCommand("npm install ws")).toBe(false);
   });
+
+  it.each([
+    "npm install --save-dev vitest",
+    "pip install pytest",
+    "python3 -m pip install pytest",
+    "grep -rn jest package.json",
+    "git commit -m 'make npm test pass'",
+    "git add . && git commit -m \"fix; npm test is green\"",
+    "cat > README.md <<'EOF'\nRun it:\nnpm test\nEOF",
+    "which pytest",
+    "# npm test",
+  ])("doesn't count a command that only mentions a test tool: %s (EVT-9)", (command) => {
+    expect(isTestCommand(command)).toBe(false);
+  });
+
+  it.each([
+    "npm test",
+    "npm install && npm test",
+    "cd server && CI=1 npm run test -- --run 2>&1 | tail -20",
+    "npx --yes vitest run",
+    "git stash; pytest -q",
+    "bash -c 'cd app && npm test'",
+    "time go test ./...",
+    "npm install --save-dev vitest\nnpx vitest run",
+    "docker compose exec app pytest",
+    "cat > a.test.js <<EOF\nx\nEOF\nnode --test a.test.js",
+  ])("still counts: %s (EVT-9)", (command) => {
+    expect(isTestCommand(command)).toBe(true);
+  });
 });

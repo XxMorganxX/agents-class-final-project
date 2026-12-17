@@ -70,7 +70,7 @@ function piCommandPattern(config: Readonly<PiConfig>): RegExp {
  */
 export function isPiEntry(entry: unknown, config: Readonly<PiConfig> = CONFIG, script?: string): boolean {
   if (!isJsonObject(entry) || entry.type !== "command" || typeof entry.command !== "string") return false;
-  return (script !== undefined && entry.command.includes(script)) || piCommandPattern(config).test(entry.command);
+  return (script !== undefined && entry.command.includes(`node ${script}`)) || piCommandPattern(config).test(entry.command);
 }
 
 /**

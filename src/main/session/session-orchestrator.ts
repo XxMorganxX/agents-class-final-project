@@ -75,6 +75,8 @@ export interface SessionOrchestratorDeps {
   readonly model: TutorModel;
   /** The name the summary shows beside the model cost (SUM-2); Haiku when left out. */
   readonly modelName?: string;
+  /** The Claude Code session `/pi:start` named, if any (BND-9). */
+  readonly boundSessionId?: () => string | undefined;
   readonly config?: Readonly<PiConfig>;
 }
 
@@ -95,6 +97,8 @@ interface CardEntry {
   view: CardView<unknown>;
   readonly record?: CardRecord;
   readonly origin: Origin;
+  /** Where its question comes from: only a test run from there can settle it (BND-9). */
+  readonly place: Place;
   recovery: RecoveryState;
   /** The recovery card working on this card's miss right now. */
   currentStepCard?: CardId;
@@ -107,11 +111,19 @@ interface CardEntry {
   actualLogged?: boolean;
   retryTimer?: TimerHandle;
   closed: boolean;
+  /** When the student closed it (ms): the next card became the one on screen then. */
+  closedAtMs?: number;
+}
+
+/** The Claude Code session and folder Pi follows. Before any `/pi:start` there is no session id. */
+interface Place {
+  readonly sessionId: string | undefined;
+  readonly root: string | undefined;
 }
 
 type RunItem =
-  | { readonly kind: "builder"; readonly events: readonly BuilderEvent[]; readonly receivedAt: Iso; readonly secondAfterStop?: true }
-  | { readonly kind: "recovery"; readonly parentCardId: CardId; readonly nextStep: NextStep; readonly receivedAt: Iso }
+  | { readonly kind: "builder"; readonly events: readonly BuilderEvent[]; readonly place: Place; readonly secondAfterStop?: true }
+  | { readonly kind: "recovery"; readonly parentCardId: CardId; readonly nextStep: NextStep }
   | { readonly kind: "end-session"; readonly concept: ConceptId };
 
 const STEP_TO_NEXT: Partial<Record<RecoveryStep, NextStep>> = {
@@ -127,10 +139,14 @@ export class SessionOrchestrator {
   private readonly cards = new Map<CardId, CardEntry>();
   private readonly queue: RunQueue<RunItem>;
   private readonly lifetime = new AbortController();
+  /** Stops the run in progress when End session makes its card useless (END-2). */
+  private runStop: AbortController | undefined;
   private readonly inFlight = new Set<Promise<unknown>>();
   private readonly startedAt: Iso;
   /** Prompts wait here until a file change or a turn end starts a run, then join its trigger. */
   private carry: BuilderEvent[] = [];
+  /** The project folder `carry` is about. */
+  private carryRoot: string | undefined;
   private turn: TurnState = INITIAL_TURN;
   /** The last test run of Claude's latest turn, until the next prompt (TST-2, TST-4). */
   private lastTestRun: TestRun | undefined;
@@ -155,7 +171,9 @@ export class SessionOrchestrator {
       run: (item) => this.runItem(item),
       mergeable: (item) => item.kind === "builder",
       merge: (current, next) =>
-        current.kind === "builder" && next.kind === "builder" ? { kind: "builder", events: [...current.events, ...next.events], receivedAt: next.receivedAt } : next,
+        current.kind === "builder" && next.kind === "builder" && current.place.root === next.place.root
+          ? { kind: "builder", events: [...current.events, ...next.events], place: next.place }
+          : next,
       onChange: () => this.pushStatus(),
     });
     this.unsubscribe = [
@@ -195,7 +213,7 @@ export class SessionOrchestrator {
         case "prompt-sent":
           this.turn = afterPromptSent(this.turn);
           this.lastTestRun = undefined;
-          this.carry.push(event);
+          this.keepForNextRun(event);
           return;
         case "file-changed":
           if (!isSignificantFile(event.filePath, this.config)) {
@@ -217,10 +235,34 @@ export class SessionOrchestrator {
     }
   }
 
-  private enqueueBuilder(event: BuilderEvent): void {
-    const events = [...this.carry, event];
+  /** `/pi:start` moved Pi to another Claude Code session or folder: what the earlier one did last is over (BND-9). */
+  sessionMoved(): void {
+    this.lastTestRun = undefined;
     this.carry = [];
-    this.queue.enqueue({ kind: "builder", events, receivedAt: event.at });
+  }
+
+  private place(): Place {
+    return { sessionId: this.deps.boundSessionId?.(), root: this.deps.pipeline.currentRoot() };
+  }
+
+  /** The card was asked in the session and folder Pi follows now. A card from before any `/pi:start` counts by folder alone. */
+  private isFollowed(entry: CardEntry): boolean {
+    const now = this.place();
+    return entry.place.root === now.root && (entry.place.sessionId === undefined || entry.place.sessionId === now.sessionId);
+  }
+
+  /** The event joins the next run. Anything kept about another project is dropped (BND-3). */
+  private keepForNextRun(event: BuilderEvent): void {
+    const root = this.deps.pipeline.currentRoot();
+    this.carry = this.carryRoot === root ? [...this.carry, event] : [event];
+    this.carryRoot = root;
+  }
+
+  private enqueueBuilder(event: BuilderEvent): void {
+    const place = this.place();
+    const events = [...(this.carryRoot === place.root ? this.carry : []), event];
+    this.carry = [];
+    this.queue.enqueue({ kind: "builder", events, place });
   }
 
   /**
@@ -247,12 +289,13 @@ export class SessionOrchestrator {
       this.setState(entry, { ...state, phase: entry.closed ? "closed" : "answered", response: value, offeredActions: [] });
       this.stepFinished(entry);
       // TST-2: a test Claude's latest turn already ran is the result (at the Haiku cap nothing could judge it).
-      if (this.lastTestRun !== undefined && !this.haikuCapReached()) void this.track(this.judge(entry, { text: testRunText(this.lastTestRun, this.config), source: "builder-test-run" }));
+      if (this.lastTestRun !== undefined && this.isFollowed(entry) && !this.haikuCapReached()) void this.track(this.judge(entry, { text: testRunText(this.lastTestRun, this.config), source: "builder-test-run" }));
       return ok({ kind: "prediction", outcome: "no-result" });
     }
 
     // Lock the card before the first await, so a second quick response is refused (US-18).
     this.setState(entry, { ...state, phase: "grading", response: value });
+    this.recordAnswer(entry);
     return this.track(this.gradeResponse(entry, def, value));
   }
 
@@ -305,6 +348,7 @@ export class SessionOrchestrator {
     const text = typeof result?.text === "string" ? result.text : "";
     // The window message is bounded here, where it comes in (U4 verification open issue).
     if (state.response === undefined || text.trim() === "" || text.length > this.config.cards.actualResultMaxChars) return err("invalid-response");
+    entry.gradingAttempts = 0;
     return this.track(this.judge(entry, { text, source: "student" }));
   }
 
@@ -318,6 +362,7 @@ export class SessionOrchestrator {
     this.sessionEnded = true;
     this.carry = [];
     this.queue.clear((item) => item.kind === "builder");
+    this.runStop?.abort();
     this.pushStatus();
     this.deps.log.logEvent("session-end-requested");
     const covered = conceptsCovered(this.deps.record.events());
@@ -366,11 +411,23 @@ export class SessionOrchestrator {
 
   private async runItem(item: RunItem): Promise<void> {
     if (this.disposed || (item.kind === "builder" && this.sessionEnded)) return;
+    if (item.kind === "builder" && item.place.root !== this.deps.pipeline.currentRoot()) {
+      // BND-3: the student moved Pi to another project while this run waited.
+      this.deps.log.logEvent("run-skipped", { reason: "project-changed" });
+      return;
+    }
     if (item.kind === "recovery" && this.sessionEnded) return this.noCard(item, "unavailable");
     if (this.haikuCapReached()) {
       // US-27: Pi stops intervening; the notice shows once.
       this.capNotice();
       return this.noCard(item, "cap");
+    }
+    if (item.kind === "builder" && !this.couldShowAnything()) {
+      // PACE-3: a run that can't show a card would only cost money. Its news waits for the turn's end.
+      this.carry = [...item.events, ...(this.carryRoot === item.place.root ? this.carry : [])];
+      this.carryRoot = item.place.root;
+      this.deps.log.logEvent("cadence-limit", { reason: "live-limit", liveShown: this.turn.liveExplanationsShown });
+      return;
     }
     const context = this.contextFor(item);
     if (context === undefined) return this.noCard(item, "unavailable");
@@ -380,13 +437,16 @@ export class SessionOrchestrator {
 
     this.preparing = true;
     this.pushStatus();
+    const stop = new AbortController();
+    if (item.kind !== "end-session") this.runStop = stop;
     let outcome: RunOutcome;
     try {
-      outcome = await this.deps.agent.run(context, this.lifetime.signal);
+      outcome = await this.deps.agent.run(context, AbortSignal.any([this.lifetime.signal, stop.signal]));
     } catch (cause) {
       outcome = { kind: "failed", error: { kind: "server", retriable: false, message: cause instanceof Error ? cause.message : String(cause) } };
     }
     this.preparing = false;
+    this.runStop = undefined;
     if (this.disposed) return;
     try {
       this.afterRun(item, outcome);
@@ -399,7 +459,10 @@ export class SessionOrchestrator {
   private afterRun(item: RunItem, outcome: RunOutcome): void {
     switch (outcome.kind) {
       case "failed":
-        this.modelFailed(outcome.error);
+        // Stopped by End session, or a reply that was cut off (RUN-7): neither means the model is unavailable.
+        if (outcome.error.kind === "bad-output") this.modelWorks();
+        else if (this.sessionEnded && item.kind !== "end-session") this.deps.log.logEvent("run-stopped", { reason: "session-ended" });
+        else this.modelFailed(outcome.error);
         return this.noCard(item, "unavailable");
       case "cap-reached":
         this.capNotice();
@@ -420,11 +483,20 @@ export class SessionOrchestrator {
     }
   }
 
+  /** Cadence would let some Builder-activity card through right now. */
+  private couldShowAnything(): boolean {
+    return [{ isExercise: false }, { isExercise: true }, { isExercise: true, liveDiagnostic: true }].some((card) => mayShow(card, this.turn, this.config).allowed);
+  }
+
+  /**
+   * The limits of PIP-3 count from here, the moment the run starts: a run that waited behind another
+   * one still gets its whole time (PIP-8).
+   */
   private contextFor(item: RunItem): AgentRunContext | undefined {
     const recordSummary = summarizeForAgent(this.deps.record.events(), this.config);
     switch (item.kind) {
       case "builder":
-        return { trigger: mergeActivity(item.events), recordSummary, turn: toAgentTurn(this.turn, this.config), videosAvailable: false, triggerAt: item.receivedAt };
+        return { trigger: mergeActivity(item.events), recordSummary, turn: toAgentTurn(this.turn, this.config), videosAvailable: false, triggerAt: this.now() };
       case "recovery": {
         const parent = this.cards.get(item.parentCardId);
         const grade = parent?.view.state.grade;
@@ -434,7 +506,7 @@ export class SessionOrchestrator {
           recordSummary,
           turn: unlimitedAgentTurn(this.config),
           videosAvailable: false,
-          triggerAt: item.receivedAt,
+          triggerAt: this.now(),
           respondingTo: { cardId: parent.view.cardId, type: parent.view.type, concept: parent.view.concept, fields: parent.view.fields },
         };
       }
@@ -445,7 +517,6 @@ export class SessionOrchestrator {
           recordSummary,
           turn: unlimitedAgentTurn(this.config),
           videosAvailable: false,
-          // Each "after" run gets its own start time, or later ones would be dropped at once (U3 note).
           triggerAt: this.now(),
           ...(situation === undefined ? {} : { beforeSituation: situation }),
         };
@@ -461,7 +532,7 @@ export class SessionOrchestrator {
     if (item.kind !== "builder" || item.secondAfterStop === true || !this.config.cadence.secondRunAfterStop) return;
     if (!item.events.some((event) => event.kind === "turn-ended") || !this.turn.turnEnded) return;
     if (this.deps.registry.get(card.type)?.isExercise !== true || !toAgentTurn(this.turn, this.config).exercisesAllowed) return;
-    this.queue.enqueue({ kind: "builder", events: item.events, receivedAt: this.now(), secondAfterStop: true });
+    this.queue.enqueue({ kind: "builder", events: item.events, place: item.place, secondAfterStop: true });
   }
 
   private judgedByActual(entry: CardEntry): boolean {
@@ -504,15 +575,13 @@ export class SessionOrchestrator {
         : item.kind === "recovery"
           ? { kind: "recovery", parentCardId: item.parentCardId }
           : { kind: "end-session", concept: item.concept };
-    this.addCard(card, def, origin);
-    if (item.kind === "recovery") {
-      const parent = this.cards.get(item.parentCardId);
-      if (parent !== undefined) parent.currentStepCard = card.cardId;
-    }
+    const parent = item.kind === "recovery" ? this.cards.get(item.parentCardId) : undefined;
+    this.addCard(card, def, origin, item.kind === "builder" ? item.place : (parent?.place ?? this.place()));
+    if (parent !== undefined) parent.currentStepCard = card.cardId;
     return true;
   }
 
-  private addCard(card: CardRecord, def: MainComponentType, origin: Origin): void {
+  private addCard(card: CardRecord, def: MainComponentType, origin: Origin, place: Place): void {
     const view: CardView<unknown> = {
       cardId: card.cardId,
       type: card.type,
@@ -524,7 +593,7 @@ export class SessionOrchestrator {
       shownAt: card.shownAt,
       state: { phase: "open", disputed: false, offeredActions: [] },
     };
-    this.cards.set(card.cardId, { view, record: card, origin, recovery: INITIAL_RECOVERY, stepFinished: false, answerRecorded: false, gradingAttempts: 0, closed: false });
+    this.cards.set(card.cardId, { view, record: card, origin, place, recovery: INITIAL_RECOVERY, stepFinished: false, answerRecorded: false, gradingAttempts: 0, closed: false });
     if (def.isExercise) {
       const question = questionOf(def, card.fields);
       const phase = def.judgeActual !== undefined ? predictionPhaseOf(card.fields) : undefined;
@@ -571,7 +640,6 @@ export class SessionOrchestrator {
       this.maybeShowSummary();
       return err("invalid-response");
     }
-    this.recordAnswer(entry);
     if (!graded.ok) return this.gradingFailed(entry, graded.error.kind === "model-failed" ? graded.error.error : undefined, { kind: "response", response });
 
     const grade = graded.value;
@@ -662,6 +730,11 @@ export class SessionOrchestrator {
     entry.gradingAttempts += 1;
     if (entry.gradingAttempts > this.config.session.gradingMaxRetries) {
       this.deps.log.logEvent("grading-gave-up", { cardId: entry.view.cardId, attempts: entry.gradingAttempts });
+      // A test run nobody could judge isn't the result: the student can still type one (TST-5).
+      if (pending.kind === "actual" && pending.actual.source === "builder-test-run") {
+        entry.pending = undefined;
+        delete rest.actualResult;
+      }
       this.setState(entry, { ...rest, phase: this.restingPhase(entry), offeredActions: [] });
       this.stepFinished(entry);
       this.maybeShowSummary();
@@ -693,7 +766,7 @@ export class SessionOrchestrator {
     const text = testRunText(run, this.config);
     for (const entry of this.cards.values()) {
       const state = entry.view.state;
-      if (!this.judgedByActual(entry) || state.response === undefined || state.actualResult !== undefined || state.grade !== undefined) continue;
+      if (!this.judgedByActual(entry) || !this.isFollowed(entry) || state.response === undefined || state.actualResult !== undefined || state.grade !== undefined) continue;
       void this.track(this.judge(entry, { text, source: "builder-test-run" }));
     }
   }
@@ -720,7 +793,7 @@ export class SessionOrchestrator {
     const nextStep = STEP_TO_NEXT[step];
     if (nextStep === undefined) return;
     if (this.sessionEnded) return this.applyRecovery(entry, { kind: "step-unavailable" });
-    this.queue.enqueue({ kind: "recovery", parentCardId: entry.view.cardId, nextStep, receivedAt: this.now() });
+    this.queue.enqueue({ kind: "recovery", parentCardId: entry.view.cardId, nextStep });
   }
 
   /** Show me the answer (US-25): the answer and why it is right. */
@@ -748,13 +821,24 @@ export class SessionOrchestrator {
   private close(entry: CardEntry): void {
     entry.closed = true;
     if (entry.origin.kind !== "summary") {
-      const openMs = Math.max(0, this.deps.clock.now() - Date.parse(entry.view.shownAt));
+      const openMs = Math.max(0, this.deps.clock.now() - this.onScreenSince(entry));
       this.append({ kind: "card-closed", cardId: entry.view.cardId, openMs: Number.isFinite(openMs) ? openMs : 0, at: this.now() });
     }
+    entry.closedAtMs = this.deps.clock.now();
     const state = entry.view.state;
     this.setState(entry, { ...state, phase: state.phase === "grading" ? "grading" : "closed" });
     this.stepFinished(entry);
     this.maybeShowSummary();
+  }
+
+  /** The window shows one card at a time, so a card's time starts when the last card before it closed. */
+  private onScreenSince(entry: CardEntry): number {
+    let since = Date.parse(entry.view.shownAt);
+    for (const other of this.cards.values()) {
+      if (other === entry) break;
+      if (other.closedAtMs !== undefined) since = Math.max(since, other.closedAtMs);
+    }
+    return since;
   }
 
   /** The phase a card rests in once nothing is pending. */
@@ -808,7 +892,7 @@ export class SessionOrchestrator {
       shownAt: this.now(),
       state: { phase: "open", disputed: false, offeredActions: [] },
     };
-    this.cards.set(view.cardId, { view, origin: { kind: "summary" }, recovery: INITIAL_RECOVERY, stepFinished: false, answerRecorded: false, gradingAttempts: 0, closed: false });
+    this.cards.set(view.cardId, { view, origin: { kind: "summary" }, place: this.place(), recovery: INITIAL_RECOVERY, stepFinished: false, answerRecorded: false, gradingAttempts: 0, closed: false });
     this.deps.log.logEvent("summary-shown", { concepts: summary.concepts.length });
     this.emit(() => this.deps.feed.cardAdded(view));
     this.pushStatus();
@@ -883,7 +967,10 @@ export class SessionOrchestrator {
     this.emit(() => this.deps.feed.cardUpdated({ cardId, codeChanged: true }));
   }
 
-  private setState(entry: CardEntry, state: CardState): void {
+  private setState(entry: CardEntry, next: CardState): void {
+    // A closed card being graded says so, or a reopened window would take it for the current card.
+    const { closed: _closed, ...rest } = next;
+    const state: CardState = entry.closed && next.phase === "grading" ? { ...rest, closed: true } : rest;
     entry.view = { ...entry.view, state };
     const cardId = entry.view.cardId;
     this.emit(() => this.deps.feed.cardUpdated({ cardId, state }));

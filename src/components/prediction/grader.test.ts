@@ -130,3 +130,33 @@ describe("judgePrediction, verification of U4", () => {
     expect(model.lastRequest.request.user).toContain("x".repeat(max));
   });
 });
+
+describe("judgePrediction, options that look alike (GRD-10)", () => {
+  const fields: PredictionFields = { ...withOptions, options: ["hello", "HELLO", "nothing"] };
+  const judge = (choice: number, text: string, model = new FakeTutorModel({})) => judgePrediction({ fields, prediction: { choice }, actual: { text, source: "student" }, model, signal: signal() });
+
+  it("tells options that differ only in case apart by the exact text", async () => {
+    expect(await judge(0, "HELLO")).toEqual({ ok: true, value: { kind: "prediction", outcome: "wrong" } });
+    expect(await judge(1, " HELLO ")).toEqual({ ok: true, value: { kind: "prediction", outcome: "right" } });
+  });
+
+  it("asks the judge when the text fits two options only by ignoring case, and is sure when it fits neither of the picked ones", async () => {
+    const model = new FakeTutorModel({ json: [{ value: { comparison: "Both fit.", outcome: "no-result" } }] });
+    expect(await judge(0, "Hello", model)).toEqual({ ok: true, value: { kind: "prediction", outcome: "no-result" } });
+    expect(await judge(2, "Hello")).toEqual({ ok: true, value: { kind: "prediction", outcome: "wrong" } });
+  });
+
+  it("shows the judge the options with their letters, so a result typed as a letter can be read", async () => {
+    const model = new FakeTutorModel({ json: [{ value: { outcome: "right" } }] });
+    await judge(1, "B", model);
+    if (model.lastRequest?.method !== "generateJson") throw new Error("expected a generateJson call");
+    expect(model.lastRequest.request.user).toContain("A. hello\nB. HELLO\nC. nothing");
+  });
+
+  it("says nothing about options for a prediction in the student's own words", async () => {
+    const model = new FakeTutorModel({ json: [{ value: { outcome: "right" } }] });
+    await judgePrediction({ fields: freeText, prediction: { text: "two" }, actual: fromTests("three"), model, signal: signal() });
+    if (model.lastRequest?.method !== "generateJson") throw new Error("expected a generateJson call");
+    expect(model.lastRequest.request.user).not.toContain("options");
+  });
+});

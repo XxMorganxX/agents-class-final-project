@@ -23,7 +23,8 @@ export interface VerificationReceipt {
   readonly at: Iso;
 }
 
-export type BridgeError = "timeout" | "cap-reached" | "cli-missing" | "not-logged-in" | "failed";
+/** `conflicting`: the reply held verdicts that differ, so it can't confirm anything (PIP-6). */
+export type BridgeError = "timeout" | "cap-reached" | "cli-missing" | "not-logged-in" | "conflicting" | "failed";
 
 export interface BuilderBridge {
   checkAnswerKey(request: AnswerKeyCheckRequest, signal: AbortSignal): Promise<Result<VerificationReceipt, BridgeError>>;

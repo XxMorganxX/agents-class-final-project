@@ -309,3 +309,39 @@ describe("show_component in the request pi builds (REG-6)", () => {
     expect((await toolSentTo("openai"))?.parameters).toMatchObject(inputs);
   });
 });
+
+describe("PiTutorModel: a reply cut off at the limit (RUN-7)", () => {
+  it("fails the run instead of calling it nothing to teach, and still reports the cost", async () => {
+    const { pi } = await fauxModel([fauxAssistantMessage("The student should look at how", { stopReason: "length" })]);
+    const result = await pi.runAgent(agentRequest([]), signal());
+    expect(result).toMatchObject({ ok: false, error: { kind: "bad-output", retriable: false } });
+    expect(!result.ok && result.error.usage?.outputTokens).toBeGreaterThan(0);
+  });
+});
+
+describe("PiTutorModel: an invalid component names its own mistake (REG-7)", () => {
+  const codeRef = { filePath: "src/hub.js", startLine: 1, endLine: 2 };
+  const mc = { question: "q", options: ["a", "b", "c", "d"], correctIndex: 1, explanation: "e", needsBuilderVerification: false, codeRef };
+  const cases: [string, string, unknown, RegExp][] = [
+    ["extra key on multiple-choice", "multiple-choice", { ...mc, whyOthersAreWrong: ["x", "y", "z"] }, /whyOthersAreWrong: /],
+    ["five options", "multiple-choice", { ...mc, options: ["a", "b", "c", "d", "e"] }, /options: must not have more than 4/],
+    ["repeated option", "multiple-choice", { ...mc, options: ["a", "b", "b", "d"] }, /options: .*(unique|duplicate)/],
+    ["six checklist points", "written-response", { prompt: "p", checklist: ["a", "b", "c", "d", "e", "f"], codeRef }, /checklist: must not have more than 5/],
+    ["a table row longer than its columns", "data-graphic", { kind: "table", title: "t", columns: ["a", "b"], rows: [["1", "2", "3"]] }, /a row has more cells than there are columns/],
+    ["no fields", "explanation", undefined, /fields: /],
+    ["five prediction options", "prediction", { phase: "before", situation: "s", options: ["a", "b", "c", "d", "e"], codeRef }, /options: must not have more than 4/],
+  ];
+  for (const [name, type, fields, expected] of cases)
+    it(name, async () => {
+      const registry = new ComponentRegistry(); registerCoreComponentTypes(registry);
+      let text = "";
+      const t: AgentTool = { name: "show_component", description: "d", parameters: registry.showComponentSchema((x) => x !== "session-summary"), explainInvalid: (params) => registry.componentProblems(params), execute: async () => ({ text: "ok", endsRun: true }) };
+      const call = () => fauxAssistantMessage([fauxToolCall("show_component", { type, concept: "broadcast", fields } as never)]);
+      const again = ((c: { messages: { role: string; content: { text: string }[] }[] }) => { text = c.messages.at(-1)!.content[0]!.text; return call(); }) as never;
+      const { pi } = await fauxModel([call(), ...Array.from({ length: 12 }, () => again)]);
+      await pi.runAgent(agentRequest([t], { maxSteps: CONFIG.agent.stepLimit }), signal());
+      expect(text).toMatch(expected);
+      // Only this type's problems: nothing about the fields of types the model didn't pick.
+      expect(text.split("\n- ")).toHaveLength(2);
+    });
+});

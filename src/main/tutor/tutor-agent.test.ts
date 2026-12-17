@@ -526,3 +526,50 @@ describe("TutorAgent (U3 verification)", () => {
     });
   });
 });
+
+const tool = (request: { readonly tools: readonly AgentTool[] }, name: string) => request.tools.find((t) => t.name === name)!;
+const sig = () => new AbortController().signal;
+const writtenFields = { prompt: "Explain broadcast in your own words.", checklist: ["skips the sender", "sends to every socket"], codeRef: { filePath: "src/hub.js", startLine: 5, endLine: 9 } };
+
+describe("TutorAgent: a replacement card after Claude Code disagrees (PIP-9)", () => {
+  it("shows the replacement card within the run's extended limit", async () => {
+    const s = setup({ verdicts: [{ verdict: "disagrees" }], script: { agent: [async (r) => {
+      await s.clock.advance(5_000);
+      await tool(r, "ask_builder").execute({ question: "q", proposedKey: "k", filePaths: ["src/hub.js"] }, sig());
+      await s.clock.advance(11_000); // Claude Code and the next model turn: 16 s since the trigger
+      return step([mcCall({ needsBuilderVerification: false, question: "Which line skips the sender?" })]);
+    }] } });
+    const out = await s.run();
+    expect(out.kind === "dropped" ? out.reason : out.kind).toBe("shown");
+  });
+});
+
+describe("TutorAgent: what End session refuses", () => {
+  it("does not tell the model to pick another component because the session hasn't ended", async () => {
+    let text = "";
+    const s = setup({ script: { agent: [async (r) => {
+      text = (await tool(r, "show_component").execute(predictionCall("before").params as never, sig())).text;
+      return step([], "x");
+    }] } });
+    await s.run({ trigger: { kind: "end-session", conceptsCovered: ["broadcast"] } });
+    expect(text).toBe(CONFIG.prompts.refuseEndSession);
+  });
+});
+
+describe("TutorAgent: checking a written response with ask_builder (PIP-5)", () => {
+  it("accepts the receipt / flag the system prompt tells the model to send", async () => {
+    const s = setup({});
+    for (const extra of [{ verificationReceiptId: "receipt-1" }, { needsBuilderVerification: true }])
+      expect(s.registry.validateFields("written-response", { ...writtenFields, ...extra })).toMatchObject({ ok: true });
+  });
+  it("uses one Claude Code check for one written card", async () => {
+    const s = setup({ verdicts: [{ verdict: "agrees" }, { verdict: "agrees" }], script: { agent: [async (r) => {
+      // The model passes the receipt on, as the ask_builder description says. Without it, the card is checked again.
+      const answer = await tool(r, "ask_builder").execute({ question: writtenFields.prompt, proposedKey: writtenFields.checklist.join("\n"), filePaths: [] }, sig());
+      return step([{ name: "show_component", params: { type: "written-response", concept: "broadcast", fields: { ...writtenFields, verificationReceiptId: (JSON.parse(answer.text) as { receiptId: string }).receiptId } } }]);
+    }] } });
+    expect((await s.run()).kind).toBe("shown");
+    expect(s.builder.calls).toHaveLength(1);
+  });
+});
+

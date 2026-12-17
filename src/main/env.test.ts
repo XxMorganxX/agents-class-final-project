@@ -48,10 +48,10 @@ describe("readEnv (US-01, FR-8.1)", () => {
       expect(await read(`PI_MODEL_PROVIDER=openai\nANTHROPIC_API_KEY=${KEY}\n`)).toEqual({ ok: false, error: { kind: "missing", variable: "OPENAI_API_KEY" } });
     });
 
-    it("refuses a provider it doesn't know, naming the value and never a key", async () => {
+    it("refuses a provider it doesn't know, and never repeats the value, which may be a pasted key (SET-7)", async () => {
       const result = await read(`PI_MODEL_PROVIDER=gemini\nANTHROPIC_API_KEY=${KEY}\n`);
-      expect(result).toEqual({ ok: false, error: { kind: "unknown-provider", value: "gemini", variable: "PI_MODEL_PROVIDER", known: ["anthropic", "openai"] } });
-      expect(JSON.stringify(result)).not.toContain(KEY);
+      expect(result).toEqual({ ok: false, error: { kind: "unknown-provider", variable: "PI_MODEL_PROVIDER", known: ["anthropic", "openai"] } });
+      expect(JSON.stringify([result, await read(`PI_MODEL_PROVIDER=${KEY}\n`)])).not.toContain(KEY);
     });
   });
 
@@ -73,5 +73,15 @@ describe("readEnv (US-01, FR-8.1)", () => {
     for (const name of ["ANTHROPIC_API_KEY", "OPENAI_API_KEY", "PI_MODEL_PROVIDER"]) expect(example).toMatch(new RegExp(`^${name}=$`, "m"));
     expect(await readEnv("/x/.env", new InMemoryFileSystem({ "/x/.env": example }))).toEqual({ ok: false, error: { kind: "missing", variable: EITHER } });
     expect(readFileSync(".gitignore", "utf8")).toMatch(/^\.env$/m);
+  });
+});
+
+describe("readEnv and files saved by different editors (SET-6)", () => {
+  it.each([
+    ["a key that is only spaces, then another key", `ANTHROPIC_API_KEY=  \nOPENAI_API_KEY=${OPENAI_KEY}\n`, { provider: "openai", apiKey: OPENAI_KEY }],
+    ["the same with Windows line ends", `ANTHROPIC_API_KEY= \r\nOPENAI_API_KEY=${OPENAI_KEY}\r\n`, { provider: "openai", apiKey: OPENAI_KEY }],
+    ["a byte-order mark", `\uFEFFANTHROPIC_API_KEY=${KEY}\n`, { provider: "anthropic", apiKey: KEY }],
+  ])("reads %s", async (_name, text, value) => {
+    expect(await readEnv(ENV, new InMemoryFileSystem({ [ENV]: text }))).toEqual({ ok: true, value });
   });
 });

@@ -83,7 +83,23 @@ export class ComponentRegistry {
   validateFields(type: ComponentTypeName, fields: unknown): Result<unknown, SchemaError[]> {
     const def = this.types.get(type);
     if (def === undefined) return notRegistered();
-    return check(def.fields, fields);
+    const checked = check(variantOf(def.fields, fields), fields);
+    const problems = checked.ok ? (def.fieldProblems?.(checked.value) ?? []) : [];
+    return problems.length > 0 ? err([...problems]) : checked;
+  }
+
+  /**
+   * REG-7: the problems of a `show_component` call, checked only against the type it picked. The
+   * tool's own schema holds every type's fields, so its errors name fields of types nobody picked.
+   */
+  componentProblems(params: unknown): SchemaError[] {
+    const component = (params !== null && typeof params === "object" ? params : {}) as { type?: unknown; concept?: unknown; fields?: unknown };
+    const problems: SchemaError[] = [];
+    if (typeof component.type !== "string" || !this.types.has(component.type)) return [{ path: "type", message: `must be one of ${[...this.types.keys()].join(", ")}` }];
+    if (!check(ConceptId, component.concept).ok) problems.push({ path: "concept", message: "must be a concept id from the list" });
+    const fields = this.validateFields(component.type, component.fields);
+    if (!fields.ok) problems.push(...fields.error.map((e) => ({ path: e.path === "" ? "fields" : `fields.${e.path}`, message: e.message })));
+    return problems;
   }
 
   validateResponse(type: ComponentTypeName, response: unknown): Result<unknown, SchemaError[]> {
@@ -112,6 +128,17 @@ export class ComponentRegistry {
       { additionalProperties: false },
     );
   }
+}
+
+/** For fields with several shapes told apart by `kind` (data-graphic), the shape `fields` says it is. */
+function variantOf(schema: TSchema, fields: unknown): TSchema {
+  const shapes = (schema as { anyOf?: TSchema[] }).anyOf;
+  const kind = (fields as { kind?: unknown } | null | undefined)?.kind;
+  if (shapes === undefined || kind === undefined) return schema;
+  return shapes.find((shape) => {
+    const kindSchema = (shape as { properties?: { kind?: TSchema } }).properties?.kind;
+    return kindSchema !== undefined && check(kindSchema, kind).ok;
+  }) ?? schema;
 }
 
 function notRegistered(): Result<never, SchemaError[]> {

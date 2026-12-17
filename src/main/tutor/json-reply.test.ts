@@ -30,6 +30,8 @@ describe("parseJsonReply", () => {
     ["two fences", `\`\`\`js\nfor (const s of sockets) { s.send(m); }\n\`\`\`\n\`\`\`json\n${answer}\n\`\`\``],
     ["JSON that isn't a verdict, before and after", `It returns {"user": "Al"}. ${answer} and then {"user": "Bo"}.`],
     ["braces inside strings", `{"note": "a } and { \\" too"} ${answer}`],
+    ["code with stray quotes and braces", `The code is \`if (c === '"') { x = {\` so:\n${answer}`],
+    ["a plain final answer after a fenced first thought", `\`\`\`json\n{"verdict": "agrees"}\n\`\`\`\nFinal:\n${answer}`],
     ["an unclosed brace first", `if (a) { b(); ${answer}`],
   ])("finds the object that fits the schema after %s", (_name, text) => {
     expect(parseJsonReply(text, Verdict)).toEqual({ ok: true, value: { verdict: "disagrees" } });

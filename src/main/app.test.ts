@@ -607,8 +607,8 @@ describe("createApp pairing (U2 wiring, services.md S4)", () => {
     await options.fs.mkdir("/opt/pi");
     await options.fs.writeFile("/opt/pi/.env", "PI_MODEL_PROVIDER=gemini\nANTHROPIC_API_KEY=sk-ant-test\n");
     const result = await createApp(options).start();
-    expect(result).toEqual({ ok: false, error: { kind: "unknown-provider", variable: "PI_MODEL_PROVIDER", value: "gemini", known: ["anthropic", "openai"] } });
-    if (!result.ok) expect(describeStartupError(result.error)).toMatch(/PI_MODEL_PROVIDER=gemini[\s\S]*anthropic, openai/);
+    expect(result).toEqual({ ok: false, error: { kind: "unknown-provider", variable: "PI_MODEL_PROVIDER", known: ["anthropic", "openai"] } });
+    if (!result.ok) expect(describeStartupError(result.error)).toMatch(/^PI_MODEL_PROVIDER in \.env(?!.*gemini).*anthropic, openai/);
   });
 
   it("starts the hook server on 127.0.0.1 and writes the owner-only runtime file with its port (NFR-5.3)", async () => {

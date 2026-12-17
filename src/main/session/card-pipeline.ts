@@ -16,7 +16,7 @@
  *    Disagrees, timeout, cap and any other Builder failure drop the card. The student sees nothing.
  * 5. The file is hashed again, so code edited during the answer-key check gives the card its
  *    "changed" note from the start (PIP-7).
- * 6. Latency: a card not ready within 15 s of its trigger (60 s when Builder-checked) is dropped.
+ * 6. Latency: a card not ready within 15 s (60 s once the run started a Builder check) is dropped.
  *
  * Every drop and every ready card is logged as metadata (US-17: the timings are logged).
  * Nothing here writes to the repo.
@@ -54,6 +54,7 @@ export type DropReason =
   | "builder-failed"
   | "latency-limit"
   | "unknown-concept"
+  | "project-changed"
   | "cadence";
 
 export interface CardRecord {
@@ -77,6 +78,10 @@ export interface ProposeContext {
   readonly signal: AbortSignal;
   /** Called just before a Builder check starts, so the run gets the Builder-checked latency limit (C11). */
   onBuilderCheck?(): void;
+  /** A Builder check already started in this run (ask_builder), so the 60 s limit applies to its card (PIP-9). */
+  builderCheckStarted?(): boolean;
+  /** The folder watched when the run started; a card proposed after a move is about the other project (BND-3). */
+  readonly startedIn?: { readonly root: string | undefined };
 }
 
 export interface CardPipelineDeps {
@@ -127,6 +132,7 @@ const BRIDGE_DROP: Record<BridgeError, DropReason> = {
   "cap-reached": "builder-cap",
   "cli-missing": "builder-failed",
   "not-logged-in": "builder-failed",
+  conflicting: "builder-disagrees",
   failed: "builder-failed",
 };
 
@@ -147,7 +153,8 @@ export class CardPipeline {
 
   async propose(proposal: ProposedComponent, ctx: ProposeContext): Promise<Result<CardRecord, DropReason>> {
     if (!this.concepts.has(proposal.concept)) return this.drop("unknown-concept", proposal);
-    const root = this.deps.repoRoot?.();
+    const root = this.currentRoot();
+    if (ctx.startedIn !== undefined && ctx.startedIn.root !== root) return this.drop("project-changed", proposal);
 
     let validated = await this.validate(proposal);
     if (!validated.ok) {
@@ -164,13 +171,20 @@ export class CardPipeline {
     }
     const { proposal: final, snapshot } = validated;
 
-    const keyed = await this.checkAnswerKey(final, snapshot, ctx);
+    let checkStarted = false;
+    const keyed = await this.checkAnswerKey(final, snapshot, {
+      ...ctx,
+      onBuilderCheck: () => {
+        checkStarted = true;
+        ctx.onBuilderCheck?.();
+      },
+    });
     if (!keyed.ok) return this.drop(keyed.error, final);
     const receipt = keyed.value;
     const builderChecked = receipt !== undefined;
 
     const elapsed = this.elapsedSince(ctx.triggerAt);
-    const limit = builderChecked ? this.config.latency.builderCheckedCardReadyMs : this.config.latency.cardReadyMs;
+    const limit = builderChecked || checkStarted || ctx.builderCheckStarted?.() === true ? this.config.latency.builderCheckedCardReadyMs : this.config.latency.cardReadyMs;
     if (elapsed > limit) return this.drop("latency-limit", final);
 
     const card: CardRecord = {
@@ -180,7 +194,8 @@ export class CardPipeline {
       fields: final.fields,
       ...(snapshot === undefined ? {} : { snapshot }),
       ...(receipt === undefined ? {} : { receipt }),
-      codeChanged: await this.changedSince(snapshot),
+      // In another folder now, the same path is other code: there is nothing to compare (BND-3).
+      codeChanged: root === this.currentRoot() && (await this.changedSince(snapshot)),
       shownAt: this.deps.clock.nowIso(),
       builderChecked,
     };
@@ -215,7 +230,12 @@ export class CardPipeline {
 
   /** The card's code is in the folder watched now. */
   private isHere(cardId: string): boolean {
-    return this.roots.get(cardId) === this.deps.repoRoot?.();
+    return this.roots.get(cardId) === this.currentRoot();
+  }
+
+  /** The folder watched now, as far as this pipeline knows. */
+  currentRoot(): string | undefined {
+    return this.deps.repoRoot?.();
   }
 
   /** A fresh session starts (BND-4): earlier cards are gone from the window. Card ids go on counting. */
@@ -288,6 +308,7 @@ export class CardPipeline {
         { question: answerKey.question, key: answerKey.key, filePaths: snapshot === undefined ? [] : [snapshot.filePath] },
         limit.signal,
       );
+      if (!checked.ok && checked.error === "conflicting") return err(BRIDGE_DROP.conflicting);
       if (!checked.ok) return notChecked(BRIDGE_DROP[checked.error] ?? "builder-failed");
       return checked.value.verdict === "agrees" ? ok(checked.value) : err("builder-disagrees");
     } catch {

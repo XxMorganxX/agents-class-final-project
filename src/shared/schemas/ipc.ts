@@ -43,6 +43,8 @@ export const CardState = Type.Object({
   actualResult: Type.Optional(ActualResult),
   /** US-19: a grading failure keeps the answer and says grading will retry. */
   notice: Type.Optional(Type.Literal("grading-will-retry")),
+  /** The student closed the card while it was still being graded (phase stays "grading"). */
+  closed: Type.Optional(Type.Literal(true)),
 });
 export type CardState = Static<typeof CardState>;
 

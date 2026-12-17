@@ -85,3 +85,15 @@ describe("createApp started by /pi (spike/slash-pi)", () => {
     await app.stop();
   });
 });
+
+describe("the demo's marker file (U2 BND-7)", () => {
+  it("is there while the demo is open and gone after, and holds only the process id", async () => {
+    const fs = new InMemoryFileSystem();
+    const app = createApp({ fs, clock: new FakeClock(), demoMode: true, appRoot: "/opt/pi", appDataDir: "/appdata/Pi", hookServerPort: "off" });
+    expect((await app.start()).ok).toBe(true);
+    const path = `/appdata/Pi/${CONFIG.plugin.demoFileName}`;
+    expect(JSON.parse(await fs.readText(path))).toEqual({ pid: process.pid });
+    await app.stop();
+    expect(await fs.stat(path)).toBeUndefined();
+  });
+});

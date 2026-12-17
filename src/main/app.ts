@@ -119,7 +119,7 @@ export interface AppOverrides {
 export type StartupError =
   | { kind: "config-invalid"; problems: string[] }
   | { kind: "missing-env"; variable: string; envFile?: string }
-  | { kind: "unknown-provider"; variable: string; value: string; known: readonly string[] }
+  | { kind: "unknown-provider"; variable: string; known: readonly string[] }
   | { kind: "port-in-use" }
   | { kind: "hook-server-failed" }
   | { kind: "app-data-unavailable"; path: string }
@@ -283,12 +283,16 @@ export function createApp(overrides: AppOverrides = {}): App {
    * teaching session has ended, a fresh one starts (BND-4).
    */
   async function bindTo(request: BindRequest, setup: SetupChecksPort, session: SessionCore, log: EventLog): Promise<boolean> {
+    const before = setup.currentRepo();
     const chosen = await setup.chooseRepo(request.repoRoot);
     if (chosen.status !== "pass") {
       log.logEvent("session-bind-refused", { step: chosen.step });
       return false;
     }
-    binding = { sessionId: request.sessionId, repoRoot: setup.currentRepo() ?? request.repoRoot };
+    const repoRoot = setup.currentRepo() ?? request.repoRoot;
+    const moved = binding === undefined ? before !== repoRoot : binding.sessionId !== request.sessionId || binding.repoRoot !== repoRoot;
+    binding = { sessionId: request.sessionId, repoRoot };
+    if (moved) session.orchestrator.sessionMoved();
     log.logEvent("session-bound");
     if (session.orchestrator.ended) {
       session.startFresh();
@@ -351,7 +355,7 @@ export function createApp(overrides: AppOverrides = {}): App {
     // A new record at every start: no learning state is carried into a later session (FR-6.4).
     const begin = () => {
       const record = new LearningRecord({ log });
-      const orchestrator = new SessionOrchestrator({ agent: tutor.agent, pipeline: tutor.pipeline, record, budget: ledger, registry, feed, log, clock, model: tutor.model, modelName, config });
+      const orchestrator = new SessionOrchestrator({ agent: tutor.agent, pipeline: tutor.pipeline, record, budget: ledger, registry, feed, log, clock, model: tutor.model, modelName, boundSessionId: () => binding?.sessionId, config });
       return { record, orchestrator };
     };
     let current = begin();
@@ -408,6 +412,8 @@ export function createApp(overrides: AppOverrides = {}): App {
     return { model, builder, repoReader, tools, pipeline, agent, demoMode, repoRoot };
   }
 
+  const demoFile = (config: Readonly<PiConfig>) => join(appDataDir, config.plugin.demoFileName);
+
   /**
    * The API key (S4 step 2). Demo mode needs none. A test model, or a key passed in, stands in for
    * `.env`. Otherwise a missing or empty key, or an unknown PI_MODEL_PROVIDER, stops the launch (US-01). The values stay
@@ -420,7 +426,7 @@ export function createApp(overrides: AppOverrides = {}): App {
     const read = await readEnv(envFile, fs);
     if (read.ok) return ok(read.value);
     if (overrides.model !== undefined) return ok(undefined);
-    if (read.error.kind === "unknown-provider") return err({ kind: "unknown-provider", variable: read.error.variable, value: read.error.value, known: read.error.known });
+    if (read.error.kind === "unknown-provider") return err({ kind: "unknown-provider", variable: read.error.variable, known: read.error.known });
     return err({ kind: "missing-env", variable: read.error.variable, envFile });
   }
 
@@ -474,6 +480,10 @@ export function createApp(overrides: AppOverrides = {}): App {
           return err({ kind: "app-data-unavailable", path: appDataDir });
         }
       }
+      if (built.tutor.demoMode) {
+        // The demo has no hook server, so `/pi:start` finds it by this file (BND-7). Without it the demo still works.
+        await fs.writeFile(demoFile(config), JSON.stringify({ pid: process.pid }), { mode: config.runtimeFile.mode }).catch(() => built.log.logEvent("demo-file-failed"));
+      }
       core = built;
       state = "started";
       return ok(undefined);
@@ -492,6 +502,7 @@ export function createApp(overrides: AppOverrides = {}): App {
         runtimeToken = undefined;
         await core.pairing.installer.deleteRuntimeFile().catch(() => undefined);
       }
+      if (core?.tutor.demoMode === true) await fs.remove(join(appDataDir, (overrides.config ?? CONFIG).plugin.demoFileName)).catch(() => undefined);
       core?.session.orchestrator.dispose();
       await core?.log.flush();
     },
@@ -506,13 +517,13 @@ export function describeStartupError(error: StartupError): string {
     case "missing-env":
       return `${error.variable} is missing from ${error.envFile ?? ".env"}. Put your API key after the variable's = sign in that file (.env.example shows the lines), then start Vibe Killer again. (To try Vibe Killer without a key: PI_FAKE_MODEL=1 npm start.)`;
     case "unknown-provider":
-      return `${error.variable}=${error.value} in .env isn't a provider Vibe Killer knows. Use one of: ${error.known.join(", ")}, or leave it empty.`;
+      return `${error.variable} in .env isn't a provider Vibe Killer knows. Use one of: ${error.known.join(", ")}, or leave it empty.`;
     case "port-in-use":
       return "Vibe Killer's hook server port is already in use. Is another copy of Vibe Killer running?";
     case "hook-server-failed":
       return "Vibe Killer couldn't start its hook server on 127.0.0.1.";
     case "app-data-unavailable":
-      return `Vibe Killer can't create its app-data folder at ${error.path}.`;
+      return `Vibe Killer can't write to its data folder at ${error.path}. Check that you can create files there, then start Vibe Killer again.`;
     case "stopped":
       return "Vibe Killer has already been stopped.";
   }

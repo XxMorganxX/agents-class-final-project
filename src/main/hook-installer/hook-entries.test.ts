@@ -203,7 +203,7 @@ describe("isPiEntry", () => {
     }
   });
 
-  it.each(["node ~/.claude/hooks/api-hook.mjs", "node '/Users/sam/hooks/pi-hook.mjs' Stop", "node ./pi-hook.mjs.bak"])("leaves the student's own hook alone: %s", (command) => {
+  it.each(["node ~/.claude/hooks/api-hook.mjs", "node '/Users/sam/hooks/pi-hook.mjs' Stop", "node ./pi-hook.mjs.bak", `shasum '${APP_DATA}/pi-hook.mjs' >> ~/log`])("leaves the student's own hook alone: %s", (command) => {
     expect(isPiEntry({ type: "command", command }, CONFIG, quotedScript(APP_DATA))).toBe(false);
   });
 

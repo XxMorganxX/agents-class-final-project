@@ -6,7 +6,7 @@
  * parameters are `{ type, concept, fields }` (C3, D-23).
  */
 import { Type, type Static } from "typebox";
-import { CodeRef } from "../../shared/schemas";
+import { CodeRef, type SchemaError } from "../../shared/schemas";
 import type { AnswerKey, ComponentTypeDefinition } from "../registry/definition";
 
 export const MULTIPLE_CHOICE = "multiple-choice";
@@ -54,6 +54,12 @@ export interface ChoiceQuestion {
   readonly correctIndex: number;
 }
 
+/** GRD-11: options that differ only in spaces at the ends look the same, and picking the copy would be graded wrong. */
+export function repeatedOptions(fields: ChoiceQuestion): SchemaError[] {
+  const options = fields.options.map((option) => option.trim());
+  return new Set(options).size === options.length ? [] : [{ path: "options", message: "must all be different, ignoring spaces at the ends" }];
+}
+
 /** The question with its lettered options, and the right option, for receipt hashes and "already asked". */
 export function choiceAnswerKey(fields: ChoiceQuestion): AnswerKey {
   const lines = fields.options.map((option, index) => `${OPTION_LETTERS[index] ?? "?"}. ${option}`);
@@ -67,5 +73,6 @@ export const multipleChoiceDefinition: ComponentTypeDefinition<MultipleChoiceFie
   response: ChoiceResponse,
   isExercise: true,
   refersToCode: true,
+  fieldProblems: repeatedOptions,
   answerKey: choiceAnswerKey,
 };

@@ -33,21 +33,22 @@
 
 - **BND-1** `/pi:start` names a session and a folder. The folder goes through the same checks as a folder chosen in setup.
 - **BND-2** While Pi follows a session, the hooks step of setup passes, because the plugin has its own hooks.
-- **BND-3 (changed 2026-12-17, proposed, awaiting team review)** A second `/pi:start` moves Pi to the new session. If Pi's teaching session is still going, the cards and the learning record stay. Cards about the earlier project aren't marked as changed by activity in the new one.
+- **BND-3 (changed 2026-12-17, proposed, awaiting team review)** A second `/pi:start` moves Pi to the new session. If Pi's teaching session is still going, the cards and the learning record stay. Cards about the earlier project aren't marked as changed by activity in the new one. Runs still waiting for the earlier project are dropped, and so is a card whose run started there but hadn't proposed it yet.
 - **BND-4 (new, proposed, awaiting team review)** `/pi:start` after Pi's session has ended starts a fresh one: an empty feed, a new learning record and a new turn. A summary that wasn't read yet is gone.
 - **BND-5 (new, proposed, awaiting team review)** The $0.25 and 15-check limits count for the whole launch, so they carry over into a fresh session. Closing and opening Pi is the only way to reset them. The fresh session's summary shows the launch's total cost.
 - **BND-6 (new, proposed, awaiting team review)** `/clear` in Claude Code doesn't end Pi's session. Claude Code gets a new session id, so the student runs `/pi:start` again and goes on with the same cards. Both hook scripts send the reason Claude Code gives for ending a session.
 - **BND-7 (new)** While the demo is open, `/pi:start` brings its window to the front and says the demo must be closed first. The demo never follows a real session.
+- **BND-8 (new)** An event of the earlier session that was still being read when Pi moved is ignored.
+- **BND-9 (new, 2026-12-17)** A test run settles only predictions asked in the same Claude Code session and project. When Pi moves to another session, it forgets the last test run. Cards shown before any `/pi:start` count as the same session if the folder is the same.
 
 ## Installing and removing hooks (US-04, US-05)
 
 - **INS-1** Nothing is written until the student confirms the exact entries shown.
-- **INS-2** Only Pi's entries are added, after the student's own. Every other key and hook is unchanged. Installing twice adds nothing. An entry is Pi's only if it runs Pi's own script path, or is exactly the command Pi writes with another folder in it (an older or moved copy). A student's hook with a similar file name stays. (Changed 2026-12-17)
+- **INS-2** Only Pi's entries are added, after the student's own. Every other key and hook is unchanged. Installing twice adds nothing. An entry is Pi's only if it runs Pi's own script with `node`, or is exactly the command Pi writes with another folder in it (an older or moved copy). A student's hook with a similar file name stays. (Changed 2026-12-17)
 - **INS-3** A settings file that isn't valid JSON is never written to.
 - **INS-4** Removing restores the backup's exact bytes if the file hasn't changed since Pi wrote it. Otherwise only Pi's entries go, and the student's edits stay.
 - **INS-5** The settings file is replaced in one step, so a crash never leaves half a file.
 - **INS-6 (new)** At launch, if any Pi entry is installed and Pi's copy of the script is missing or differs from this version's, Pi replaces that copy. It touches only its own data folder. If that fails, it logs it and starts anyway. Demo mode skips this. (Q4)
-
 - **INS-7 (new)** The hooks count as installed only if they run the script in this Pi's data folder. Otherwise setup says they are incomplete, and installing again replaces them.
 
 ## Setup checks (US-01 to US-03)
@@ -57,3 +58,6 @@
 - **SET-3** The chosen folder is stored as its real path and kept for the next launch. If it is gone, the step fails and asks for a new one.
 - **SET-4** A folder that holds Pi's data or the Claude Code settings file is refused, because Pi never writes inside the folder it watches.
 - **SET-5** The key check is one very small model call and counts toward the spending limit.
+- **SET-6 (new, 2026-12-17)** An `.env` file saved with a byte-order mark works, and a key that is only spaces counts as missing.
+- **SET-7 (new, 2026-12-17)** If `PI_MODEL_PROVIDER` isn't a known provider, the error names the variable and the choices but never the value, because someone may have pasted a key there. (SET-2)
+- **SET-8 (new, 2026-12-17)** If the app's data folder can't be created or written to, the app says so and stops. Before, it closed with no message.

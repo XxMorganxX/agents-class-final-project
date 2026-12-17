@@ -103,7 +103,7 @@ export class TutorAgent {
     try {
       const tools = [
         ...this.deps.tools.list().map((tool) => (tool.name === ASK_BUILDER ? noticingBuilderCheck(tool, deadline.builderCheckStarted) : tool)),
-        this.showComponentTool(ctx, triggerAt, deadline.signal, deadline.builderCheckStarted),
+        this.showComponentTool(ctx, triggerAt, deadline.signal, deadline.builderCheckStarted, deadline.extended),
       ];
       result = await this.deps.model.runAgent(
         { system, message, tools, maxSteps: this.config.agent.stepLimit, timeoutMs: this.config.agent.runTimeoutMs },
@@ -203,6 +203,7 @@ export class TutorAgent {
     return {
       signal: controller.signal,
       passed: () => passed,
+      extended: () => extended,
       builderCheckStarted: () => {
         if (extended || passed) return;
         extended = true;
@@ -241,18 +242,20 @@ export class TutorAgent {
   }
 
   /** show_component for this run: the registry's union (without excluded types), the order rules, then C10. */
-  private showComponentTool(ctx: AgentRunContext, triggerAt: Iso, runSignal: AbortSignal, onBuilderCheck: () => void): AgentTool {
+  private showComponentTool(ctx: AgentRunContext, triggerAt: Iso, runSignal: AbortSignal, onBuilderCheck: () => void, builderCheckStarted: () => boolean): AgentTool {
     const { registry, pipeline } = this.deps;
     const config = this.config;
     const excluded = new Set(config.agent.excludedComponentTypes);
     // One run makes one attempt (US-11): pi ends a run on `terminate` only when every call in the
     // batch asks for it, so a second show_component in the same batch must be refused here.
     let attempted = false;
+    const startedIn = { root: pipeline.currentRoot() };
     const parameters: TSchema = registry.showComponentSchema((type) => !excluded.has(type));
     return {
       name: SHOW_COMPONENT,
       description: config.prompts.toolShowComponent,
       parameters,
+      explainInvalid: (params) => registry.componentProblems(params),
       execute: async (params: Static<TSchema>, signal: AbortSignal) => {
         const component = params as { type: string; concept: string; fields: unknown };
         // An unknown concept goes straight to C10, which drops it (FR-3.1); the order rules don't apply.
@@ -270,6 +273,8 @@ export class TutorAgent {
             return fixed !== null && this.orderProblem(fixed, ctx) === undefined ? fixed : null;
           },
           onBuilderCheck,
+          builderCheckStarted,
+          startedIn,
         });
         const details: ShowDetails = result.ok ? { kind: "shown", card: result.value } : { kind: "dropped", reason: result.error };
         return {

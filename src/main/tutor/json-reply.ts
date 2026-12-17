@@ -1,11 +1,11 @@
 /**
  * Pulls the JSON object out of a model's or the Builder's text reply. Models often wrap JSON in a
- * fenced code block or a sentence, and quote code (with its own braces) before it. So this tries the
- * whole text, then every fenced block and every balanced object, last first, and takes the first one
- * the schema accepts (PIP-6). When none fits it returns the last object found, so the caller's
- * own `check()` can say what is wrong with it. Pure, never throws.
+ * fenced code block or a sentence, and quote code (with its own braces) before it. So this finds
+ * every JSON object in the text, in order, and takes the last one the schema accepts (PIP-6). When
+ * none fits it returns the last object found, so the caller's own `check()` can say what is wrong
+ * with it. Pure, never throws.
  */
-import type { TSchema } from "typebox";
+import type { Static, TSchema } from "typebox";
 import { CONFIG } from "../../shared/config";
 import { err, ok, type Result } from "../../shared/result";
 import { check } from "../../shared/schemas";
@@ -35,26 +35,41 @@ function objectEnd(text: string, start: number): number {
   return -1;
 }
 
+/** A JSON object starts with a key or is empty; most braces in code don't. */
+const OBJECT_START = /\{(?=\s*["}])/g;
+
 /** Every JSON object in the text, in order. An object inside another one isn't listed on its own. */
 function objectsIn(text: string): unknown[] {
   const found: unknown[] = [];
-  for (let start = text.indexOf("{"); start !== -1; ) {
-    const end = objectEnd(text, start);
-    const value = end === -1 ? undefined : parseObject(text.slice(start, end));
-    if (value !== undefined) found.push(value);
-    start = text.indexOf("{", value === undefined ? start + 1 : end);
+  let next = 0;
+  for (const { index } of text.matchAll(OBJECT_START)) {
+    if (index < next) continue;
+    const end = objectEnd(text, index);
+    const value = end === -1 ? undefined : parseObject(text.slice(index, end));
+    if (value === undefined) continue;
+    found.push(value);
+    next = end;
   }
   return found;
 }
 
-export function parseJsonReply(text: string, schema?: TSchema): Result<unknown, string> {
-  if (typeof text !== "string") return err("reply is not text");
+function candidates(text: string): unknown[] {
   const trimmed = text.trim();
   const whole = parseObject(trimmed);
-  const searched = trimmed.slice(-CONFIG.jsonReply.maxSearchedChars);
-  const fenced = [...searched.matchAll(/```(?:json)?\s*([\s\S]*?)```/gi)].flatMap((match) => parseObject((match[1] ?? "").trim()) ?? []);
-  const candidates = [...(whole === undefined ? [] : [whole]), ...fenced.reverse(), ...objectsIn(searched).reverse()];
-  const fits = schema === undefined ? candidates[0] : candidates.find((value) => check(schema, value).ok);
-  const chosen = fits ?? candidates[0];
+  return whole === undefined ? objectsIn(trimmed.slice(-CONFIG.jsonReply.maxSearchedChars)) : [whole];
+}
+
+/** Every object in the reply that fits the schema, in order. */
+export function fittingReplies<S extends TSchema>(text: string, schema: S): Static<S>[] {
+  return candidates(text).flatMap((value) => {
+    const checked = check(schema, value);
+    return checked.ok ? [checked.value] : [];
+  });
+}
+
+export function parseJsonReply(text: string, schema?: TSchema): Result<unknown, string> {
+  if (typeof text !== "string") return err("reply is not text");
+  const found = candidates(text);
+  const chosen = found.findLast((value) => schema === undefined || check(schema, value).ok) ?? found.at(-1);
   return chosen === undefined ? err("reply holds no JSON object") : ok(chosen);
 }

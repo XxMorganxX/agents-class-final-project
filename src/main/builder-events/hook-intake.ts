@@ -90,6 +90,8 @@ export class HookIntake {
     let event: BuilderEvent = translated;
     if (event.kind === "turn-ended" && checked.value.hook_event_name === "Stop") {
       const details = await readTurnDetails(checked.value.transcript_path, this.deps.fs, this.config);
+      // `/pi:start` may have moved Pi to another session or folder during the read (BND-8).
+      if (this.deps.boundSessionId?.() !== bound || this.deps.repoRoot() !== repoRoot) return this.ignore("other-session", raw);
       event = { ...event, endMessage: event.endMessage !== "" ? event.endMessage : details.endMessage, testRuns: details.testRuns };
     }
 

@@ -16,13 +16,13 @@
  */
 import { CONFIG, type PiConfig } from "../../shared/config";
 import { err, ok, type Result } from "../../shared/result";
-import { BuilderVerdict, check } from "../../shared/schemas";
+import { BuilderVerdict } from "../../shared/schemas";
 import { fillTemplate } from "../../shared/template";
 import type { BudgetLedger } from "../budget/budget-ledger";
 import type { EventLog } from "../event-log/event-log";
 import type { Clock, SpawnFn, SpawnResult } from "../ports";
 import { currentRepoRoot, type RepoRootSource } from "../repo-tools/repo-root";
-import { parseJsonReply } from "../tutor/json-reply";
+import { fittingReplies } from "../tutor/json-reply";
 import { hashAnswerKey } from "./answer-key";
 import type { AnswerKeyCheckRequest, BridgeError, BuilderBridge, VerificationReceipt } from "./builder-bridge";
 
@@ -187,16 +187,16 @@ export class ClaudeCliBuilderBridge implements BuilderBridge {
     if (envelope === undefined || envelope.isError || result.exitCode !== 0) {
       return err(this.config.builder.notLoggedInPatterns.some((p) => failureText.includes(p.toLowerCase())) ? "not-logged-in" : "failed");
     }
-    const parsed = parseJsonReply(envelope.text, BuilderVerdict);
-    if (!parsed.ok) return err("failed");
-    const verdict = check(BuilderVerdict, parsed.value);
-    if (!verdict.ok) return err("failed");
+    const verdicts = fittingReplies(envelope.text, BuilderVerdict);
+    const final = verdicts.at(-1);
+    if (final === undefined) return err("failed");
+    if (verdicts.some((other) => other.verdict !== final.verdict)) return err("conflicting");
 
-    const builderAnswer = verdict.value.builderAnswer.slice(0, this.config.builder.maxAnswerChars);
+    const builderAnswer = final.builderAnswer.slice(0, this.config.builder.maxAnswerChars);
     this.deps.log.logContent("model-output", builderAnswer);
     const receipt: VerificationReceipt = {
       receiptId: `builder-receipt-${this.nextId++}`,
-      verdict: verdict.value.verdict,
+      verdict: final.verdict,
       answerKeyHash: hashAnswerKey({ question: request.question, key: request.key }),
       builderAnswer,
       at: this.deps.clock.nowIso(),
