@@ -70,7 +70,7 @@ export function App({ api, registry }: { readonly api: PiApi; readonly registry:
         )}
       </main>
       <footer className="foot">
-        <span>Pi teaches once these four steps pass.</span>
+        <span>Vibe Killer teaches once these four steps pass.</span>
       </footer>
     </div>
   );

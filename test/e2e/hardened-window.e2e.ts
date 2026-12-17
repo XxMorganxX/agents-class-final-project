@@ -13,8 +13,8 @@ test("opens one hardened window with a strict CSP, bundled fonts and no Node in 
   const app = await electron.launch({ args: ["."], env: { ...process.env, PI_APP_DATA_DIR: appData, PI_FAKE_MODEL: "1" } });
   try {
     const page = await app.firstWindow();
-    await expect(page.getByText("Pi", { exact: true })).toBeVisible();
-    expect(await page.title()).toBe("Pi");
+    await expect(page.getByText("Vibe Killer", { exact: true })).toBeVisible();
+    expect(await page.title()).toBe("Vibe Killer");
 
     const csp = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute("content");
     expect(csp).toContain("default-src 'self'");

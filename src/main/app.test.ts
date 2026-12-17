@@ -583,7 +583,7 @@ describe("createApp pairing (U2 wiring, services.md S4)", () => {
     await app.stop();
   });
 
-  it("the summary names Haiku, also in demo mode, and says Model on OpenAI (SUM-2)", async () => {
+  it("the summary and the footer name Haiku, also in demo mode, and say Model on OpenAI (SUM-2, WIN-4)", async () => {
     const summaryModelName = async (overrides: Omit<AppOverrides, "fs" | "spawn">, env?: string) => {
       const feed = new RecordingFeedSink();
       const options = fakes({ feed, appRoot: "/opt/pi", ...overrides });
@@ -593,7 +593,9 @@ describe("createApp pairing (U2 wiring, services.md S4)", () => {
       expect((await app.start()).ok).toBe(true);
       await app.orchestrator.endSession();
       await app.stop();
-      return (feed.cards().at(-1)?.fields as { modelName?: string } | undefined)?.modelName;
+      const inSummary = (feed.cards().at(-1)?.fields as { modelName?: string } | undefined)?.modelName;
+      expect(feed.lastStatus()?.modelName).toBe(inSummary); // The footer (U6 WIN-4).
+      return inSummary;
     };
     expect(await summaryModelName({ model: undefined }, "ANTHROPIC_API_KEY=sk-ant-test\n")).toBe("Haiku");
     expect(await summaryModelName({ model: undefined }, "OPENAI_API_KEY=sk-openai-test\n")).toBe("Model");

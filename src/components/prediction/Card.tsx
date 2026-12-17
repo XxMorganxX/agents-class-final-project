@@ -37,8 +37,8 @@ const OUTCOME: Record<PredictionGrade["outcome"], { label: string; tone: string 
 };
 
 const HINT = {
-  before: "Pi shows the real result when Claude’s test finishes, then asks again at the end of the session.",
-  after: "Run it yourself and add what happened, or Pi uses a test Claude already ran.",
+  before: "Vibe Killer shows the real result when Claude’s test finishes, then asks again at the end of the session.",
+  after: "Run it yourself and add what happened, or Vibe Killer uses a test Claude already ran.",
 } as const;
 
 function sentPrediction(state: CardState): PredictionResponse | undefined {

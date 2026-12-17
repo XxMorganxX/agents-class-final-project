@@ -473,18 +473,18 @@ export function createApp(overrides: AppOverrides = {}): App {
 export function describeStartupError(error: StartupError): string {
   switch (error.kind) {
     case "config-invalid":
-      return `Pi's config has invalid values, so Pi won't start:\n${error.problems.map((p) => `- ${p}`).join("\n")}`;
+      return `Vibe Killer's config has invalid values, so Vibe Killer won't start:\n${error.problems.map((p) => `- ${p}`).join("\n")}`;
     case "missing-env":
-      return `${error.variable} is missing from ${error.envFile ?? ".env"}. Put your API key after the variable's = sign in that file (.env.example shows the lines), then start Pi again. (To try Pi without a key: PI_FAKE_MODEL=1 npm start.)`;
+      return `${error.variable} is missing from ${error.envFile ?? ".env"}. Put your API key after the variable's = sign in that file (.env.example shows the lines), then start Vibe Killer again. (To try Vibe Killer without a key: PI_FAKE_MODEL=1 npm start.)`;
     case "unknown-provider":
-      return `${error.variable}=${error.value} in .env isn't a provider Pi knows. Use one of: ${error.known.join(", ")}, or leave it empty.`;
+      return `${error.variable}=${error.value} in .env isn't a provider Vibe Killer knows. Use one of: ${error.known.join(", ")}, or leave it empty.`;
     case "port-in-use":
-      return "Pi's hook server port is already in use. Is another copy of Pi running?";
+      return "Vibe Killer's hook server port is already in use. Is another copy of Vibe Killer running?";
     case "hook-server-failed":
-      return "Pi couldn't start its hook server on 127.0.0.1.";
+      return "Vibe Killer couldn't start its hook server on 127.0.0.1.";
     case "app-data-unavailable":
-      return `Pi can't create its app-data folder at ${error.path}.`;
+      return `Vibe Killer can't create its app-data folder at ${error.path}.`;
     case "stopped":
-      return "Pi has already been stopped.";
+      return "Vibe Killer has already been stopped.";
   }
 }

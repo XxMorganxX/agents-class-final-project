@@ -57,7 +57,7 @@ function main(): void {
     }
     const started = await pi.start();
     if (!started.ok) {
-      dialog.showErrorBox("Pi can't start", describeStartupError(started.error));
+      dialog.showErrorBox("Vibe Killer can't start", describeStartupError(started.error));
       app.exit(1);
       return;
     }

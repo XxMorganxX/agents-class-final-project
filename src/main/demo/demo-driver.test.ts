@@ -40,6 +40,7 @@ function harness(turns: readonly DemoTurn[] = DEMO_SESSION.turns.slice(0, 2)) {
       budget: { haikuUsd: { used: 0, limit: 1 }, builderCalls: { used: 0, limit: 1 }, videos: { used: 0, limit: 1 } },
       sessionEnded: false,
       logWriteFailed: false,
+      modelName: "Haiku",
     },
   };
   const driver = new DemoDriver({

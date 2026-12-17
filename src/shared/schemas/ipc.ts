@@ -82,6 +82,8 @@ export const StatusView = Type.Object({
   sessionEnded: Type.Boolean(),
   /** US-32: a log write failure is reported once. */
   logWriteFailed: Type.Boolean(),
+  /** What the footer calls the model that runs: "Haiku" or "Model" (WIN-4). */
+  modelName: Type.String({ minLength: 1 }),
 });
 export type StatusView = Static<typeof StatusView>;
 

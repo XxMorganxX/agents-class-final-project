@@ -184,7 +184,7 @@ export function GradingStatus({ state, act }: { readonly state: CardState; act?(
     return (
       <>
         <p className="note" role="status">
-          Pi couldn’t grade this yet. Your answer is saved, and grading will retry.
+          Vibe Killer couldn’t grade this yet. Your answer is saved, and grading will retry.
         </p>
         {act !== undefined && state.phase === "grading" ? <BigButton onClick={() => act("close")}>{ACTION_LABEL.close}</BigButton> : null}
       </>

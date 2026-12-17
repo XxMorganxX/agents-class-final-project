@@ -35,7 +35,7 @@
 ## Model choice
 
 - **MOD-1** Haiku 5.5 is the default. OpenAI `gpt-6-luna` is used when `PI_MODEL_PROVIDER=openai`, or when only an OpenAI key is set.
-- **MOD-2** Text the student sees says "model" rather than "Haiku", because either provider may be running. The line that shows the cost names the model that ran: "Haiku", or "Model" on OpenAI (U4 Question 1, 2026-12-16).
+- **MOD-2** Text the student sees says "model" rather than "Haiku", because either provider may be running. The line that shows the cost names the model that ran: "Haiku", or "Model" on OpenAI. This holds for the session summary (U4 Question 1) and the footer (U6), 2026-12-16.
 
 ## Product scope
 

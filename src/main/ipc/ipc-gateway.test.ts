@@ -14,6 +14,7 @@ const STATUS: StatusView = {
   budget: { haikuUsd: { used: 0.01, limit: 0.25 }, builderCalls: { used: 0, limit: 15 }, videos: { used: 0, limit: 3 } },
   sessionEnded: false,
   logWriteFailed: false,
+  modelName: "Haiku",
 };
 
 function harness() {

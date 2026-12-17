@@ -29,6 +29,7 @@ export const FAKE_STATUS: StatusView = {
   budget: { haikuUsd: { used: 0.06, limit: 0.25 }, builderCalls: { used: 1, limit: 15 }, videos: { used: 0, limit: 3 } },
   sessionEnded: false,
   logWriteFailed: false,
+  modelName: "Haiku",
 };
 
 export const PASSING_SETUP: StepResult[] = [

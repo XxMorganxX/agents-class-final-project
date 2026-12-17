@@ -19,6 +19,7 @@ const SNAPSHOT: FeedSnapshot = {
     budget: { haikuUsd: { used: 0, limit: 0.25 }, builderCalls: { used: 0, limit: 15 }, videos: { used: 0, limit: 3 } },
     sessionEnded: false,
     logWriteFailed: false,
+    modelName: "Haiku",
   },
 };
 
@@ -77,6 +78,22 @@ describe("createIpcRequestHandler (C18)", () => {
     const { handle, calls } = harness();
     await expect(handle("feed:getSnapshot", { channel: "session:end" })).rejects.toBeInstanceOf(IpcRequestRejected);
     expect(calls).toEqual([]);
+  });
+
+  it("logs a refused message by a name Pi knows and the field that failed, never a value (WIN-5, property)", async () => {
+    const secret = fc.string({ minLength: 4 }).map((text) => `secret-${text.replace(/[^a-z]/gi, "x")}`);
+    await fc.assert(
+      fc.asyncProperty(secret, fc.boolean(), async (text, knownChannel) => {
+        const { handle, log, fs } = harness();
+        const channel = knownChannel ? "card:addActualResult" : text;
+        await expect(handle(channel, { channel, cardId: "c1", result: { text: 1, [text]: text }, [text]: text })).rejects.toBeInstanceOf(IpcRequestRejected);
+        await log.flush();
+        const written = await fs.readText(log.filePath);
+        expect(written).not.toContain("secret-");
+        const logged = JSON.parse(written.trim().split("\n").at(-1) ?? "{}") as Record<string, unknown>;
+        expect(logged).toMatchObject({ kind: "ipc-rejected", channel: knownChannel ? channel : "unknown", reason: "schema", field: expect.any(String) });
+      }),
+    );
   });
 
   it("logs a refusal as metadata: the channel only, never the payload", async () => {

@@ -50,4 +50,5 @@ const EMPTY_STATUS_FOR_TEST = {
   budget: { haikuUsd: { used: 0, limit: 0 }, builderCalls: { used: 0, limit: 0 }, videos: { used: 0, limit: 0 } },
   sessionEnded: false,
   logWriteFailed: false,
+  modelName: "Haiku",
 };

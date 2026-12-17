@@ -19,7 +19,7 @@ export function TopBar(props: {
   return (
     <header className={own ? "top" : "top native-controls"}>
       {own ? <WindowControls control={(action) => void props.api.window.control(action).catch(() => undefined)} /> : null}
-      <span className="logo">Pi</span>
+      <span className="logo">Vibe Killer</span>
       {props.progress === undefined ? (
         <div className="segs" aria-hidden="true" />
       ) : (
@@ -38,7 +38,7 @@ export function TopBar(props: {
 export function WindowControls({ control }: { control(action: WindowControl): void }) {
   return (
     <div className="win-controls">
-      <button type="button" className="win-btn close" aria-label="Close Pi" onClick={() => control("close")}>
+      <button type="button" className="win-btn close" aria-label="Close Vibe Killer" onClick={() => control("close")}>
         <svg viewBox="0 0 10 10" aria-hidden="true">
           <path d="M2 2l6 6M8 2l-6 6" />
         </svg>

@@ -114,8 +114,9 @@ export function Deck(props: { readonly api: PiApi; readonly registry: CardRegist
 }
 
 function footerLine(waiting: number, status: StatusView | undefined): string {
-  const haiku = status?.budget.haikuUsd;
-  return haiku === undefined ? `${waiting} waiting` : `${waiting} waiting · Haiku $${haiku.used.toFixed(2)} of $${haiku.limit.toFixed(2)}`;
+  if (status === undefined) return `${waiting} waiting`;
+  const spent = status.budget.haikuUsd;
+  return `${waiting} waiting · ${status.modelName} $${spent.used.toFixed(2)} of $${spent.limit.toFixed(2)}`;
 }
 
 function CardBody(props: {

@@ -10,19 +10,19 @@ import { SETUP_STEPS, type HookEntryPreview, type InstallerError, type PiApi, ty
 
 const STEP_TITLE: Record<SetupStep, string> = {
   repo: "Choose your project folder",
-  hooks: "Install Pi's Claude Code hooks",
+  hooks: "Install Vibe Killer's Claude Code hooks",
   "claude-code": "Claude Code is installed and logged in",
   "api-key": "Your API key works",
 };
 
 const INSTALL_PROBLEM: Record<InstallerError, string> = {
   "settings-not-json": CONFIG.setupText.hooksSettingsInvalid.fixHint,
-  "write-failed": "Pi couldn't write the settings file, so nothing changed.",
+  "write-failed": "Vibe Killer couldn't write the settings file, so nothing changed.",
   cancelled: "Nothing was changed.",
 };
 
 /** Showing the preview only reads; it can't have changed anything. */
-const PREVIEW_FAILED = "Pi couldn't show the hook entries right now. Nothing was changed; try again.";
+const PREVIEW_FAILED = "Vibe Killer couldn't show the hook entries right now. Nothing was changed; try again.";
 
 export function allPass(results: readonly StepResult[]): boolean {
   return SETUP_STEPS.every((step) => results.some((r) => r.step === step && r.status === "pass"));
@@ -131,8 +131,8 @@ export function SetupScreen(props: {
                 </div>
                 {step === "hooks" && preview !== undefined ? (
                   <div className="hook-preview">
-                    <p className="step-hint">Pi adds exactly these entries to your Claude Code settings. Nothing changes until you install them.</p>
-                    <div aria-label="Hook entries Pi adds" role="group" className="hook-entries">
+                    <p className="step-hint">Vibe Killer adds exactly these entries to your Claude Code settings. Nothing changes until you install them.</p>
+                    <div aria-label="Hook entries Vibe Killer adds" role="group" className="hook-entries">
                       {preview.map((entry) => (
                         <pre key={entry.event}>
                           {entry.event}

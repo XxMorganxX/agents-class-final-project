@@ -31,8 +31,8 @@ export function SettingsPanel(props: { readonly api: PiApi; onClose(): void; onO
   const remove = async () => {
     setMessage(undefined);
     const result = await api.hooks.remove().catch(() => undefined);
-    if (result === undefined || !result.ok) setMessage("Pi couldn't change the settings file, so nothing was removed.");
-    else setMessage(result.value.removed === 0 ? "No Pi hooks found." : `Removed ${result.value.removed} Pi hook ${result.value.removed === 1 ? "entry" : "entries"}.`);
+    if (result === undefined || !result.ok) setMessage("Vibe Killer couldn't change the settings file, so nothing was removed.");
+    else setMessage(result.value.removed === 0 ? "No Vibe Killer hooks found." : `Removed ${result.value.removed} Vibe Killer hook ${result.value.removed === 1 ? "entry" : "entries"}.`);
     void refresh();
   };
 
@@ -47,7 +47,7 @@ export function SettingsPanel(props: { readonly api: PiApi; onClose(): void; onO
         <span className="setting-label">Claude Code hooks</span>
         <span className="setting-value">{settings === undefined ? "…" : HOOKS_TEXT[settings.hooks]}</span>
         <button type="button" className="chip" onClick={() => void remove()}>
-          Remove Pi hooks
+          Remove Vibe Killer hooks
         </button>
         {message === undefined ? null : (
           <p className="setting-help" role="status">

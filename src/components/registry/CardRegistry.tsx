@@ -50,7 +50,7 @@ export function FallbackCard({ card, act }: CardProps<unknown, never>) {
     <>
       <span className="tag">Unknown card</span>
       <p className="meta">Card type “{card.type}” isn’t available in this window.</p>
-      <h3>Pi can’t show this card the usual way.</h3>
+      <h3>Vibe Killer can’t show this card the usual way.</h3>
       <pre>{fieldsAsText(card.fields)}</pre>
       <button type="button" className="big" onClick={() => act("close")}>
         Next card

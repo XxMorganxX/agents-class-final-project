@@ -3,7 +3,7 @@
   "productName": "Pi",
   "version": "1.0.0",
   "private": true,
-  "description": "Pi, a learning sidecar that runs beside Claude Code",
+  "description": "Vibe Killer, a learning sidecar that runs beside Claude Code",
   "type": "module",
   "main": ".vite/build/electron-main.cjs",
   "engines": {

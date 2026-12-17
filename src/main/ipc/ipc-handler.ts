@@ -5,10 +5,11 @@
  *
  * A message that fails the schema, or names a different channel than the one it arrived on, is
  * refused with `IpcRequestRejected` (the window's promise rejects) and logged as metadata: the
- * channel only, never the payload, which may hold the student's answer (NFR-4).
+ * channel, if Pi knows it, and the field that failed (WIN-5), never the payload, which may hold the
+ * student's answer (NFR-4).
  */
 import { ok } from "../../shared/result";
-import { check, IpcRequest, type SettingsView, type StepResult, type WindowControl } from "../../shared/schemas";
+import { check, firstFailingField, IPC_REQUEST_CHANNELS, IpcRequest, type SettingsView, type StepResult, type WindowControl } from "../../shared/schemas";
 import type { EventLog } from "../event-log/event-log";
 import type { SessionOrchestrator } from "../session/session-orchestrator";
 import type { HookInstallerPort, SettingsStore, SetupChecksPort } from "./shell-ports";
@@ -38,7 +39,7 @@ export class IpcRequestRejected extends Error {
 
 export type IpcRequestHandler = (channel: string, payload: unknown) => Promise<unknown>;
 
-const MAX_CHANNEL_CHARS = 40; // config-ok: only bounds what the log records about a refused channel name
+const KNOWN_CHANNELS: readonly string[] = IPC_REQUEST_CHANNELS;
 
 export function createIpcRequestHandler(services: IpcServices): IpcRequestHandler {
   const { orchestrator, setup, hooks, settings, log } = services;
@@ -50,7 +51,7 @@ export function createIpcRequestHandler(services: IpcServices): IpcRequestHandle
   return async (channel, payload) => {
     const checked = check(IpcRequest, payload);
     if (!checked.ok || checked.value.channel !== channel) {
-      log.logEvent("ipc-rejected", { channel: String(channel).slice(0, MAX_CHANNEL_CHARS), reason: checked.ok ? "channel-mismatch" : "schema" });
+      log.logEvent("ipc-rejected", { channel: KNOWN_CHANNELS.includes(channel) ? channel : "unknown", ...(checked.ok ? { reason: "channel-mismatch" } : { reason: "schema", field: firstFailingField(checked.error) }) });
       throw new IpcRequestRejected(channel);
     }
     const request = checked.value;

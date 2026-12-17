@@ -804,6 +804,7 @@ export class SessionOrchestrator {
       budget: { haikuUsd: line("haikuUsd"), builderCalls: line("builderCalls"), videos: line("videos") },
       sessionEnded: this.sessionEnded,
       logWriteFailed: this.logWriteFailed,
+      modelName: this.deps.modelName ?? this.config.model.providers.anthropic.shownAs,
     };
   }
 

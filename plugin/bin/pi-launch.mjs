@@ -85,7 +85,7 @@ function openInstalledApp(app) {
 
 function startPi() {
   if (!existsSync(join(piRoot, "node_modules"))) {
-    say(`Pi isn't set up on this machine yet. Run \`cd "${piRoot}" && npm run setup\`, then /pi:start again.`);
+    say(`Vibe Killer isn't set up on this machine yet. Run \`cd "${piRoot}" && npm run setup\`, then /pi:start again.`);
     return;
   }
   const env = {};
@@ -98,25 +98,25 @@ function startPi() {
   const child = spawn("npm", ["start"], { cwd: piRoot, env, detached: true, stdio: ["ignore", log, log] });
   child.on("error", () => undefined);
   child.unref();
-  say(`Pi is starting beside this session and will follow it in ${repo}. Its window opens in a few seconds.`);
+  say(`Vibe Killer is starting beside this session and will follow it in ${repo}. Its window opens in a few seconds.`);
 }
 
 async function main() {
   if (!SESSION_ID.test(sessionId)) {
-    say("Pi couldn't read this session's ID, so it didn't open. Update Claude Code and try /pi:start again.");
+    say("Vibe Killer couldn't read this session's ID, so it didn't open. Update Claude Code and try /pi:start again.");
     return;
   }
   const runtime = readRuntime();
   if (runtime !== undefined) {
     const outcome = await bindRunningPi(runtime);
-    if (outcome === "bound") return say(`Pi is now following this session in ${repo}.`);
-    if (outcome === "refused") return say(`Pi can't watch ${repo}: it isn't a folder Pi may use.`);
+    if (outcome === "bound") return say(`Vibe Killer is now following this session in ${repo}.`);
+    if (outcome === "refused") return say(`Vibe Killer can't watch ${repo}: it isn't a folder Vibe Killer may use.`);
   }
   const app = installedApp();
   if (app !== undefined && (await openInstalledApp(app))) {
-    return say(`Pi is opening beside this session and will follow it in ${repo}.`);
+    return say(`Vibe Killer is opening beside this session and will follow it in ${repo}.`);
   }
   startPi();
 }
 
-main().catch(() => say("Pi couldn't start. See ~/.pi-sidecar/launch.log."));
+main().catch(() => say("Vibe Killer couldn't start. See ~/.pi-sidecar/launch.log."));

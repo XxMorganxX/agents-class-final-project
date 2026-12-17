@@ -1271,3 +1271,18 @@ I think A, yes, but also, if someone has the hooks and the plugin, Pi needs to i
 **Context**: CONSTRUCTION - U5 code review gate. Not approved.
 
 ---
+
+## U6 Code Generation - Result
+**Timestamp**: 2026-12-17T02:16:15Z
+**User Input**: "(No new user input; covered by Alex's approval of the plan.)"
+**AI Response**: "Renamed what users read to Vibe Killer, put the running model's name in the footer, and limited what the log keeps of a refused window message. Tests first: 11 failed on the old code. Typecheck and lint pass, 1,326 tests pass with 1 skipped on 3 of 3 runs, and the 4 end-to-end tests pass in a separate copy. Took the six demo pictures again, and they match apart from the name and the window buttons. The name fits in the 380-pixel window. Comments in .env.example changed too, which the plan didn't list but rule NAM-1 covers. The installed Mac app wasn't checked."
+**Context**: CONSTRUCTION - U6 Code Generation. PBT-02, 03, 07, 08 and 09 compliant. Security and Resiliency extensions are disabled.
+
+---
+
+## U6 Code Generation - Approval Prompt
+**Timestamp**: 2026-12-17T02:16:15Z
+**AI Prompt**: "U6's code is complete. Please review the code and construction/u6/code/code-summary.md. Request changes, or continue to the next stage."
+**Context**: CONSTRUCTION - U6 code review gate. Not approved.
+
+---

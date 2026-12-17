@@ -40,12 +40,12 @@ const failing = (step: StepResult["step"], missing: string, fixHint: string): St
 describe("SetupScreen (US-02, FR-8.2)", () => {
   it("opens on setup when a step fails: four steps in order, each with pass or fail", async () => {
     const api = new FakePiApi();
-    api.setupResults[1] = failing("hooks", "Pi's Claude Code hooks", "Review the three hook entries, then install them.");
+    api.setupResults[1] = failing("hooks", "Vibe Killer's Claude Code hooks", "Review the three hook entries, then install them.");
     await launch(api);
     const steps = await screen.findAllByRole("listitem");
     expect(steps.map((s) => s.getAttribute("data-step"))).toEqual(["repo", "hooks", "claude-code", "api-key"]);
     expect(steps.map((s) => s.getAttribute("data-status"))).toEqual(["pass", "fail", "pass", "pass"]);
-    expect(within(steps[1]!).getByText("Missing: Pi's Claude Code hooks")).toBeTruthy();
+    expect(within(steps[1]!).getByText("Missing: Vibe Killer's Claude Code hooks")).toBeTruthy();
     expect(within(steps[1]!).getByText("Review the three hook entries, then install them.")).toBeTruthy();
     expect((screen.getByRole("button", { name: "Continue" }) as HTMLButtonElement).disabled).toBe(true);
     expect(api.called("getSnapshot")).toEqual([]);
@@ -53,16 +53,16 @@ describe("SetupScreen (US-02, FR-8.2)", () => {
 
   it("shows the exact hook entries and installs nothing until the student confirms (US-04)", async () => {
     const api = new FakePiApi();
-    api.setupResults[1] = failing("hooks", "Pi's Claude Code hooks", "Install them.");
+    api.setupResults[1] = failing("hooks", "Vibe Killer's Claude Code hooks", "Install them.");
     await launch(api);
     fireEvent.click(await screen.findByRole("button", { name: "Review hooks" }));
-    const entries = await screen.findByLabelText("Hook entries Pi adds");
+    const entries = await screen.findByLabelText("Hook entries Vibe Killer adds");
     for (const entry of api.previewEntries) expect(entries.textContent).toContain(entry.command);
     expect(entries.textContent).toContain("Edit|Write|MultiEdit");
     expect(api.called("hooks.install")).toEqual([]);
 
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(screen.queryByLabelText("Hook entries Pi adds")).toBeNull();
+    expect(screen.queryByLabelText("Hook entries Vibe Killer adds")).toBeNull();
     expect(api.called("hooks.install")).toEqual([]);
 
     fireEvent.click(screen.getByRole("button", { name: "Review hooks" }));
@@ -84,7 +84,7 @@ describe("SetupScreen (US-02, FR-8.2)", () => {
 
   it("shows an API key failure with its hint and never a key value (US-01, US-02)", async () => {
     const api = new FakePiApi();
-    api.setupResults[3] = failing("api-key", "ANTHROPIC_API_KEY", "Copy .env.example to .env, put your Anthropic API key after ANTHROPIC_API_KEY=, then restart Pi.");
+    api.setupResults[3] = failing("api-key", "ANTHROPIC_API_KEY", "Copy .env.example to .env, put your Anthropic API key after ANTHROPIC_API_KEY=, then restart Vibe Killer.");
     const { container } = await launch(api);
     await screen.findByText(/Copy .env.example to .env/);
     expect(container.textContent).not.toMatch(/sk-ant/);
@@ -134,6 +134,12 @@ describe("Focus deck (C20)", () => {
     expect([...segments.querySelectorAll("i")].map((i) => i.className)).toEqual(["", "cur", "wait"]);
     expect(screen.getByRole("button", { name: "Earlier cards (1)" })).toBeTruthy();
     expect(screen.getByText("1 waiting · Haiku $0.06 of $0.25")).toBeTruthy();
+  });
+
+  it("names the model that is running in the footer (WIN-4)", async () => {
+    const { api } = await launchDeck([explanation("a", "First")]);
+    act(() => api.pushStatus({ modelName: "Model" }));
+    expect(await screen.findByText("0 waiting · Model $0.06 of $0.25")).toBeTruthy();
   });
 
   it("moves to the next card as soon as the student closes one, before main confirms it", async () => {
@@ -248,11 +254,11 @@ describe("SettingsPanel (C20)", () => {
   it("removes Pi's hooks and says how many, or that there were none (US-05)", async () => {
     const api = new FakePiApi();
     const { panel } = await openSettings(api);
-    fireEvent.click(within(panel).getByRole("button", { name: "Remove Pi hooks" }));
-    expect(await within(panel).findByText("Removed 3 Pi hook entries.")).toBeTruthy();
+    fireEvent.click(within(panel).getByRole("button", { name: "Remove Vibe Killer hooks" }));
+    expect(await within(panel).findByText("Removed 3 Vibe Killer hook entries.")).toBeTruthy();
     api.removeResult = { ok: true, value: { removed: 0 } };
-    fireEvent.click(within(panel).getByRole("button", { name: "Remove Pi hooks" }));
-    expect(await within(panel).findByText("No Pi hooks found.")).toBeTruthy();
+    fireEvent.click(within(panel).getByRole("button", { name: "Remove Vibe Killer hooks" }));
+    expect(await within(panel).findByText("No Vibe Killer hooks found.")).toBeTruthy();
   });
 
   it("reopens the setup screen (US-02)", async () => {
@@ -269,7 +275,7 @@ describe("window chrome (frameless requirement)", () => {
     await launchDeck([], api);
     fireEvent.click(await screen.findByRole("button", { name: "Minimise" }));
     fireEvent.click(screen.getByRole("button", { name: "Expand" }));
-    fireEvent.click(screen.getByRole("button", { name: "Close Pi" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close Vibe Killer" }));
     expect(api.called("window.control")).toEqual([["minimize"], ["toggle-maximize"], ["close"]]);
   });
 

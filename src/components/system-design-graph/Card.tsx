@@ -57,7 +57,7 @@ export function SystemDesignGraphCard({ card, act }: CardProps<SystemDesignGraph
       ) : (
         <>
           <p className="note" role="note">
-            Pi couldn’t draw this diagram, so here is its text.
+            Vibe Killer couldn’t draw this diagram, so here is its text.
           </p>
           <pre>{mermaid}</pre>
         </>

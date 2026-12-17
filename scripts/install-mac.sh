@@ -91,7 +91,7 @@ dest="$dest_dir/$APP_NAME.app"
 
 if [ -e "$dest" ]; then
   existing_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$dest/Contents/Info.plist" 2>/dev/null || true)"
-  [ "$existing_id" = "$BUNDLE_ID" ] || fail "$dest exists and isn't this Pi (bundle ID '${existing_id:-none}'). Move it aside, then run this again."
+  [ "$existing_id" = "$BUNDLE_ID" ] || fail "$dest exists and isn't this Vibe Killer (bundle ID '${existing_id:-none}'). Move it aside, then run this again."
   if pgrep -f "$dest/Contents/MacOS/" >/dev/null; then
     say "Quitting the running $APP_NAME"
     osascript -e "quit app \"$dest\"" >/dev/null 2>&1 || true
@@ -119,7 +119,7 @@ fi
 
 cat <<EOF
 
-Pi is installed: $dest
+Vibe Killer is installed: $dest
   .env: $env_note
 
 Open it from Applications or Spotlight, or:

@@ -47,6 +47,7 @@ The team changed these points during Requirements Analysis. The founding idea do
 | NFR-1.1 (this document): a fixed $0.25 cap | The cap stops new calls. Calls already running are charged at their true cost | U1b Question 2, 2026-12-16 |
 | FR-1.4 (this document): hooks in the user-level settings as the only way to connect | The `/pi:start` plugin is the main way. Installed hooks are a supported alternative | U2 Question 5, 2026-12-16 |
 | NFR-5.3 (this document): one runtime file in Pi's app-data folder | The same, plus an owner-only copy in `~/.pi-sidecar/` for the plugin | U2 Functional Design, 2026-12-16 |
+| "Pi" (this document): the app's name | The app is called Vibe Killer. This document and the design documents keep "Pi" as its working name, and so do `/pi:start`, the plugin, `Pi.app` and the code | Alex, 2026-12-16, to match the recorded video |
 | NFR-4.2 (this document): no rule for how long debug content is kept | Deleted at the next launch | U1b Question 5, 2026-12-16 |
 
 The README's scope section was updated on 2026-11-23 to match these changes. `founding-idea.md` is unchanged.

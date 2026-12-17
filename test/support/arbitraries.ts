@@ -206,6 +206,7 @@ export const arbStatusView: fc.Arbitrary<StatusView> = fc.record({
   budget: fc.record({ haikuUsd: arbBudgetLine, builderCalls: arbBudgetLine, videos: arbBudgetLine }),
   sessionEnded: fc.boolean(),
   logWriteFailed: fc.boolean(),
+  modelName: fc.constantFrom("Haiku", "Model"),
 });
 
 export const arbFeedSnapshot: fc.Arbitrary<FeedSnapshot> = fc.record({

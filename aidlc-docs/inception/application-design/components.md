@@ -280,7 +280,7 @@ test/
 - **Purpose:** the Electron window and the main side of IPC.
 - **Responsibilities:**
   - Create the window with `contextIsolation: true`, `sandbox: true`, `nodeIntegration: false`, a strict CSP, and blocked navigation and new windows (NFR-5.1). A normal movable window; no focus stealing (FR-3.4).
-  - Register IPC handlers, check every incoming message against its schema, and forward it to the orchestrator, setup or installer.
+  - Register IPC handlers, check every incoming message against its schema, log a refused one by its name and failing field only, and forward it to the orchestrator, setup or installer.
   - Push `card:added`, `card:updated`, `status:changed` and `setup:changed` events (Q10 C).
 - **Interface:** `createMainWindow()`, `IpcGateway.register()`, `IpcGateway.push()`.
 - **Stories:** US-10, US-16.
@@ -296,7 +296,7 @@ test/
   - Setup screen with four steps and pass or fail per step (FR-8.2). Reopenable from settings.
   - Lesson feed: cards in order, rendered through the renderer half of C3. Rebuild from `getSnapshot()` on load (Q10 C).
   - Badge or highlight for a new card. No OS notifications (FR-3.4).
-  - Status line: preparing indicator, model-failure notice, cap notice, videos left.
+  - Status line: preparing indicator, model-failure notice, cap notice, and the cost with the name of the model that runs (U6, 2026-12-16).
   - Settings: debug logging, videos toggle (shown only to start C21's checks), Remove Pi hooks, reopen setup.
   - **End session** button.
   - Renders model text as plain text only (US-10).

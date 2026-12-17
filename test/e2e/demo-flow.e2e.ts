@@ -34,7 +34,7 @@ test("demo mode: setup, then a hook event leads to a card, an answer and feedbac
     expect(await steps.evaluateAll((items) => items.map((li) => li.getAttribute("data-step")))).toEqual(["repo", "hooks", "claude-code", "api-key"]);
     await expect(page.locator('li.step[data-step="hooks"]')).toHaveAttribute("data-status", "fail");
     await page.getByRole("button", { name: "Review hooks" }).click();
-    await expect(page.getByRole("group", { name: "Hook entries Pi adds" })).toContainText("PostToolUse");
+    await expect(page.getByRole("group", { name: "Hook entries Vibe Killer adds" })).toContainText("PostToolUse");
     await page.getByRole("button", { name: "Install hooks" }).click();
     await expect(page.locator('li.step[data-step="hooks"]')).toHaveAttribute("data-status", "pass");
     const sandbox = JSON.parse(readFileSync(join(appData, "claude-settings.demo.json"), "utf8")) as { hooks: Record<string, unknown> };

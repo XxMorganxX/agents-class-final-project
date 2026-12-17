@@ -4,7 +4,7 @@
 - **Project Name**: Anti-Vibe Coding (Pi, the learning sidecar)
 - **Project Type**: Greenfield at Inception; existing prototype used as the codebase for this final-project task
 - **Start Date**: 2026-11-19T18:01:04Z
-- **Current Stage**: CONSTRUCTION - U3, U5 and U6 code generation; driver: Alex. U1a, U1b, U2 and U4 are complete. Alex approved the designs and code plans of U3, U5 and U6 on 2026-12-16. Build and Test is not started. Operations not started.
+- **Current Stage**: CONSTRUCTION - U3, U5 and U6 code review; driver: Alex. U1a, U1b, U2 and U4 are complete. The code of U3, U5 and U6 is generated and waits for approval. Build and Test is in progress. Operations not started.
 - **AI-DLC Version**: v1.0.1
 - **Input Documents**: `docs/founding-idea.md` (vision), `docs/technical-environment.md` (technical environment)
 
@@ -79,7 +79,7 @@ The checkboxes above are for the bounded task of 2026-12-07 only. Progress for t
 | U4 | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) |
 | U3 | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) | Plan approved 2026-12-16 (Alex); code generated, not approved |
 | U5 | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) | Plan approved 2026-12-16 (Alex); code generated, not approved |
-| U6 | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) | Plan approved 2026-12-16 (Alex) |
+| U6 | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) | Plan approved 2026-12-16 (Alex); code generated, not approved |
 | U7 (optional) | Dropped (cutoff 2026-12-10 passed) | | | |
 
 - [ ] Build and Test (whole product)
