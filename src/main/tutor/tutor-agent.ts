@@ -124,7 +124,7 @@ export class TutorAgent {
     this.deps.log.logRun({
       runId,
       trigger: ctx.trigger.kind,
-      toolCalls: (run?.toolCalls ?? []).map((call) => ({ name: call.name, ms: call.ms, ok: call.ok })),
+      toolCalls: (run?.toolCalls ?? []).map((call) => ({ name: this.knownTool(call.name), ms: call.ms, ok: call.ok })),
       outcome: outcome.kind,
       ...this.reasonOf(outcome),
       ...(outcome.kind === "shown" ? { componentType: outcome.card.type, cardId: outcome.card.cardId } : {}),
@@ -132,6 +132,11 @@ export class TutorAgent {
       usage: run?.usage ?? ZERO_USAGE,
     });
     return outcome;
+  }
+
+  /** A tool name for the metadata log: the model can ask for a tool that doesn't exist (PIP-4). */
+  private knownTool(name: string): string {
+    return name === SHOW_COMPONENT || this.deps.tools.list().some((tool) => tool.name === name) ? name : "unknown";
   }
 
   private outcomeOf(result: Awaited<ReturnType<TutorModel["runAgent"]>>, latencyPassed: boolean): RunOutcome {

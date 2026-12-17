@@ -249,6 +249,14 @@ describe("TutorAgent", () => {
       });
       expect(typeof logged?.ms).toBe("number");
     });
+
+    it("never logs a tool name the model made up (PIP-4)", async () => {
+      const { run, lines } = setup({ script: { agent: [{ toolCalls: [{ name: "my secret answer", params: {} }, { name: "read", params: { path: "src/hub.js" } }], finalText: "n" }] } });
+      await run();
+      const logged = (await lines()).find((l) => l.kind === "agent-run");
+      expect(logged).toMatchObject({ toolCalls: [{ name: "unknown" }, { name: "read" }] });
+      expect(JSON.stringify(logged)).not.toContain("secret");
+    });
   });
 
   describe("choosing the lesson (US-12)", () => {

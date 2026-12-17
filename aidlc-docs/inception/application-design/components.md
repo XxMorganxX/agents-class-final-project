@@ -196,7 +196,7 @@ test/
 ## C10 Card Pipeline (service)
 - **Purpose:** turn a component the agent proposed into a card on screen, or drop it (FR-2.4, FR-4.5).
 - **Responsibilities:**
-  - Validate against the registry. On failure, ask the agent to regenerate once, then drop and log (FR-2.4).
+  - Validate against the registry. On failure, ask the agent to regenerate once, then drop and log (FR-2.4). The log names the card type only if it is a registered one (U3, 2026-12-16).
   - Take a `CodeSnapshot` (snippet, line range, file hash) for every component that refers to code (Q14 A).
   - Answer-key check: skip when the card carries a receipt that says "agrees" and whose hash matches the card's final question and key; otherwise, if flagged, call the Builder Bridge and show or drop the card (Q9 C, analysis 5).
   - Enforce the latency limit: drop a card that isn't ready within 15 s (60 s when Builder-checked) and log it (US-17).
@@ -224,7 +224,7 @@ test/
   - Brief retries on failure, then a typed failure the orchestrator turns into a notice (NFR-3.1).
 - **Implementations:**
   - `PiTutorModel`: pi `ModelRuntime` with the `anthropic` provider and `claude-haiku-5-5`. Never imports `@anthropic-ai/sdk` directly (tech-env §6).
-  - `BudgetedTutorModel`: a decorator that reserves budget before a call and charges actual tokens after, so no call skips the Haiku cap (analysis 9).
+  - `BudgetedTutorModel`: a decorator that reserves budget before a call and charges actual tokens after, so no call skips the Haiku cap (analysis 9). A call stopped partway is charged at least its estimate, and a retried call is charged for every try (U3, 2026-12-16).
   - `FakeTutorModel` (tests): scripted outputs and tool calls.
 - **Stories:** US-11, US-27, US-28; every story through the definition of done.
 

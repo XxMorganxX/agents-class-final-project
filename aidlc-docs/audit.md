@@ -1201,3 +1201,58 @@ I think A, yes, but also, if someone has the hooks and the plugin, Pi needs to i
 **Context**: CONSTRUCTION - U4 Code Generation review gate. The generated code is not approved. The commit and push were authorized separately and don't count as approval of the code.
 
 ---
+
+## U4 Commit and Push
+**Timestamp**: 2026-12-17T01:25:13Z
+**User Input**: "(No new user input; Alex's earlier message asked to commit and push when tests pass.)"
+**AI Response**: "Fetched first: main had not moved. Committed U4's code, design documents and records as 28a41ab and pushed to main without force. GitHub CI run 49949704876 was still waiting for a machine when this was written."
+**Context**: CONSTRUCTION - U4. The code review is still open.
+
+---
+
+## U3, U5 and U6 Design and Code Plans - Drafts
+**Timestamp**: 2026-12-17T01:25:13Z
+**User Input**: "(No new user input; Alex's earlier message said 'Then draft U3, U5 and U6 together. Use Vibe Killer as the app's name.')"
+**AI Response**: "Checked the three units' existing code against their stories and drafted four questions in one file, the three design stages and a code plan for each. Tests in a scratch copy confirmed three mismatches: a long test run loses its ending; a test that finished before the student locked in a prediction is never used, though the card says it is; and a retried model call is charged only for its last try. Reading the code showed that a call stopped partway is charged too little. The newest video's frames were compared with the app's text: they differ only in the name, so the rename covers visible text and keeps the ids that installs depend on. No U3, U5 or U6 code changed."
+**Context**: CONSTRUCTION - U3, U5, U6. PBT-09 compliant; PBT-02, 03, 07 and 08 planned for Code Generation. Security and Resiliency extensions are disabled. Drafts are uncommitted.
+
+---
+
+## U3, U5 and U6 - Questions and Approval Prompt
+**Timestamp**: 2026-12-17T01:25:13Z
+**AI Prompt**: "Please answer the four questions in construction/plans/u3-u5-u6-design-questions.md. Then review the functional design, NFR requirements, NFR design and code generation plan of U3, U5 and U6. Request changes, or approve and continue to Code Generation."
+**Context**: CONSTRUCTION - design gates and code plan gates for U3, U5 and U6. Nothing is approved. U4's generated code is also waiting for review.
+
+---
+
+## U4 CI Result
+**Timestamp**: 2026-12-17T01:27:48Z
+**User Input**: "(No new user input.)"
+**AI Response**: "GitHub CI run 49949704876 on commit 28a41ab passed."
+**Context**: CONSTRUCTION - U4. The code review is still open.
+
+---
+
+## U4 Code Review, and U3, U5 and U6 Design - Approval and Answers
+**Timestamp**: 2026-12-17T02:01:35Z
+**User Input (Alex, word for word, relayed by the coordinating Claude session)**: "I approve the U4 code. 1A because student answers should stay private. 2A if I get a key, otherwise 2B. 3A because the app should do what the card says. 4A because we can't test a rename without a Mac. I approve the U3, U5 and U6 designs and code plans. Start coding, commit and push when tests pass. Then run Build and Test and draft the doc and README updates."
+**AI Response**: "Recorded as Alex's approval of U4's generated code, which completes U4, and of the Functional Design, NFR Requirements, NFR Design and code generation plans of U3, U5 and U6, with the four answers. Question 2 starts as B, because there is no .env file on this machine; it becomes A only if Alex gets a key. The coordinating assistant suggested this wording and Alex sent it. Alex did not say the team agreed. It doesn't approve the code of U3, U5 or U6, or Build and Test, which have their own reviews."
+**Status**: U4 complete; U3, U5 and U6 designs and code plans approved
+**Context**: CONSTRUCTION - U4 code review gate; U3, U5 and U6 design and plan gates.
+
+---
+
+## U3 Code Generation - Result
+**Timestamp**: 2026-12-17T02:07:18Z
+**User Input**: "(No new user input; Alex's approval above covers the code plan, and says to commit and push when tests pass.)"
+**AI Response**: "Made the plan's four fixes, tests first: six tests failed on the old code. Typecheck and lint pass, 1,312 tests pass with 1 skipped on 3 of 3 runs, and the 4 end-to-end tests pass in a separate copy. Updated BUD-8, C10 and C12. Step 7, the live checks, runs after U6. AC-4 is not done."
+**Context**: CONSTRUCTION - U3 Code Generation. PBT-03, 07, 08 and 09 compliant; PBT-02 covered by existing tests. Security and Resiliency extensions are disabled.
+
+---
+
+## U3 Code Generation - Approval Prompt
+**Timestamp**: 2026-12-17T02:07:18Z
+**AI Prompt**: "U3's code is complete. Please review the code and construction/u3/code/code-summary.md. Request changes, or continue to the next stage."
+**Context**: CONSTRUCTION - U3 code review gate. Not approved. Coding of U5 and U6 goes on under Alex's approval of their plans.
+
+---

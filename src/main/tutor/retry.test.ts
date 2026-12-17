@@ -1,3 +1,4 @@
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { FakeClock } from "../../../test/fakes";
 import { err, ok } from "../../shared/result";
@@ -51,5 +52,29 @@ describe("withRetries", () => {
     controller.abort();
     expect(await running).toEqual(err(retriable));
     expect(calls).toBe(1);
+  });
+
+  it("adds up what every try used, whether the last one works or not (COST-2, property)", async () => {
+    const usage = fc.record({ inputTokens: fc.nat(1_000), outputTokens: fc.nat(1_000), usd: fc.nat(1_000) });
+    await fc.assert(
+      fc.asyncProperty(fc.array(usage, { minLength: 1, maxLength: 3 }), fc.boolean(), async (tries, works) => {
+        const clock = new FakeClock();
+        let n = 0;
+        const running = withRetries(
+          async () => {
+            const used = tries[n++]!;
+            if (n < tries.length) return err<ModelError>({ ...retriable, usage: used });
+            return works ? ok({ value: "yes", usage: used }) : err<ModelError>({ ...fatal, usage: used });
+          },
+          policy,
+          clock,
+          new AbortController().signal,
+        );
+        for (const ms of policy.backoffMs) await clock.advance(ms);
+        const result = await running;
+        const sum = (key: "inputTokens" | "outputTokens" | "usd") => tries.reduce((total, one) => total + one[key], 0);
+        expect(result.ok ? result.value.usage : result.error.usage).toEqual({ inputTokens: sum("inputTokens"), outputTokens: sum("outputTokens"), usd: sum("usd") });
+      }),
+    );
   });
 });

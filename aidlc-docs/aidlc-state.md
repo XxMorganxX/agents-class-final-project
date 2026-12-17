@@ -4,7 +4,7 @@
 - **Project Name**: Anti-Vibe Coding (Pi, the learning sidecar)
 - **Project Type**: Greenfield at Inception; existing prototype used as the codebase for this final-project task
 - **Start Date**: 2026-11-19T18:01:04Z
-- **Current Stage**: CONSTRUCTION - U4 code review; driver: Alex. U4's code is generated and waits for approval. U2 is complete (code approved by Alex, 2026-12-16; commit `b889ce5`). Alex approved U4's design and code plan on 2026-12-16. U3, U5, U6 and Build and Test are not started. Operations not started.
+- **Current Stage**: CONSTRUCTION - U3, U5 and U6 code generation; driver: Alex. U1a, U1b, U2 and U4 are complete. Alex approved the designs and code plans of U3, U5 and U6 on 2026-12-16. Build and Test is not started. Operations not started.
 - **AI-DLC Version**: v1.0.1
 - **Input Documents**: `docs/founding-idea.md` (vision), `docs/technical-environment.md` (technical environment)
 
@@ -76,10 +76,10 @@ The checkboxes above are for the bounded task of 2026-12-07 only. Progress for t
 | U1a | Approved 2026-12-16 | Approved 2026-12-16 | Approved 2026-12-16 | Approved 2026-12-16 |
 | U1b | Approved 2026-12-16 | Approved 2026-12-16 | Approved 2026-12-16 | Approved 2026-12-16 |
 | U2 | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) |
-| U4 | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) | Plan approved 2026-12-16 (Alex); code generated, not approved |
-| U3 | Not started | Not started | Not started | Not started |
-| U5 | Not started | Not started | Not started | Not started |
-| U6 | Not started | Not started | Not started | Not started |
+| U4 | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) |
+| U3 | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) | Plan approved 2026-12-16 (Alex); code generated, not approved |
+| U5 | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) | Plan approved 2026-12-16 (Alex) |
+| U6 | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) | Plan approved 2026-12-16 (Alex) |
 | U7 (optional) | Dropped (cutoff 2026-12-10 passed) | | | |
 
 - [ ] Build and Test (whole product)

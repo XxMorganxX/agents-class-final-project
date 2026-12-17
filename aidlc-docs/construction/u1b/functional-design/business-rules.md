@@ -30,7 +30,7 @@
 - **BUD-5** Each cap closes by itself: using up the Builder calls doesn't stop the model.
 - **BUD-6** A call is charged once. Settling or releasing it again changes nothing.
 - **BUD-7** Each cap is announced once.
-- **BUD-8** A failed call is charged what it reported using. Only a call that used nothing is free.
+- **BUD-8** A failed call is charged what it reported using. Only a call that used nothing is free. A call stopped partway is charged at least its estimate, and a retried call is charged for every try (U3 rules COST-1 and COST-2, 2026-12-16).
 
 ## Logging (US-32)
 

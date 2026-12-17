@@ -276,7 +276,9 @@ export class CardPipeline {
   }
 
   private drop(reason: DropReason, proposal: ProposedComponent): Result<never, DropReason> {
-    this.deps.log.logEvent("card-dropped", { reason, componentType: String(proposal.type) });
+    // Only a registered type is logged: the model could have written anything there (PIP-4).
+    const componentType = this.deps.registry.get(proposal.type) === undefined ? "unknown" : proposal.type;
+    this.deps.log.logEvent("card-dropped", { reason, componentType });
     return err(reason);
   }
 }

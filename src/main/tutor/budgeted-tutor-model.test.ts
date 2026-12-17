@@ -1,3 +1,4 @@
+import fc from "fast-check";
 import { Type } from "typebox";
 import { describe, expect, it } from "vitest";
 import { FakeTutorModel } from "../../../test/fakes";
@@ -83,11 +84,38 @@ describe("BudgetedTutorModel", () => {
 
 describe("BudgetedTutorModel on failures that already spent (U3 verification, US-27)", () => {
   it("charges what a failed call reports it spent, so failing runs can't get past the cap", async () => {
-    const spent: ModelError = { kind: "timeout", retriable: false, message: "late", usage: { inputTokens: 900, outputTokens: 200, usd: 0.0042 } };
+    const spent: ModelError = { kind: "bad-output", retriable: false, message: "cut off", usage: { inputTokens: 900, outputTokens: 200, usd: 0.0042 } };
     const ledger = new BudgetLedger(CONFIG.caps);
     const model = new BudgetedTutorModel(new FakeTutorModel({ json: [{ error: spent }], agent: [{ error: spent }] }), ledger);
     expect((await model.generateJson(Reply, request, signal())).ok).toBe(false);
     expect((await model.runAgent(agentRequest, signal())).ok).toBe(false);
     expect(ledger.snapshot().used.haikuUsd).toBeCloseTo(0.0084, 6);
+  });
+});
+
+describe("BudgetedTutorModel on calls stopped partway (COST-1)", () => {
+  const usd = fc.integer({ min: 0, max: 50_000 }).map((micro) => micro / 1_000_000);
+
+  it("charges the reported cost or the estimate, whichever is higher (property)", async () => {
+    await fc.assert(
+      fc.asyncProperty(usd, fc.boolean(), async (reported, agent) => {
+        const stopped: ModelError = { kind: "timeout", retriable: false, message: "stopped", usage: { inputTokens: 1, outputTokens: 0, usd: reported } };
+        const ledger = new BudgetLedger(CONFIG.caps);
+        const model = new BudgetedTutorModel(new FakeTutorModel({ json: [{ error: stopped }], agent: [{ error: stopped }] }), ledger);
+        await (agent ? model.runAgent(agentRequest, signal()) : model.generateJson(Reply, request, signal()));
+        const estimate = agent ? CONFIG.budget.reserveUsd.agentRun : CONFIG.budget.reserveUsd.generateJson;
+        expect(ledger.snapshot().used.haikuUsd).toBeCloseTo(Math.max(reported, estimate), 6);
+      }),
+    );
+  });
+
+  it("sends and charges nothing when the caller already stopped", async () => {
+    const ledger = new BudgetLedger(CONFIG.caps);
+    const inner = new FakeTutorModel({});
+    const model = new BudgetedTutorModel(inner, ledger);
+    expect(await model.generateJson(Reply, request, AbortSignal.abort())).toMatchObject({ ok: false, error: { kind: "timeout" } });
+    expect(await model.runAgent(agentRequest, AbortSignal.abort())).toMatchObject({ ok: false, error: { kind: "timeout" } });
+    expect(inner.requests).toEqual([]);
+    expect(ledger.snapshot().used.haikuUsd).toBe(0);
   });
 });

@@ -73,6 +73,8 @@ describe("ClaudeCliTutorModel.generateJson", () => {
       "--setting-sources",
       "",
       "--strict-mcp-config",
+      // PRV-1: the prompt holds the student's answer, so Claude Code must not keep the session.
+      "--no-session-persistence",
       "--output-format",
       "json",
     ]);

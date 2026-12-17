@@ -288,7 +288,7 @@ interface TutorModel {
 }
 
 class PiTutorModel implements TutorModel { constructor(deps: { apiKey: string; modelId: "claude-haiku-5-5"; retry: RetryPolicy }) }
-class BudgetedTutorModel implements TutorModel { constructor(inner: TutorModel, budget: BudgetLedger) }   // reserve, call, settle actual usd
+class BudgetedTutorModel implements TutorModel { constructor(inner: TutorModel, budget: BudgetLedger) }   // reserve, call, settle actual usd (a stopped call: at least its estimate)
 class FakeTutorModel implements TutorModel { constructor(script: FakeScript); readonly requests: unknown[] }   // test/fakes
 ```
 

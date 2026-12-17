@@ -103,6 +103,15 @@ describe("CardPipeline.propose", () => {
     expect(JSON.stringify(regenerations)).toMatch(/more cells than there are columns/);
   });
 
+  it("never logs a made-up component type, which could hold any text (PIP-4)", async () => {
+    const { pipeline, ctx, events } = setup();
+    const made = { ...explanation(), type: "the student wrote: my secret" };
+    expect((await pipeline.propose(made, ctx())).ok).toBe(false);
+    const logged = await events();
+    expect(logged).toContainEqual(expect.objectContaining({ kind: "card-dropped", componentType: "unknown" }));
+    expect(JSON.stringify(logged)).not.toContain("secret");
+  });
+
   it("drops a component that fails twice as invalid-twice and logs it", async () => {
     const { pipeline, ctx, regenerations, events } = setup();
     const bad = explanation({ terms: "none" });
