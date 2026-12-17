@@ -118,7 +118,7 @@ pre { margin: 0; font: 11px/17px var(--pi-font-code); background: var(--pi-code-
 .big { margin-top: auto; flex: none; background: var(--pi-ink); color: #fff; border: 0; border-radius: 16px; padding: 15px; font: 600 16px/22px var(--pi-font-body); text-align: center; cursor: pointer; transition: background var(--pi-move), transform var(--pi-move), opacity var(--pi-move); }
 .big:hover:not(:disabled) { background: #262044; }
 .big:active:not(:disabled) { transform: scale(0.99); }
-.big:disabled { opacity: 0.4; cursor: default; }
+.big:disabled { background: #a1a0aa; cursor: default; }
 /*
  * cards.css resets every button inside a card to the card's font (`.card button { font: inherit }`,
  * specificity 0-1-1), which also flattened the mock-up's own button type: the big button's 600

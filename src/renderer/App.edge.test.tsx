@@ -94,6 +94,22 @@ describe("sheets (drawer and settings)", () => {
   });
 });
 
+describe("setup opened again from settings", () => {
+  it("leaves the student in the feed when they press Continue before the checks finish (U6 SET-3)", async () => {
+    const { api } = await launchDeck([cardView("written-response", { prompt: "Why a Map?", checklist: ["a"], codeRef: { filePath: "src/hub.js", startLine: 1, endLine: 3 } }, { isExercise: true })]);
+    await screen.findByText("Why a Map?");
+    const all = api.setupResults;
+    let finish: () => void = () => undefined;
+    api.setup.runAll = () => new Promise((resolve) => (finish = () => resolve(all)));
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Open setup again" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
+    fireEvent.change(await screen.findByLabelText("Your answer"), { target: { value: "half an answer" } });
+    await act(async () => finish());
+    expect((screen.getByLabelText("Your answer") as HTMLTextAreaElement).value).toBe("half an answer");
+  });
+});
+
 describe("deck edge cases", () => {
   it("starts over with the new snapshot when a fresh session begins (U2 BND-4)", async () => {
     const { api } = await launchDeck([explanation("c1", "Old card")]);

@@ -3,7 +3,7 @@
  * End session and the settings button. The top bar is the drag region of the frameless window;
  * every control in it opts out (styles.css).
  */
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import type { PiApi, WindowControl } from "../shared/schemas";
 import type { SegmentKind } from "./deck-view";
 
@@ -72,6 +72,7 @@ export function SettingsButton({ onClick }: { onClick(): void }) {
 /** A panel that slides up over the card: the drawer and the settings. */
 export function Sheet(props: { readonly title: string; onClose(): void; readonly children: ReactNode; readonly headerExtra?: ReactNode }) {
   const { onClose } = props;
+  const startedInside = useRef(false);
   // A modal panel closes with Escape, as keyboard users expect of a dialog.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -81,7 +82,12 @@ export function Sheet(props: { readonly title: string; onClose(): void; readonly
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
   return (
-    <div className="sheet-backdrop" onClick={props.onClose}>
+    <div
+      className="sheet-backdrop"
+      // A drag that starts in the panel, such as selecting text, also ends in a click out here (WIN-8).
+      onMouseDown={(event) => (startedInside.current = event.target !== event.currentTarget)}
+      onClick={() => (startedInside.current ? undefined : onClose())}
+    >
       <section className="sheet" role="dialog" aria-modal="true" aria-label={props.title} onClick={(event) => event.stopPropagation()}>
         <div className="sheet-head">
           {props.headerExtra ?? <h2>{props.title}</h2>}

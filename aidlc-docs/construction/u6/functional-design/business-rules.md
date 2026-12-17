@@ -16,8 +16,13 @@
 - **WIN-4 (new)** The footer says "Haiku" when Haiku is running and "Model" when OpenAI is. (SUM-2)
 - **WIN-5 (new)** A refused message is logged with its name only if Pi knows it, and the field that failed, never a value. (CHK-3)
 - **WIN-6 (new in Build and Test)** If the app refuses an answer, a skip or a typed result, the card says so and the student can go on to the next card.
+- **WIN-7 (new, 2026-12-17)** The second half of a double-click does nothing if the card changed after the first. The keyboard works as before.
+- **WIN-8 (new, 2026-12-17)** A panel closes when the student clicks beside it. Selecting text inside it and letting go outside doesn't close it.
+- **WIN-9 (new, 2026-12-17)** Quitting also ends a `claude` check that ignores the request to stop.
+- **WIN-10 (new, 2026-12-17)** Opening the app while it is already open brings its window to the front.
 
 ## Setup
 
 - **SET-1** Continue works only when all four checks pass. A failed check says what is missing and how to fix it. (US-02)
 - **SET-2** The hooks are shown exactly as they will be written, before anything is installed. (US-04)
+- **SET-3 (new, 2026-12-17)** After the student presses Continue, the app doesn't go back to the setup screen by itself.

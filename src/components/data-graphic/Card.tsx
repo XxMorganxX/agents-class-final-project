@@ -40,6 +40,28 @@ const POINT_RADIUS = 4; // config-ok: SVG drawing units, not a tunable
 const LABEL_BASELINE = 8; // config-ok: SVG drawing units, not a tunable
 const VALUE_GAP = 9; // config-ok: SVG drawing units, not a tunable
 
+const LABEL_CHAR = 6; // config-ok: about one 11 px letter in SVG units, not a tunable
+const LABEL_GAP = 6; // config-ok: SVG drawing units, not a tunable
+const LABEL_ROW = 14; // config-ok: SVG drawing units, not a tunable
+
+/**
+ * DAT-3: where each label under the line goes. A label that would run into the one before it moves down a
+ * row, and one wider than the chart is cut (the chart's spoken text has it whole). Pure.
+ */
+export function placeLabels(labels: readonly string[], x: (index: number) => number): { readonly text: string; readonly x: number; readonly row: number }[] {
+  const rowEnds: number[] = [];
+  const most = Math.floor(WIDTH / LABEL_CHAR);
+  return labels.map((label, index) => {
+    const text = label.length > most ? `${label.slice(0, most - 1)}…` : label;
+    const half = (text.length * LABEL_CHAR) / 2;
+    const centre = Math.min(Math.max(x(index), half), WIDTH - half);
+    let row = rowEnds.findIndex((end) => centre - half >= end + LABEL_GAP);
+    if (row === -1) row = rowEnds.length;
+    rowEnds[row] = centre + half;
+    return { text, x: centre, row };
+  });
+}
+
 function LineChart({ fields }: { readonly fields: ChartFields }) {
   const values = fields.points.map((point) => point.value);
   const low = Math.min(...values);
@@ -50,8 +72,10 @@ function LineChart({ fields }: { readonly fields: ChartFields }) {
   const y = (value: number) => (high === low ? PAD_TOP + plotHeight / 2 : PAD_TOP + ((high - value) / (high - low)) * plotHeight);
   const points = fields.points.map((point, index) => `${x(index).toFixed(1)},${y(point.value).toFixed(1)}`).join(" ");
   const baseline = HEIGHT - PAD_BOTTOM;
+  const labels = placeLabels(fields.points.map((point) => point.label), x);
+  const height = HEIGHT + Math.max(0, ...labels.map((label) => label.row)) * LABEL_ROW;
   return (
-    <svg className="line-chart" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label={describe(fields)}>
+    <svg className="line-chart" viewBox={`0 0 ${WIDTH} ${height}`} role="img" aria-label={describe(fields)}>
       <line className="axis" x1={PAD_X / 2} y1={baseline} x2={WIDTH - PAD_X / 2} y2={baseline} />
       <polyline points={points} />
       {fields.points.map((point, index) => (
@@ -60,8 +84,8 @@ function LineChart({ fields }: { readonly fields: ChartFields }) {
           <text className="value" x={x(index)} y={y(point.value) - VALUE_GAP} textAnchor="middle">
             {formatValue(point.value)}
           </text>
-          <text x={x(index)} y={HEIGHT - LABEL_BASELINE} textAnchor="middle">
-            {point.label}
+          <text x={labels[index]?.x} y={HEIGHT - LABEL_BASELINE + (labels[index]?.row ?? 0) * LABEL_ROW} textAnchor="middle">
+            {labels[index]?.text}
           </text>
         </g>
       ))}

@@ -1,7 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import fc from "fast-check";
 import { describe, expect, it, vi } from "vitest";
 import { cardView } from "../../../test/support/card-view";
-import { DataGraphicCard } from "./Card";
+import { DataGraphicCard, placeLabels } from "./Card";
 import type { DataGraphicFields } from "./schema";
 
 function show(fields: DataGraphicFields) {
@@ -70,5 +71,35 @@ describe("data-graphic card (US-15)", () => {
     const { act } = show(bar);
     fireEvent.click(screen.getByRole("button", { name: "Got it" }));
     expect(act).toHaveBeenCalledWith("close");
+  });
+});
+
+describe("line chart labels (DAT-3)", () => {
+  const overlaps = (labels: ReturnType<typeof placeLabels>) =>
+    labels.some((a, i) => labels.some((b, j) => i < j && a.row === b.row && Math.abs(a.x - b.x) < ((a.text.length + b.text.length) * 6) / 2));
+
+  it("keeps short labels on one row", () => {
+    expect(placeLabels(["ana", "sam", "lee"], (i) => 24 + i * 136).map((l) => l.row)).toEqual([0, 0, 0]);
+  });
+
+  it("moves labels that would run into each other to more rows, inside the chart", () => {
+    const names = ["Server start", "Alice joins", "Bob joins", "Alice 2nd tab", "Bob leaves", "Carol joins", "Server restart"];
+    const placed = placeLabels(names, (i) => 24 + (i * 272) / 6);
+    expect(placed.map((l) => l.text)).toEqual(names);
+    expect(overlaps(placed)).toBe(false);
+    expect(Math.max(...placed.map((l) => l.row))).toBeGreaterThan(0);
+  });
+
+  it("never overlaps or leaves the chart, whatever the labels", () => {
+    fc.assert(
+      fc.property(fc.array(fc.string({ minLength: 1, maxLength: 80 }), { minLength: 1, maxLength: 12 }), (names) => {
+        const placed = placeLabels(names, (i) => (names.length === 1 ? 160 : 24 + (i * 272) / (names.length - 1)));
+        expect(overlaps(placed)).toBe(false);
+        for (const label of placed) {
+          expect(label.x - (label.text.length * 6) / 2).toBeGreaterThanOrEqual(0);
+          expect(label.x + (label.text.length * 6) / 2).toBeLessThanOrEqual(320);
+        }
+      }),
+    );
   });
 });

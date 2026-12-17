@@ -25,6 +25,13 @@ describe("deckView (Focus deck: one card fills the window)", () => {
     expect(view.earlier.map((c) => c.cardId)).toEqual(["a"]);
   });
 
+  it("treats a closed card main is grading as done, also after the window is reopened", () => {
+    const grading = cardView("prediction", {}, { cardId: "a", state: { phase: "grading", closed: true } });
+    const view = deckView([grading, card("b", "open")], new Set(), 12);
+    expect(view.current?.cardId).toBe("b");
+    expect(view.earlier.map((c) => c.cardId)).toEqual(["a"]);
+  });
+
   it("has no current card when every card is closed, or there are none", () => {
     expect(deckView([], new Set(), 12)).toEqual({ current: undefined, earlier: [], queued: [], segments: [] });
     expect(deckView([card("a", "closed")], new Set(), 12).current).toBeUndefined();

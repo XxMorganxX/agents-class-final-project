@@ -16,7 +16,7 @@ export interface DeckView {
 }
 
 export function deckView(cards: readonly CardView[], dismissed: ReadonlySet<CardId>, maxSegments: number): DeckView {
-  const isDone = (card: CardView) => card.state.phase === "closed" || dismissed.has(card.cardId);
+  const isDone = (card: CardView) => card.state.phase === "closed" || card.state.closed === true || dismissed.has(card.cardId);
   const currentIndex = cards.findIndex((card) => !isDone(card));
   const current = currentIndex === -1 ? undefined : cards[currentIndex];
   const all: SegmentKind[] = cards.map((card, i) => (isDone(card) ? "done" : i === currentIndex ? "current" : "waiting"));

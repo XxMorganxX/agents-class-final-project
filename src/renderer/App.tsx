@@ -33,9 +33,10 @@ export function App({ api, registry }: { readonly api: PiApi; readonly registry:
       (all) => {
         if (!alive) return;
         setResults(all);
-        setScreen(checkRun === 0 && allPass(all) ? "deck" : "setup");
+        setScreen((now) => (now === "deck" || (checkRun === 0 && allPass(all)) ? "deck" : "setup"));
       },
-      () => alive && setScreen("setup"),
+      // The student may have pressed Continue while the checks were still running: they stay in the feed.
+      () => alive && setScreen((now) => (now === "deck" ? "deck" : "setup")),
     );
     return () => {
       alive = false;
