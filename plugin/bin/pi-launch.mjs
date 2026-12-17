@@ -3,6 +3,8 @@
 //
 // - Pi already running (the pairing file names a live process): POST /bind with the launch token, so
 //   Pi switches to this session and folder.
+// - The demo open (its marker file names a live process): it never follows a real session, so bring
+//   its window to the front and say it must be closed first.
 // - Otherwise, if Pi is installed as a Mac app (`npm run install:mac`): open it with `open -a`, passing
 //   the session and folder with `--env`. The app gets launchd's environment plus those two, so none
 //   of Claude Code's own variables reach it.
@@ -30,6 +32,9 @@ const BIND_TIMEOUT_MS = 2000;
 const SESSION_ID = /^[A-Za-z0-9_-]{1,128}$/;
 const CLAUDE_CODE_ENV = /^(CLAUDECODE$|CLAUDE_CODE_)/;
 const APP_BUNDLE = "Pi.app";
+// The app's data folder is named after the app.
+const APP_DATA_DIR = APP_BUNDLE.replace(/\.app$/, "");
+const DEMO_FILE = "demo.json";
 const OPEN_TIMEOUT_MS = 10000;
 
 const [sessionId = "", projectDir = ""] = process.argv.slice(2);
@@ -49,6 +54,21 @@ function readRuntime() {
   } catch {
     return undefined;
   }
+}
+
+/** The demo has no pairing file. It leaves its process id in the app's data folder instead. */
+function demoIsOpen() {
+  const folders = [join(homedir(), "Library", "Application Support", APP_DATA_DIR), join(process.env.XDG_CONFIG_HOME || join(homedir(), ".config"), APP_DATA_DIR)];
+  return folders.some((folder) => {
+    try {
+      const { pid } = JSON.parse(readFileSync(join(folder, DEMO_FILE), "utf8"));
+      if (!Number.isInteger(pid)) return false;
+      process.kill(pid, 0);
+      return true;
+    } catch {
+      return false;
+    }
+  });
 }
 
 /** "bound", "refused" (Pi can't use the folder) or "unreachable". */
@@ -83,7 +103,7 @@ function openInstalledApp(app) {
   });
 }
 
-function startPi() {
+function startPi(line = `Vibe Killer is starting beside this session and will follow it in ${repo}. Its window opens in a few seconds.`) {
   if (!existsSync(join(piRoot, "node_modules"))) {
     say(`Vibe Killer isn't set up on this machine yet. Run \`cd "${piRoot}" && npm run setup\`, then /pi:start again.`);
     return;
@@ -98,7 +118,7 @@ function startPi() {
   const child = spawn("npm", ["start"], { cwd: piRoot, env, detached: true, stdio: ["ignore", log, log] });
   child.on("error", () => undefined);
   child.unref();
-  say(`Vibe Killer is starting beside this session and will follow it in ${repo}. Its window opens in a few seconds.`);
+  say(line);
 }
 
 async function main() {
@@ -113,6 +133,12 @@ async function main() {
     if (outcome === "refused") return say(`Vibe Killer can't watch ${repo}: it isn't a folder Vibe Killer may use.`);
   }
   const app = installedApp();
+  if (demoIsOpen()) {
+    // A second copy only brings the open window to the front, then quits.
+    const line = "The Vibe Killer demo is open, and the demo can't follow a real session. Close its window, then run /pi:start again.";
+    if (app !== undefined && (await openInstalledApp(app))) return say(line);
+    return startPi(line);
+  }
   if (app !== undefined && (await openInstalledApp(app))) {
     return say(`Vibe Killer is opening beside this session and will follow it in ${repo}.`);
   }

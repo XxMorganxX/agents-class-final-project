@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { describeFileSystemContract } from "../../test/fakes/file-system.contract";
 import { FakeClock } from "../../test/fakes/fake-clock";
-import { NodeFileSystem, nodeSpawn, systemClock, timeoutSignal } from "./ports";
+import { killRunning, NodeFileSystem, nodeSpawn, systemClock, timeoutSignal } from "./ports";
 
 describeFileSystemContract("NodeFileSystem", async () => {
   const root = await mkdtemp(join(tmpdir(), "pi-fs-contract-"));
@@ -100,6 +100,20 @@ describe("nodeSpawn", () => {
     expect(result.kind).toBe("timeout");
     expect(Date.now() - started).toBeLessThan(5_000);
   });
+
+  it("killRunning, called when the app quits, ends a child that ignores SIGTERM (WIN-9)", async () => {
+    const stop = new AbortController();
+    const stubborn = "process.on('SIGTERM', () => {}); setInterval(() => {}, 1000)";
+    const started = Date.now();
+    const result = nodeSpawn(node, ["-e", stubborn], { ...options, timeoutMs: 20_000, killGraceMs: 20_000, signal: stop.signal });
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    stop.abort();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    killRunning();
+    expect((await result).kind).toBe("aborted");
+    expect(Date.now() - started).toBeLessThan(10_000);
+    expect(process.listeners("exit")).toContain(killRunning);
+  }, 30_000);
 
   it("settles soon after the command exits, even if a program it started still holds the output open", async () => {
     const started = Date.now();

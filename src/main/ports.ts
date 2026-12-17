@@ -196,6 +196,16 @@ class OutputBuffer {
   }
 }
 
+/**
+ * Programs still running. If the app quits before the kill timer below fires, they are killed then, so a
+ * `claude` that ignores the request to stop doesn't outlive the app (WIN-9).
+ */
+const running = new Set<ReturnType<typeof spawnChild>>();
+export function killRunning(): void {
+  for (const child of running) child.kill("SIGKILL");
+}
+process.on("exit", killRunning);
+
 export const nodeSpawn: SpawnFn = (command, args, options) =>
   new Promise<SpawnResult>((resolve) => {
     const limit = options.maxOutputBytes ?? CONFIG.spawn.maxOutputBytes;
@@ -232,6 +242,7 @@ export const nodeSpawn: SpawnFn = (command, args, options) =>
       return;
     }
 
+    running.add(child);
     let killTimer: ReturnType<typeof setTimeout> | undefined;
     let reads = 0;
     let drainTimer: ReturnType<typeof setTimeout> | undefined;
@@ -273,10 +284,12 @@ export const nodeSpawn: SpawnFn = (command, args, options) =>
     child.stdin?.end(options.stdin ?? "");
 
     child.on("error", (error: NodeJS.ErrnoException) => {
+      if (child.pid === undefined) running.delete(child);
       if (error.code === "ENOENT") settle({ kind: "not-found" });
       else settle({ kind: "failed", message: error.message });
     });
     child.on("exit", (exitCode, signal) => {
+      running.delete(child);
       exited = { exitCode, signal };
       drain();
     });

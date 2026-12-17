@@ -6,8 +6,9 @@ import { app, dialog, ipcMain, type BrowserWindow } from "electron";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { CONFIG } from "../shared/config";
-import { createApp, describeStartupError } from "./app";
+import { createApp, describeStartupError, type StartupError } from "./app";
 import { connectWindow } from "./ipc/connect-window";
+import { canWriteTo } from "./mac-app/data-folder";
 import { loginShellPath } from "./mac-app/login-shell-path";
 import { nodeSpawn } from "./ports";
 import { createMainWindow, type WindowEntry } from "./window/create-main-window";
@@ -16,6 +17,13 @@ function main(): void {
   // Lets the e2e test and demo runs use a throwaway app-data folder.
   const appDataOverride = process.env["PI_APP_DATA_DIR"];
   if (appDataOverride) app.setPath("userData", appDataOverride);
+
+  // Checked before the lock, which fails without a word in a folder Pi can't write to (SET-8).
+  const dataFolder = app.getPath("userData");
+  if (!canWriteTo(dataFolder)) {
+    void app.whenReady().then(() => stopWith({ kind: "app-data-unavailable", path: dataFolder }));
+    return;
+  }
 
   // One Pi per machine: the hook server port and runtime file are per machine.
   if (!app.requestSingleInstanceLock()) {
@@ -39,6 +47,15 @@ function main(): void {
     contents.on("will-attach-webview", (event) => event.preventDefault());
   });
 
+  // Opening the app again (or `/pi:start` while the demo is open) brings the open window to the front.
+  let mainWindow: BrowserWindow | undefined;
+  app.on("second-instance", () => {
+    if (mainWindow === undefined || mainWindow.isDestroyed()) return;
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.show();
+    mainWindow.focus();
+  });
+
   let stopping = false;
   app.on("before-quit", (event) => {
     if (stopping) return;
@@ -57,14 +74,14 @@ function main(): void {
     }
     const started = await pi.start();
     if (!started.ok) {
-      dialog.showErrorBox("Vibe Killer can't start", describeStartupError(started.error));
-      app.exit(1);
+      stopWith(started.error);
       return;
     }
     const entry: WindowEntry = MAIN_WINDOW_VITE_DEV_SERVER_URL
       ? { kind: "url", url: MAIN_WINDOW_VITE_DEV_SERVER_URL }
       : { kind: "file", path: join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/index.html`) };
     const window = createMainWindow({ preloadPath: join(__dirname, "preload.cjs"), config: CONFIG, entry });
+    mainWindow = window;
     const connection = connectWindow(pi, {
       ipcMain,
       contents: window.webContents,
@@ -76,6 +93,11 @@ function main(): void {
     });
     window.on("closed", () => connection.disconnect());
   });
+}
+
+function stopWith(error: StartupError): void {
+  dialog.showErrorBox("Vibe Killer can't start", describeStartupError(error));
+  app.exit(1);
 }
 
 function controlWindow(window: BrowserWindow, action: "minimize" | "toggle-maximize" | "close"): void {
