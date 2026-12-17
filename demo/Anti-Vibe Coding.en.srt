@@ -1,0 +1,219 @@
+1
+00:00:00,550 --> 00:00:02,095
+Claude built a chat app.
+
+2
+00:00:02,095 --> 00:00:04,155
+Alice sends a message. Who gets it?
+
+3
+00:00:05,627 --> 00:00:08,617
+To find out, I’ll start
+Pi beside Claude Code.
+
+4
+00:00:08,617 --> 00:00:13,239
+On first launch, I choose my project,
+review the hooks, and connect the two.
+
+5
+00:00:14,227 --> 00:00:17,152
+Now I ask Claude to add
+message broadcasting.
+
+6
+00:00:17,152 --> 00:00:20,619
+Pi reads the changed code
+and picks a concept to teach,
+
+7
+00:00:20,619 --> 00:00:22,461
+without editing my files.
+
+8
+00:00:23,427 --> 00:00:26,890
+Before I see the explanation,
+Pi asks for a prediction.
+
+9
+00:00:26,890 --> 00:00:30,732
+I think both Alice and Bob get
+the message. I’ll lock that in.
+
+10
+00:00:31,727 --> 00:00:34,987
+I run the test and enter the result.
+Only Bob got it.
+
+11
+00:00:34,987 --> 00:00:37,827
+Pi puts my guess right
+next to what happened.
+
+12
+00:00:38,793 --> 00:00:40,471
+Here’s the line I missed.
+
+13
+00:00:40,471 --> 00:00:44,713
+When the loop reaches Alice, continue
+skips every socket that belongs to her.
+
+14
+00:00:45,693 --> 00:00:47,550
+Now Bob has two tabs open.
+
+15
+00:00:47,550 --> 00:00:49,938
+How many times does the server send?
+
+16
+00:00:49,938 --> 00:00:54,182
+Pi asks Claude Code to check the answer
+key against the implementation.
+
+17
+00:00:55,160 --> 00:00:56,225
+I pick once.
+
+18
+00:00:56,225 --> 00:00:58,558
+That’s wrong, so I choose Drill down.
+
+19
+00:00:58,558 --> 00:01:00,434
+The outer loop visits users.
+
+20
+00:01:00,434 --> 00:01:03,020
+The inner loop sends to every open socket.
+
+21
+00:01:03,020 --> 00:01:04,694
+Two tabs mean two sends.
+
+22
+00:01:05,660 --> 00:01:07,500
+Pi checks the idea again.
+
+23
+00:01:07,500 --> 00:01:10,097
+How many copies go back to Alice? Zero.
+
+24
+00:01:10,097 --> 00:01:12,099
+This time I can explain why.
+
+25
+00:01:13,093 --> 00:01:15,664
+What happens when someone closes a tab?
+
+26
+00:01:15,664 --> 00:01:20,271
+The diagram traces the connection back
+to a set of sockets, one set per user.
+
+27
+00:01:21,260 --> 00:01:23,296
+The table makes that concrete.
+
+28
+00:01:23,296 --> 00:01:26,741
+Two tabs for Alice and one
+for Bob give us three sockets.
+
+29
+00:01:27,727 --> 00:01:31,204
+Next, Pi asks me to explain
+the design in my own words.
+
+30
+00:01:31,204 --> 00:01:35,278
+I mention the separate sockets
+and when the server removes a user.
+
+31
+00:01:36,260 --> 00:01:37,514
+Two out of three.
+
+32
+00:01:37,514 --> 00:01:39,492
+I missed the reason for the set.
+
+33
+00:01:39,492 --> 00:01:42,146
+One person can have
+several tabs open at once.
+
+34
+00:01:43,127 --> 00:01:47,815
+I can revisit a card, skip a question,
+reveal an answer, or dispute a grade.
+
+35
+00:01:47,815 --> 00:01:50,738
+In settings,
+I can check the project folder,
+
+36
+00:01:50,738 --> 00:01:53,607
+turn on debug logging,
+or remove the hooks.
+
+37
+00:01:54,593 --> 00:01:56,957
+Then Claude adds input validation.
+
+38
+00:01:56,957 --> 00:02:01,685
+A timed question asks what happens
+to a message over five hundred characters.
+
+39
+00:02:01,685 --> 00:02:03,499
+The parser returns null.
+
+40
+00:02:04,493 --> 00:02:06,957
+Pi also asks where I’d put that check.
+
+41
+00:02:06,957 --> 00:02:11,255
+I can compare my choice with the single
+validation function Claude wrote.
+
+42
+00:02:12,227 --> 00:02:15,123
+When I end the session,
+Pi changes the example.
+
+43
+00:02:15,123 --> 00:02:16,934
+Now Bob sends the message.
+
+44
+00:02:16,934 --> 00:02:19,468
+Alice and Carol get it, and Bob doesn’t.
+
+45
+00:02:20,460 --> 00:02:23,176
+The summary compares
+all three predictions.
+
+46
+00:02:23,176 --> 00:02:25,370
+I went from two correct to three.
+
+47
+00:02:25,370 --> 00:02:27,668
+I can also see what needs practice,
+
+48
+00:02:27,668 --> 00:02:30,593
+how often Pi interrupted,
+and the session cost.
+
+49
+00:02:31,560 --> 00:02:34,378
+Now I can tell you exactly
+where that message goes.

@@ -1,0 +1,63 @@
+{
+  "revision": 10,
+  "ready": true,
+  "notes": [
+    {
+      "id": "65c504e1-dba8-4c68-afa7-71cafd6d25f7",
+      "time": 16.316,
+      "cut": "Narrated",
+      "text": "The scenario be that you're spending to your teams lead engineer and they ask you if it is robust to a tab closing and you have no idea"
+    },
+    {
+      "id": "264db804-3e98-4c0b-be0e-bd083e62fb93",
+      "time": 54.09,
+      "cut": "Narrated",
+      "text": "there is an odd pause on \"agent-to-agent\""
+    },
+    {
+      "id": "a259571d-27ca-4091-98dc-24cf266e7d87",
+      "time": 83.845,
+      "cut": "Narrated",
+      "text": "It is fine to call it a tutor but for subsequent referrals we should likely call it vibe killer or the vibe killer tutor to make it clear."
+    },
+    {
+      "id": "dcaebc6f-6dbb-4dbf-93d5-d686d308c66e",
+      "time": 99.186,
+      "cut": "Narrated",
+      "text": "We should be clear who the \"I\" refers to here"
+    },
+    {
+      "id": "5383c561-cd23-4fbb-91ac-7cda366cfabc",
+      "time": 120.111,
+      "cut": "Narrated",
+      "text": "The transition to the predict phase here feels abrupt"
+    },
+    {
+      "id": "5e5ed9ec-fa3d-427c-bedf-80591381efc5",
+      "time": 160.608,
+      "cut": "Narrated",
+      "text": "We should be a bit more structured and clear about when we are talking about the vibe killer product and when we are talking about this ficticious example"
+    },
+    {
+      "id": "98bb29cd-5317-4131-979e-030237cad160",
+      "time": 166.887,
+      "cut": "Narrated",
+      "text": "\"copies\" seems to get pronounced weird"
+    },
+    {
+      "id": "d4222afb-ce74-4f3d-99e7-5f8f34144983",
+      "time": 199.115,
+      "cut": "Narrated",
+      "text": "\"It makes the chat faster\" is not properly explained to be the fictitious answer that has been made here.  We should be more clear that like with \"If the developer answers with 'it makes the chat faster'\" and make that answer get stream typed into the box to make it clear visually as well."
+    },
+    {
+      "id": "dddf8f19-6564-4590-bb44-2965eae95e3a",
+      "time": 249.072,
+      "cut": "Narrated",
+      "text": "The earlier tab here gets brushed over here really quickly and we don't explain what that does or even that htis page exists previously"
+    }
+  ],
+  "updatedAt": "2026-12-16T20:56:18.550Z",
+  "project": "Vibe Killer",
+  "durationSeconds": 300
+}

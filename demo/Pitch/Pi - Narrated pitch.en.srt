@@ -1,0 +1,432 @@
+1
+00:00:00,550 --> 00:00:02,567
+Imagine you’re learning to code.
+
+2
+00:00:02,567 --> 00:00:04,978
+You ask an AI agent to build a chat app.
+
+3
+00:00:04,978 --> 00:00:08,422
+A few minutes later,
+you’re sending messages. The tests pass.
+
+4
+00:00:09,993 --> 00:00:12,656
+Then a teammate asks, “If I close one tab,
+
+5
+00:00:12,656 --> 00:00:17,198
+will I still get messages in the other
+one?” And you realize you have no idea.
+
+6
+00:00:18,627 --> 00:00:21,603
+That’s an easy place to end
+up when you’re vibe coding.
+
+7
+00:00:21,603 --> 00:00:23,928
+The agent chose how to store connections,
+
+8
+00:00:23,928 --> 00:00:26,533
+when to remove them,
+and who gets each message.
+
+9
+00:00:26,533 --> 00:00:28,021
+You watched the result.
+
+10
+00:00:28,727 --> 00:00:30,979
+For a student or a new developer,
+
+11
+00:00:30,979 --> 00:00:34,572
+those decisions are exactly
+what you need practice making.
+
+12
+00:00:34,572 --> 00:00:38,701
+Imagine the same code carrying urgent
+alerts to an engineer on call.
+
+13
+00:00:38,701 --> 00:00:41,061
+Suddenly, a missed message matters.
+
+14
+00:00:42,393 --> 00:00:45,909
+We built Pi to help vibe coders
+become agentic engineers.
+
+15
+00:00:45,909 --> 00:00:48,892
+The goal is to keep
+the speed of a coding agent
+
+16
+00:00:48,892 --> 00:00:52,247
+while building the judgment
+to question its decisions.
+
+17
+00:00:53,593 --> 00:00:57,473
+Pi is a teaching assistant that
+runs alongside Claude Code.
+
+18
+00:00:57,473 --> 00:01:01,922
+As Claude works, Pi turns changes
+in your project into short quizzes,
+
+19
+00:01:01,922 --> 00:01:05,516
+predictions, and chances
+to explain the code yourself.
+
+20
+00:01:06,193 --> 00:01:07,793
+Here’s how I’d use it.
+
+21
+00:01:07,793 --> 00:01:10,632
+I choose my project folder,
+review Pi’s hooks,
+
+22
+00:01:10,632 --> 00:01:13,781
+and check that Claude Code
+and my API key are ready.
+
+23
+00:01:13,781 --> 00:01:15,381
+Then I click Continue.
+
+24
+00:01:16,260 --> 00:01:18,315
+I keep working in Claude Code.
+
+25
+00:01:18,315 --> 00:01:22,741
+With the plugin installed, I can also
+launch Pi directly from that session.
+
+26
+00:01:22,741 --> 00:01:26,271
+For this walkthrough,
+we’re using Pi’s built-in chat demo.
+
+27
+00:01:27,160 --> 00:01:30,754
+I ask Claude to send messages
+to everyone else in the chat.
+
+28
+00:01:30,754 --> 00:01:33,767
+Pi follows the edit and can
+ask Claude to verify
+
+29
+00:01:33,767 --> 00:01:37,150
+an answer against the code,
+without changing any files.
+
+30
+00:01:37,860 --> 00:01:39,891
+The first check is a prediction.
+
+31
+00:01:39,891 --> 00:01:42,219
+Alice sends “hi.” I assume both people
+
+32
+00:01:42,219 --> 00:01:45,291
+will see a copy from the server,
+so I lock in “Both.”
+
+33
+00:01:46,193 --> 00:01:48,712
+I run the example and enter what happened.
+
+34
+00:01:48,712 --> 00:01:50,392
+Only Bob got the message.
+
+35
+00:01:50,392 --> 00:01:52,861
+Pi puts my prediction next to the result,
+
+36
+00:01:52,861 --> 00:01:55,627
+so I can see exactly where
+my assumption broke.
+
+37
+00:01:56,493 --> 00:01:58,211
+Here’s the line I missed.
+
+38
+00:01:58,211 --> 00:02:01,141
+When the loop reaches the sender,
+it skips ahead.
+
+39
+00:02:01,141 --> 00:02:04,727
+Even if Alice has three tabs open,
+the server skips all three.
+
+40
+00:02:05,627 --> 00:02:08,954
+Next, a multiple-choice
+check changes one detail.
+
+41
+00:02:08,954 --> 00:02:10,733
+Bob has two tabs open.
+
+42
+00:02:10,733 --> 00:02:13,601
+I pick “Once,” because Bob is one person.
+
+43
+00:02:14,260 --> 00:02:16,121
+Pi marks my answer in red.
+
+44
+00:02:16,121 --> 00:02:20,055
+I can reveal the answer,
+dispute the grade, or choose Drill down.
+
+45
+00:02:20,055 --> 00:02:22,235
+I want to understand my mistake.
+
+46
+00:02:22,927 --> 00:02:25,146
+The outer loop visits each person.
+
+47
+00:02:25,146 --> 00:02:28,346
+The inner loop sends a copy
+to every open connection.
+
+48
+00:02:28,346 --> 00:02:30,875
+One person with two tabs gets two sends.
+
+49
+00:02:31,727 --> 00:02:33,261
+Pi tries a follow-up.
+
+50
+00:02:33,261 --> 00:02:36,533
+How many sends go back to Alice herself?
+I choose zero.
+
+51
+00:02:36,533 --> 00:02:38,426
+This time I can explain why.
+
+52
+00:02:39,293 --> 00:02:42,441
+Now we’re back to that
+question about closing a tab.
+
+53
+00:02:42,441 --> 00:02:45,228
+Pi lets me type a prediction
+in my own words.
+
+54
+00:02:45,228 --> 00:02:47,602
+I expect one connection to stay open.
+
+55
+00:02:48,493 --> 00:02:52,122
+The diagram shows how the server
+groups connections by user.
+
+56
+00:02:52,122 --> 00:02:54,910
+And here’s the actual
+count in this example.
+
+57
+00:02:54,910 --> 00:02:59,065
+Alice and Bob are two people with
+three open connections between them.
+
+58
+00:03:00,127 --> 00:03:03,485
+Pi also asks me to explain
+a design in my own words.
+
+59
+00:03:03,485 --> 00:03:06,238
+Why keep a set of connections per person?
+
+60
+00:03:06,238 --> 00:03:10,588
+Saying “it makes the chat faster”
+misses every point on the checklist.
+
+61
+00:03:11,593 --> 00:03:13,428
+Compare that with this answer.
+
+62
+00:03:13,428 --> 00:03:15,121
+Each tab gets a connection.
+
+63
+00:03:15,121 --> 00:03:17,332
+The last tab closing removes the user.
+
+64
+00:03:17,332 --> 00:03:19,072
+That earns two out of three.
+
+65
+00:03:19,927 --> 00:03:22,106
+I left out the reason for the set.
+
+66
+00:03:22,106 --> 00:03:24,893
+One person can have
+several tabs open at once.
+
+67
+00:03:24,893 --> 00:03:28,288
+Now I know what to add when I
+explain this in code review.
+
+68
+00:03:29,293 --> 00:03:33,449
+For a decision I might need to make
+quickly, Pi has a twenty-second quiz.
+
+69
+00:03:33,449 --> 00:03:37,452
+What happens if a chat message is
+longer than five hundred characters?
+
+70
+00:03:38,327 --> 00:03:41,059
+I guess the server cuts
+it short. I’m wrong.
+
+71
+00:03:41,059 --> 00:03:43,482
+This time I choose Show me the answer.
+
+72
+00:03:43,482 --> 00:03:46,781
+The parser rejects the entire
+message and returns null.
+
+73
+00:03:47,960 --> 00:03:50,800
+And if I’m busy coding,
+I can skip a question.
+
+74
+00:03:50,800 --> 00:03:53,743
+Letting the clock run out
+also counts as a skip.
+
+75
+00:03:53,743 --> 00:03:56,428
+I can revisit earlier
+cards when I’m ready.
+
+76
+00:03:57,427 --> 00:03:59,751
+Pi also asks me to make a design choice.
+
+77
+00:03:59,751 --> 00:04:01,648
+Where should validation happen?
+
+78
+00:04:01,648 --> 00:04:03,450
+I choose one shared function,
+
+79
+00:04:03,450 --> 00:04:06,249
+then compare that with what
+Claude actually built.
+
+80
+00:04:07,160 --> 00:04:10,900
+When I end the session,
+Pi changes the original scenario.
+
+81
+00:04:10,900 --> 00:04:12,883
+Now Bob sends the message.
+
+82
+00:04:12,883 --> 00:04:16,963
+I rule out Bob and predict Alice
+and Carol. The result matches.
+
+83
+00:04:17,860 --> 00:04:20,089
+And when Alice closes both tabs?
+
+84
+00:04:20,089 --> 00:04:21,884
+Zero connections remain.
+
+85
+00:04:21,884 --> 00:04:26,071
+Now I can tell my teammate exactly
+why closing just one tab is safe.
+
+86
+00:04:26,071 --> 00:04:28,300
+The other connection stays open.
+
+87
+00:04:29,260 --> 00:04:32,735
+In this demo, I went from two
+correct predictions to three.
+
+88
+00:04:32,735 --> 00:04:35,392
+Pi still flags all three
+topics for review.
+
+89
+00:04:35,392 --> 00:04:38,457
+I’d start with the design
+I couldn’t fully explain.
+
+90
+00:04:39,660 --> 00:04:44,046
+Next time I ask an agent to change this
+code, I know what test to request.
+
+91
+00:04:44,046 --> 00:04:46,054
+Close one tab. Send an alert.
+
+92
+00:04:46,054 --> 00:04:48,431
+Make sure the other tab receives it.
+
+93
+00:04:49,993 --> 00:04:53,018
+That’s what we mean by
+becoming an agentic engineer.
+
+94
+00:04:53,018 --> 00:04:55,150
+You can use AI to build the system
+
+95
+00:04:55,150 --> 00:04:57,926
+and still take responsibility
+for how it works.
