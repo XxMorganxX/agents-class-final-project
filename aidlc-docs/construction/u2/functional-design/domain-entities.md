@@ -37,6 +37,7 @@ The script keeps only these fields, when they are present:
 | `hook_event_name`, `session_id`, `cwd` | Which event, session and folder |
 | `tool_name`, `tool_input.file_path` | Which file changed, and how |
 | `prompt` | What the student asked for |
+| `reason` | Why a Claude Code session ended. `clear` doesn't end Pi's session (BND-6) |
 | `last_assistant_message`, `transcript_path` | The end of a turn, and the test runs in it |
 | `tool_use_id`, `prompt_id`, `stop_hook_active` | Telling a second copy from a new event (Q3) |
 

@@ -7,7 +7,7 @@
  */
 import { Type, type Static } from "typebox";
 import type { ComponentTypeDefinition } from "../registry/definition";
-import { ChoiceIndex, choiceAnswerKey, choiceQuestionProperties } from "../multiple-choice/schema";
+import { ChoiceIndex, choiceAnswerKey, choiceQuestionProperties, repeatedOptions } from "../multiple-choice/schema";
 
 export const QUICK_TIME = "quick-time";
 
@@ -26,5 +26,6 @@ export const quickTimeDefinition: ComponentTypeDefinition<QuickTimeFields, Quick
   response: QuickTimeResponse,
   isExercise: true,
   refersToCode: true,
+  fieldProblems: repeatedOptions,
   answerKey: choiceAnswerKey,
 };

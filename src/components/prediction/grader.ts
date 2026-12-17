@@ -5,7 +5,8 @@
  *
  * - An empty result: no-result (never right or wrong).
  * - A prediction (the picked option's text, or the student's words) identical to the result,
- *   ignoring case and spacing: right, without a model.
+ *   ignoring case and spacing: right, without a model. Options that differ only in case (`hello`,
+ *   `HELLO`) are told apart by the exact text.
  * - An option prediction whose result names a different option: wrong, without a model.
  * - Anything else: one `generateJson` judge call with the config prompts, sent at most
  *   `cards.actualResultMaxChars` of the result. The judge may answer no-result when what happened
@@ -17,6 +18,7 @@ import { err, ok, type Result } from "../../shared/result";
 import { check, PredictionJudgement, type Grade } from "../../shared/schemas";
 import { fillTemplate } from "../../shared/template";
 import type { TutorModel } from "../../main/tutor/tutor-model";
+import { OPTION_LETTERS } from "../multiple-choice/schema";
 import type { GradeError, MainComponentType } from "../registry/component-registry";
 import { PredictionResponse, predictionDefinition, predictionText, type PredictionFields } from "./schema";
 
@@ -34,7 +36,8 @@ export interface JudgePredictionInput {
 
 type PredictionGrade = Extract<Grade, { kind: "prediction" }>;
 
-const normalize = (text: string) => text.replace(/\s+/g, " ").trim().toLowerCase();
+const tidy = (text: string) => text.replace(/\s+/g, " ").trim();
+const normalize = (text: string) => tidy(text).toLowerCase();
 const outcome = (value: PredictionGrade["outcome"]): Result<PredictionGrade, GradeError> => ok({ kind: "prediction", outcome: value });
 
 export async function judgePrediction(input: JudgePredictionInput): Promise<Result<PredictionGrade, GradeError>> {
@@ -51,12 +54,22 @@ export async function judgePrediction(input: JudgePredictionInput): Promise<Resu
   if (actualText === "") return outcome("no-result");
 
   // The pick is right when its own option says what happened; another option saying it makes it wrong.
-  if (normalize(predicted) === actualText) return outcome("right");
-  if ("choice" in prediction && fields.options?.some((option) => normalize(option) === actualText) === true) return outcome("wrong");
+  // Options that differ only in case need the exact text; if that names none of them, the judge decides.
+  if ("choice" in prediction) {
+    const options = fields.options ?? [];
+    const exact = options.filter((option) => tidy(option) === tidy(actual.text));
+    const named = exact.length > 0 ? exact : options.filter((option) => normalize(option) === actualText);
+    if (named.includes(predicted) && (exact.length > 0 || named.length === 1)) return outcome("right");
+    if (named.length > 0 && !named.includes(predicted)) return outcome("wrong");
+  } else if (normalize(predicted) === actualText) return outcome("right");
 
   // A test run's output or a typed result can be long; the judge gets at most the configured length.
   const actualForJudge = actual.text.slice(0, config.cards.actualResultMaxChars);
-  const user = fillTemplate(config.prompts.predictionJudgeUser, { situation: fields.situation, prediction: predicted, actual: actualForJudge });
+  const options =
+    fields.options === undefined
+      ? ""
+      : fillTemplate(config.prompts.predictionJudgeOptions, { options: fields.options.map((option, index) => `${OPTION_LETTERS[index] ?? ""}. ${option}`).join("\n") });
+  const user = fillTemplate(config.prompts.predictionJudgeUser, { situation: fields.situation, options, prediction: predicted, actual: actualForJudge });
   const judged = await model.generateJson(
     PredictionJudgement,
     { system: config.prompts.predictionJudgeSystem, user, maxTokens: config.maxTokens.predictionJudge },

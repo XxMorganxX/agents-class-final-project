@@ -61,6 +61,7 @@ export class FakePiApi implements PiApi {
     patch: new Set<Listener<CardPatch>>(),
     status: new Set<Listener<StatusView>>(),
     setup: new Set<Listener<StepResult[]>>(),
+    reset: new Set<Listener<void>>(),
   };
 
   readonly window: PiApi["window"];
@@ -159,6 +160,15 @@ export class FakePiApi implements PiApi {
 
   onSetup(callback: Listener<StepResult[]>): () => void {
     return this.listen(this.listeners.setup, callback);
+  }
+
+  onFeedReset(callback: () => void): () => void {
+    return this.listen(this.listeners.reset, callback);
+  }
+
+  /** Main starting a fresh session: set `snapshot` first. */
+  pushReset(): void {
+    for (const listener of this.listeners.reset) listener();
   }
 
   /** Main pushing `card:added`. */

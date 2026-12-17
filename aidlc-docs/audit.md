@@ -1433,3 +1433,20 @@ I think A, yes, but also, if someone has the hooks and the plugin, Pi needs to i
 **Context**: Documentation only. No code changed.
 
 ---
+
+## Bug Hunt After Submission - Fixes on a Branch, for a Draft Pull Request
+**Timestamp**: 2026-12-17T06:10:42Z
+**User Input (Alex's own words, word for word, 2026-12-17, relayed by the coordinating Claude session)**: "agent spawn 5 processee to find bugs then draft pr"
+**Interpretation (the coordinating session's, not Alex's words)**: This covers fixing the bugs and opening a draft pull request. It doesn't cover merging, and it isn't approval of the design choices. The team reviews those in the pull request.
+**AI Response**: "Updated the rules, then changed the code and kept the hunters' and reviewers' tests, which they report failed on the old code. The work is on the branch fix/bug-hunt-2026-12-17, from d7b7c95. 43 fixes: 29 from the hunt, 5 from a separate review of the first fixes, and 9 from a last check. Rules BND-3 to BND-6, PIP-8 and PIP-9 are marked as proposed, awaiting team review. Typecheck and lint pass; the full suite passed 3 of 3 runs on Linux (1,466 passed, 2 skipped), and the 4 end-to-end tests passed. No paid call, no real Claude Code session and no Mac was used. main, the release and the submission are unchanged."
+**Context**: CONSTRUCTION - Build and Test, after the December 16 deadline. The branch must not be merged until the project is graded.
+
+---
+
+## Bug Hunt After Submission - Live Try of the Branch
+**Timestamp**: 2026-12-17T06:17:46Z
+**User Input**: None. The coordinating Claude session ran this check and reported the result.
+**AI Response**: "Recorded one live try of commit c2d49d0, about 1:12 to 1:17 AM Eastern on 2026-12-17, on Alex's Linux laptop with real Claude Code, real Haiku and scripted clicks, for about $0.01. It passed. Cards kept coming after /clear then /pi:start, and after End session then /pi:start. Of 18 tutor runs, 15 showed a card, 2 found nothing to teach and 1 failed: the End-session run in progress when /pi:start was sent, logged as timeout, probably misleading. No reply was cut off, and four first cards were corrected in the same run. One system design card showed its text because it couldn't be drawn. No written-response card came up. This updates the entry above, which says no real model or Claude Code was used; that was true when it was written."
+**Context**: CONSTRUCTION - Build and Test, documentation only. A Mac and the fish shell are still untested. This isn't team approval, and the pull request stays a draft.
+
+---

@@ -63,7 +63,7 @@ export function lessonOrderProblem(candidate: LessonCandidate, context: LessonCo
     return context.summary.alreadyAsked.some((asked) => asked.questionKey === key) ? prompts.refuseRepeat : undefined;
   };
 
-  if (context.triggerKind === "end-session") return isPrediction && candidate.predictionPhase === "after" ? repeat() : prompts.refuseAfterPhase;
+  if (context.triggerKind === "end-session") return isPrediction && candidate.predictionPhase === "after" ? repeat() : prompts.refuseEndSession;
   if (candidate.predictionPhase === "after") return prompts.refuseAfterPhase;
   const liveBefore = candidate.predictionPhase === "before" && context.liveBeforePrediction === true;
   if (candidate.isExercise && !context.exercisesAllowed && !liveBefore) return prompts.refuseExercise;

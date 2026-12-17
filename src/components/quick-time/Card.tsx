@@ -2,7 +2,7 @@
  * C4 quick-time card (US-20), after the mock-up's "Quick-time, clock running" card: an orange tag, a
  * countdown ring, and multiple-choice options. The countdown length comes from config. It starts
  * when the card is on screen; when it runs out with no answer the card sends `{ timedOut: true }`
- * once, which grades as a skip, never as wrong. Skip stops the clock, so a skip is never followed
+ * once, which grades as a skip, never as wrong. It stands still while the window is hidden (CRD-7). Skip stops the clock, so a skip is never followed
  * by a timeout or an answer.
  */
 import { useEffect, useRef, useState } from "react";
@@ -14,6 +14,18 @@ import type { QuickTimeFields, QuickTimeResponse } from "./schema";
 
 const TICK_MS = 1_000;
 
+/** False while the window is minimized or hidden, when nobody can see the question. */
+function useVisible(): boolean {
+  const [visible, setVisible] = useState(() => document.visibilityState !== "hidden");
+  useEffect(() => {
+    const update = () => setVisible(document.visibilityState !== "hidden");
+    update();
+    document.addEventListener("visibilitychange", update);
+    return () => document.removeEventListener("visibilitychange", update);
+  }, []);
+  return visible;
+}
+
 export function QuickTimeCard({ card, respond, act }: CardProps<QuickTimeFields, QuickTimeResponse>) {
   const total = CONFIG.cadence.quickTimeCountdownSeconds;
   const answered = isAnswered(card.state) || sentChoice(card.state) !== undefined;
@@ -21,18 +33,21 @@ export function QuickTimeCard({ card, respond, act }: CardProps<QuickTimeFields,
   const [picked, setPicked] = useState<number | undefined>(undefined);
   const [skipped, setSkipped] = useState(false);
   const sent = useRef(false);
-  const running = !answered && picked === undefined && !skipped && left > 0;
+  const visible = useVisible();
+  const running = !answered && picked === undefined && !skipped && left > 0 && visible;
 
-  // Measured from when the clock started, so a slow tick never stretches the countdown.
-  const startedAt = useRef<number | null>(null);
+  // Measured in time on screen, so a slow tick never stretches the countdown.
+  const shownMs = useRef(0);
   useEffect(() => {
     if (!running) return;
-    startedAt.current ??= Date.now();
-    const started = startedAt.current;
-    const timer = setInterval(() => {
-      setLeft(Math.max(0, total - Math.floor((Date.now() - started) / TICK_MS)));
-    }, TICK_MS);
-    return () => clearInterval(timer);
+    const before = shownMs.current;
+    const started = Date.now();
+    const measure = () => (shownMs.current = before + Date.now() - started);
+    const timer = setInterval(() => setLeft(Math.max(0, total - Math.floor(measure() / TICK_MS))), TICK_MS);
+    return () => {
+      measure();
+      clearInterval(timer);
+    };
   }, [running, total]);
 
   useEffect(() => {

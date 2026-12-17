@@ -16,7 +16,7 @@ import type { Clock, FileSystem } from "../ports";
 import { toBuilderEvent } from "./to-builder-event";
 import { readTurnDetails } from "./turn-details";
 
-export type IntakeIgnoreReason = "outside-repo" | "irrelevant-tool" | "no-repo" | "invalid-payload" | "other-session" | "duplicate";
+export type IntakeIgnoreReason = "outside-repo" | "irrelevant-tool" | "no-repo" | "invalid-payload" | "other-session" | "duplicate" | "session-cleared";
 export type IntakeOutcome =
   | { readonly kind: "event"; readonly event: BuilderEvent }
   | { readonly kind: "session-ended"; readonly sessionId: string }
@@ -67,6 +67,8 @@ export class HookIntake {
     if (checked.value.hook_event_name === "SessionEnd") {
       // Only the bound session's end ends Pi's session: an unbound Pi can't tell which one matters.
       if (bound === undefined || checked.value.session_id !== bound) return this.ignore("other-session", raw);
+      // /clear goes on in a new Claude Code session, so Pi's session stays open for the next /pi:start (BND-6).
+      if (this.config.builderEvents.continuingEndReasons.includes(checked.value.reason ?? "")) return this.ignore("session-cleared", raw);
       this.deps.log.logEvent("bound-session-ended");
       for (const listener of [...this.sessionEndListeners]) {
         try {
@@ -88,6 +90,8 @@ export class HookIntake {
     let event: BuilderEvent = translated;
     if (event.kind === "turn-ended" && checked.value.hook_event_name === "Stop") {
       const details = await readTurnDetails(checked.value.transcript_path, this.deps.fs, this.config);
+      // `/pi:start` may have moved Pi to another session or folder during the read (BND-8).
+      if (this.deps.boundSessionId?.() !== bound || this.deps.repoRoot() !== repoRoot) return this.ignore("other-session", raw);
       event = { ...event, endMessage: event.endMessage !== "" ? event.endMessage : details.endMessage, testRuns: details.testRuns };
     }
 

@@ -9,6 +9,9 @@
 - **CRD-3** "Not now" and a timeout are skips. A skip never counts as wrong. (FR-3.5)
 - **CRD-4** A question stays as it was asked when its code changes, and the card says the code changed. Grading uses the code as it was. (US-23)
 - **CRD-5 (new)** Two open prediction cards never share a field name, so clicking a label always reaches its own box. Today both result boxes have the same one.
+- **CRD-6 (new, 2026-12-17)** A result the student is typing stays in its box when the card is updated.
+- **CRD-7 (new, 2026-12-17)** The quick-time countdown stands still while the window is hidden.
+- **CRD-8 (new, 2026-12-17)** A button that can't be pressed is solid gray. Before, it was see-through, and the card showed through it.
 
 ## Grading
 
@@ -21,6 +24,8 @@
 - **GRD-7** A prediction is judged only when the actual result arrives, from a test Claude already ran or from the student. Pi never runs code. (US-21)
 - **GRD-9 (changed in Build and Test)** To judge a prediction, the model first writes one sentence comparing it with what happened, then picks the outcome. Pi keeps only the outcome. The sentence is never shown or logged, because it can repeat the student's answer.
 - **GRD-8** A test run about other code doesn't settle a prediction. The card keeps waiting, and with no result by the end it counts as "no result".
+- **GRD-10 (new, 2026-12-17)** Prediction options that differ only in upper and lower case are different options. When the student types a letter such as "B", the judge is told what the options were.
+- **GRD-11 (new, 2026-12-17)** Multiple-choice and quick-time options that differ only in spaces at the start or end are repeats, and the card fails its check. The student couldn't tell them apart.
 
 ## Diagrams and data
 
@@ -28,6 +33,7 @@
 - **DGM-2 (new)** A failed drawing leaves nothing else in the window. Today Mermaid's own error picture stays in the page.
 - **DAT-1** Charts and tables use only the data in the card. Nothing is loaded and nothing runs. (US-15)
 - **DAT-2 (new)** A table row with more cells than columns fails the card's check, so Pi asks the model to fix the card once, as for any invalid card. A short row is padded, as today.
+- **DAT-3 (new, 2026-12-17)** The labels at the end of a line chart's lines never overlap. Close ones are moved apart.
 
 ## Session summary
 

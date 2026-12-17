@@ -33,6 +33,15 @@ FR-1.4, FR-1.5, FR-1.7, FR-8.2 and NFR-5.3, with two rows in the requirements' c
 - The new script tests fail against the old script, including the lost 2 MB write.
 - Load test of the real scripts: none of 100 events lost up to two busy processes per core. At four per core the installed script lost 1 and the plugin's lost 2; the old script lost all 100. With Pi too busy to read, none were lost, up to 2 MB. Numbers are in `plans/u2-load-test-findings.md`.
 
+## Changed after submission, found by the bug hunt (2026-12-17, not merged, awaiting team review)
+
+| Rule | Change | Files |
+|---|---|---|
+| BND-3 to BND-9 | Moving between sessions and projects, and starting again after a session ends | `src/main/app.ts`, `src/main/builder-events/hook-intake.ts`, `src/main/session/`, both hook scripts |
+| INS-2, INS-7 | A student's own hook is kept, and hooks that point to another folder count as incomplete | `src/main/hook-installer/` |
+| SET-6 to SET-8 | `.env` quirks, no value in the provider error, and a message when the data folder can't be used | `src/main/env.ts`, `src/main/app.ts`, `src/main/mac-app/data-folder.ts` |
+| HKS-5 | Both hook scripts also send `reason`. The plugin's version is now 1.0.2 so updates reach people who have it | `resources/pi-hook.mjs`, `plugin/` |
+
 ## Still open
 
 These need a Mac or a real Claude Code session:

@@ -54,6 +54,7 @@ function bridgeText(error: BridgeError, config: Readonly<PiConfig>): string {
     timeout: m.builderTimeout,
     "cli-missing": m.builderMissing,
     "not-logged-in": m.builderNotLoggedIn,
+    conflicting: m.builderFailed,
     failed: m.builderFailed,
   };
   return texts[error] ?? m.builderFailed;

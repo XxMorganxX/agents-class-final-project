@@ -116,3 +116,35 @@ describe("quick-time card, skipped (verification of U4)", () => {
     expect(respond).not.toHaveBeenCalled();
   });
 });
+
+describe("quick-time card in a hidden window (CRD-7)", () => {
+  const visibility = vi.spyOn(document, "visibilityState", "get");
+  const setVisible = (visible: boolean) => {
+    visibility.mockReturnValue(visible ? "visible" : "hidden");
+    flush(() => void document.dispatchEvent(new Event("visibilitychange")));
+  };
+  afterEach(() => void visibility.mockReturnValue("visible"));
+
+  it("doesn't start the clock until the window is seen", () => {
+    visibility.mockReturnValue("hidden");
+    const { respond } = show();
+    tick((seconds + 5) * 1_000);
+    expect(respond).not.toHaveBeenCalled();
+    expect(screen.getByRole("timer").textContent).toBe(String(seconds));
+    setVisible(true);
+    tick(seconds * 1_000);
+    expect(respond.mock.calls).toEqual([[{ timedOut: true }]]);
+  });
+
+  it("stands still while hidden and goes on from where it was", () => {
+    visibility.mockReturnValue("visible");
+    const { respond } = show();
+    tick(5_000);
+    setVisible(false);
+    tick(60_000);
+    setVisible(true);
+    tick(2_000);
+    expect(screen.getByRole("timer").textContent).toBe(String(seconds - 7));
+    expect(respond).not.toHaveBeenCalled();
+  });
+});

@@ -14,7 +14,9 @@
  *    of the 60 s limit. Types in `agent.alwaysBuilderCheckedTypes` go to it even when not flagged
  *    (PIP-5); for those, a Builder that can't check leaves the card unchecked instead of dropping it.
  *    Disagrees, timeout, cap and any other Builder failure drop the card. The student sees nothing.
- * 5. Latency: a card not ready within 15 s of its trigger (60 s when Builder-checked) is dropped.
+ * 5. The file is hashed again, so code edited during the answer-key check gives the card its
+ *    "changed" note from the start (PIP-7).
+ * 6. Latency: a card not ready within 15 s (60 s once the run started a Builder check) is dropped.
  *
  * Every drop and every ready card is logged as metadata (US-17: the timings are logged).
  * Nothing here writes to the repo.
@@ -52,6 +54,7 @@ export type DropReason =
   | "builder-failed"
   | "latency-limit"
   | "unknown-concept"
+  | "project-changed"
   | "cadence";
 
 export interface CardRecord {
@@ -75,12 +78,18 @@ export interface ProposeContext {
   readonly signal: AbortSignal;
   /** Called just before a Builder check starts, so the run gets the Builder-checked latency limit (C11). */
   onBuilderCheck?(): void;
+  /** A Builder check already started in this run (ask_builder), so the 60 s limit applies to its card (PIP-9). */
+  builderCheckStarted?(): boolean;
+  /** The folder watched when the run started; a card proposed after a move is about the other project (BND-3). */
+  readonly startedIn?: { readonly root: string | undefined };
 }
 
 export interface CardPipelineDeps {
   readonly registry: ComponentRegistry;
   readonly builder: BuilderBridge;
   readonly repo: RepoReader;
+  /** The folder being watched now. A card belongs to the folder it was made in (BND-3). */
+  readonly repoRoot?: () => string | undefined;
   readonly clock: Clock;
   readonly log: EventLog;
   readonly config?: Readonly<PiConfig>;
@@ -123,6 +132,7 @@ const BRIDGE_DROP: Record<BridgeError, DropReason> = {
   "cap-reached": "builder-cap",
   "cli-missing": "builder-failed",
   "not-logged-in": "builder-failed",
+  conflicting: "builder-disagrees",
   failed: "builder-failed",
 };
 
@@ -132,6 +142,8 @@ export class CardPipeline {
   private readonly config: Readonly<PiConfig>;
   private readonly concepts: ReadonlySet<string>;
   private readonly cards = new Map<string, CardRecord>();
+  /** The folder each card's code is in. Only cards of the folder watched now are checked for changes. */
+  private readonly roots = new Map<string, string | undefined>();
   private nextCard = 1;
 
   constructor(private readonly deps: CardPipelineDeps) {
@@ -141,6 +153,8 @@ export class CardPipeline {
 
   async propose(proposal: ProposedComponent, ctx: ProposeContext): Promise<Result<CardRecord, DropReason>> {
     if (!this.concepts.has(proposal.concept)) return this.drop("unknown-concept", proposal);
+    const root = this.currentRoot();
+    if (ctx.startedIn !== undefined && ctx.startedIn.root !== root) return this.drop("project-changed", proposal);
 
     let validated = await this.validate(proposal);
     if (!validated.ok) {
@@ -157,13 +171,20 @@ export class CardPipeline {
     }
     const { proposal: final, snapshot } = validated;
 
-    const keyed = await this.checkAnswerKey(final, snapshot, ctx);
+    let checkStarted = false;
+    const keyed = await this.checkAnswerKey(final, snapshot, {
+      ...ctx,
+      onBuilderCheck: () => {
+        checkStarted = true;
+        ctx.onBuilderCheck?.();
+      },
+    });
     if (!keyed.ok) return this.drop(keyed.error, final);
     const receipt = keyed.value;
     const builderChecked = receipt !== undefined;
 
     const elapsed = this.elapsedSince(ctx.triggerAt);
-    const limit = builderChecked ? this.config.latency.builderCheckedCardReadyMs : this.config.latency.cardReadyMs;
+    const limit = builderChecked || checkStarted || ctx.builderCheckStarted?.() === true ? this.config.latency.builderCheckedCardReadyMs : this.config.latency.cardReadyMs;
     if (elapsed > limit) return this.drop("latency-limit", final);
 
     const card: CardRecord = {
@@ -173,11 +194,13 @@ export class CardPipeline {
       fields: final.fields,
       ...(snapshot === undefined ? {} : { snapshot }),
       ...(receipt === undefined ? {} : { receipt }),
-      codeChanged: false,
+      // In another folder now, the same path is other code: there is nothing to compare (BND-3).
+      codeChanged: root === this.currentRoot() && (await this.changedSince(snapshot)),
       shownAt: this.deps.clock.nowIso(),
       builderChecked,
     };
     this.cards.set(card.cardId, card);
+    this.roots.set(card.cardId, root);
     this.deps.log.logEvent("card-ready", { componentType: card.type, cardId: card.cardId, ms: elapsed, builderChecked });
     return ok(card);
   }
@@ -187,7 +210,7 @@ export class CardPipeline {
     const path = normalizeRelative(filePath);
     const patches: CardPatch[] = [];
     for (const card of this.cards.values()) {
-      if (card.codeChanged || card.snapshot === undefined || normalizeRelative(card.snapshot.filePath) !== path) continue;
+      if (card.codeChanged || !this.isHere(card.cardId) || card.snapshot === undefined || normalizeRelative(card.snapshot.filePath) !== path) continue;
       this.cards.set(card.cardId, { ...card, codeChanged: true });
       patches.push({ cardId: card.cardId, codeChanged: true });
     }
@@ -196,9 +219,29 @@ export class CardPipeline {
 
   /** Compares the stored file hash with a fresh read. A file that can't be read any more counts as changed. */
   async hasCodeChanged(card: CardRecord): Promise<boolean> {
-    if (card.snapshot === undefined) return false;
-    const now = await this.deps.repo.hashFile(card.snapshot.filePath);
-    return !now.ok || now.value !== card.snapshot.fileHash;
+    return this.changedSince(card.snapshot);
+  }
+
+  private async changedSince(snapshot: CodeSnapshot | undefined): Promise<boolean> {
+    if (snapshot === undefined) return false;
+    const now = await this.deps.repo.hashFile(snapshot.filePath);
+    return !now.ok || now.value !== snapshot.fileHash;
+  }
+
+  /** The card's code is in the folder watched now. */
+  private isHere(cardId: string): boolean {
+    return this.roots.get(cardId) === this.currentRoot();
+  }
+
+  /** The folder watched now, as far as this pipeline knows. */
+  currentRoot(): string | undefined {
+    return this.deps.repoRoot?.();
+  }
+
+  /** A fresh session starts (BND-4): earlier cards are gone from the window. Card ids go on counting. */
+  forgetCards(): void {
+    this.cards.clear();
+    this.roots.clear();
   }
 
   /**
@@ -211,7 +254,7 @@ export class CardPipeline {
     const wanted = cardIds === undefined ? [...this.cards.keys()] : cardIds;
     for (const cardId of wanted) {
       const card = this.cards.get(cardId);
-      if (card === undefined || card.codeChanged || card.snapshot === undefined) continue;
+      if (card === undefined || card.codeChanged || card.snapshot === undefined || !this.isHere(cardId)) continue;
       if (!(await this.hasCodeChanged(card))) continue;
       this.cards.set(cardId, { ...card, codeChanged: true });
       patches.push({ cardId, codeChanged: true });
@@ -265,6 +308,7 @@ export class CardPipeline {
         { question: answerKey.question, key: answerKey.key, filePaths: snapshot === undefined ? [] : [snapshot.filePath] },
         limit.signal,
       );
+      if (!checked.ok && checked.error === "conflicting") return err(BRIDGE_DROP.conflicting);
       if (!checked.ok) return notChecked(BRIDGE_DROP[checked.error] ?? "builder-failed");
       return checked.value.verdict === "agrees" ? ok(checked.value) : err("builder-disagrees");
     } catch {

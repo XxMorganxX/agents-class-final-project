@@ -63,7 +63,7 @@ describe("lessonOrderProblem", () => {
   });
 
   it("asks only after predictions when the session ends", () => {
-    expect(lessonOrderProblem(candidate(), context({ triggerKind: "end-session" }))).toBe(CONFIG.prompts.refuseAfterPhase);
+    expect(lessonOrderProblem(candidate(), context({ triggerKind: "end-session" }))).toBe(CONFIG.prompts.refuseEndSession);
   });
 
   it("never asks a question again that was asked or skipped this session, however it is re-typed (US-22)", () => {

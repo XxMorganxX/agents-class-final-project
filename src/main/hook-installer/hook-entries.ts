@@ -4,7 +4,7 @@
  *
  * Claude Code's settings shape: `hooks.<EventName>` is a list of matcher groups, each
  * `{ matcher?, hooks: [{ type: "command", command, timeout? }] }`. Pi adds one group per event
- * (FD rule 9) and recognises its own hooks by the script name in the command (`isPiEntry`).
+ * (FD rule 9) and recognises its own hooks by the script they run (`isPiEntry`, INS-2).
  *
  * Rules that keep the user's settings exactly as they were (FR-1.7, US-04, US-05):
  * - Nothing is mutated; new objects are built, and every key keeps its place.
@@ -30,18 +30,47 @@ export function shellQuote(value: string): string {
   return `'${value.replace(/'/g, `'\\''`)}'`;
 }
 
+/** Pi's copy of the hook script in this data folder, as a hook command writes it. */
+export function quotedScript(appDataDir: string, config: Readonly<PiConfig> = CONFIG): string {
+  return shellQuote(`${appDataDir.replace(/\/+$/, "")}/${config.hookInstaller.scriptFileName}`);
+}
+
 /** The exact entries Pi adds (FD rule 9). The command never holds the token or the port. */
 export function piHookEntries(appDataDir: string, config: Readonly<PiConfig> = CONFIG): HookEntryPreview[] {
-  const script = shellQuote(`${appDataDir.replace(/\/+$/, "")}/${config.hookInstaller.scriptFileName}`);
+  const script = quotedScript(appDataDir, config);
   return HOOK_EVENT_NAMES.map((event): HookEntryPreview => {
     const command = fillTemplate(config.hookInstaller.entryCommand, { script, event });
     return event === "PostToolUse" ? { event, matcher: config.hookInstaller.postToolUseMatcher, command } : { event, command };
   });
 }
 
-/** One of Pi's own hook handlers: a command hook whose command runs Pi's script. */
-export function isPiEntry(entry: unknown, config: Readonly<PiConfig> = CONFIG): boolean {
-  return isJsonObject(entry) && entry.type === "command" && typeof entry.command === "string" && entry.command.includes(config.hookInstaller.entryMarker);
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Exactly the command Pi writes, with any folder: how a copy from an older version or a moved data folder is found. */
+function piCommandPattern(config: Readonly<PiConfig>): RegExp {
+  const script = `('(?:[^']|'\\\\'')*/${escapeRegExp(config.hookInstaller.entryMarker)}')`;
+  let seen = false;
+  const source = config.hookInstaller.entryCommand
+    .split(/(\{\{script\}\}|\{\{event\}\})/)
+    .map((part) => {
+      if (part === "{{event}}") return `(?:${HOOK_EVENT_NAMES.join("|")})`;
+      if (part !== "{{script}}") return escapeRegExp(part);
+      if (seen) return "\\1";
+      seen = true;
+      return script;
+    })
+    .join("");
+  return new RegExp(`^${source}$`);
+}
+
+/**
+ * One of Pi's own hook handlers (INS-2): a command hook that runs `script` (this Pi's copy, as
+ * `quotedScript` gives it), or whose whole command is the one Pi writes. A student's own hook with a
+ * similar file name is neither.
+ */
+export function isPiEntry(entry: unknown, config: Readonly<PiConfig> = CONFIG, script?: string): boolean {
+  if (!isJsonObject(entry) || entry.type !== "command" || typeof entry.command !== "string") return false;
+  return (script !== undefined && entry.command.includes(`node ${script}`)) || piCommandPattern(config).test(entry.command);
 }
 
 /**
@@ -64,10 +93,10 @@ export function settingsShapeProblem(value: unknown): string | undefined {
  * Adds Pi's entries, one group per event, after the user's own groups. Pi's earlier entries are taken
  * out first, so installing again never adds a second copy. Expects a value `settingsShapeProblem` accepts.
  */
-export function mergePiHooks(settings: JsonObject, entries: readonly HookEntryPreview[], config: Readonly<PiConfig> = CONFIG): JsonObject {
+export function mergePiHooks(settings: JsonObject, entries: readonly HookEntryPreview[], config: Readonly<PiConfig> = CONFIG, script?: string): JsonObject {
   const problem = settingsShapeProblem(settings);
   if (problem !== undefined) throw new Error(`mergePiHooks: ${problem}`);
-  const base = removePiHooks(settings, config).settings;
+  const base = removePiHooks(settings, config, script).settings;
   const hooks: JsonObject = isJsonObject(base.hooks) ? base.hooks : {};
 
   const additions = new Map<string, JsonValue[]>();
@@ -86,7 +115,7 @@ export function mergePiHooks(settings: JsonObject, entries: readonly HookEntryPr
 }
 
 /** Takes out every Pi hook, and only the containers that removal emptied. */
-export function removePiHooks(settings: JsonObject, config: Readonly<PiConfig> = CONFIG): { settings: JsonObject; removed: number } {
+export function removePiHooks(settings: JsonObject, config: Readonly<PiConfig> = CONFIG, script?: string): { settings: JsonObject; removed: number } {
   if (!Object.hasOwn(settings, "hooks") || !isJsonObject(settings.hooks)) return { settings, removed: 0 };
   let removed = 0;
   const events: [string, JsonValue][] = [];
@@ -102,7 +131,7 @@ export function removePiHooks(settings: JsonObject, config: Readonly<PiConfig> =
         kept.push(group);
         continue;
       }
-      const handlers = group.hooks.filter((handler) => !isPiEntry(handler, config));
+      const handlers = group.hooks.filter((handler) => !isPiEntry(handler, config, script));
       const taken = group.hooks.length - handlers.length;
       removedHere += taken;
       if (taken === 0) kept.push(group);
@@ -118,22 +147,24 @@ export function removePiHooks(settings: JsonObject, config: Readonly<PiConfig> =
 }
 
 /** How many Pi hooks the settings hold. */
-export function countPiEntries(settings: JsonObject, config: Readonly<PiConfig> = CONFIG): number {
-  return removePiHooks(settings, config).removed;
+export function countPiEntries(settings: JsonObject, config: Readonly<PiConfig> = CONFIG, script?: string): number {
+  return removePiHooks(settings, config, script).removed;
 }
 
 /**
  * installed: each of the three events has Pi's hook (PostToolUse under Pi's matcher, so Pi hears
- * every Edit and Write). not-installed: none has. partial: anything between.
+ * every Edit and Write). not-installed: none has. partial: anything between. With `script`, only
+ * hooks that run that copy count as installed (INS-7): another folder's copy never reaches this Pi.
  */
-export function piHookStatus(settings: JsonObject, config: Readonly<PiConfig> = CONFIG): HookStatus {
+export function piHookStatus(settings: JsonObject, config: Readonly<PiConfig> = CONFIG, script?: string): HookStatus {
   const hooks = isJsonObject(settings.hooks) ? settings.hooks : {};
-  const has = (event: HookEventName, matcherOk: (group: JsonObject) => boolean) => {
+  const runsScript = (handler: JsonValue) => script === undefined || (isJsonObject(handler) && String(handler.command).includes(script));
+  const has = (event: HookEventName, matcherOk: (group: JsonObject) => boolean, handlerOk: (handler: JsonValue) => boolean = () => true) => {
     const groups = Object.hasOwn(hooks, event) ? hooks[event] : undefined;
-    return Array.isArray(groups) && groups.some((g) => isJsonObject(g) && Array.isArray(g.hooks) && g.hooks.some((h) => isPiEntry(h, config)) && matcherOk(g));
+    return Array.isArray(groups) && groups.some((g) => isJsonObject(g) && Array.isArray(g.hooks) && g.hooks.some((h) => isPiEntry(h, config, script) && handlerOk(h)) && matcherOk(g));
   };
   const found = HOOK_EVENT_NAMES.filter((event) =>
-    has(event, (group) => event !== "PostToolUse" || group.matcher === config.hookInstaller.postToolUseMatcher),
+    has(event, (group) => event !== "PostToolUse" || group.matcher === config.hookInstaller.postToolUseMatcher, runsScript),
   ).length;
   const any = HOOK_EVENT_NAMES.some((event) => has(event, () => true));
   if (found === HOOK_EVENT_NAMES.length) return "installed";

@@ -4,7 +4,7 @@
  * what is waiting and the Haiku budget. Cards draw themselves through the renderer registry (C3),
  * so a new component type needs no change here (US-13). There is no free-text box to Pi.
  */
-import { Component, useEffect, useState, type ReactNode } from "react";
+import { Component, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { conceptTitle } from "../components/card-parts/parts";
 import type { CardRegistry } from "../components/registry/CardRegistry";
 import { CONFIG } from "../shared/config";
@@ -29,7 +29,20 @@ const TYPE_LABEL: Readonly<Record<string, string>> = {
 const SUMMARY_TYPE = "session-summary";
 const ignore = () => undefined;
 
-export function Deck(props: { readonly api: PiApi; readonly registry: CardRegistry; onOpenSetup(): void }) {
+interface DeckProps {
+  readonly api: PiApi;
+  readonly registry: CardRegistry;
+  onOpenSetup(): void;
+}
+
+/** The deck of the session going on now. A fresh session (BND-4) starts it over, so nothing of the old one stays. */
+export function Deck(props: DeckProps) {
+  const [session, setSession] = useState(1);
+  useEffect(() => props.api.onFeedReset(() => setSession((n) => n + 1)), [props.api]);
+  return <SessionDeck key={session} {...props} />;
+}
+
+function SessionDeck(props: DeckProps) {
   const { api, registry } = props;
   const feed = useFeed(api);
   const [dismissed, setDismissed] = useState<ReadonlySet<CardId>>(new Set());
@@ -42,6 +55,7 @@ export function Deck(props: { readonly api: PiApi; readonly registry: CardRegist
   const view = deckView(feed.cards, dismissed, CONFIG.window.maxSegments);
   const status = feed.status;
   const currentId = view.current?.cardId;
+  const clickedCard = useRef<CardId | undefined>(undefined);
 
   // The badge counts cards that arrived after the student started on the current one (US-16).
   // Only when the current card changes: a card that arrives meanwhile keeps the badge on.
@@ -51,6 +65,18 @@ export function Deck(props: { readonly api: PiApi; readonly registry: CardRegist
   const sessionEnded = status?.sessionEnded ?? false;
   const position = currentId === undefined ? undefined : feed.cards.findIndex((c) => c.cardId === currentId) + 1;
   const progressLabel = feed.cards.length === 0 ? "No cards yet" : position === undefined ? `All ${feed.cards.length} cards done` : `Card ${position} of ${feed.cards.length}, ${view.queued.length} waiting`;
+
+  /**
+   * WIN-7: the second half of a double-click lands on the next card if the first half closed this
+   * one. `detail` counts the clicks; it is 0 for a button pressed with the keyboard.
+   */
+  const ignoreLateClick = (event: MouseEvent) => {
+    if (event.detail <= 1) clickedCard.current = currentId;
+    else if (clickedCard.current !== currentId) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  };
 
   /** A card locks itself when it sends, so a refusal has to be shown or the student is stuck. */
   const noteRefusal = (card: CardView, reply: Promise<{ readonly ok: boolean }>) => {
@@ -95,7 +121,7 @@ export function Deck(props: { readonly api: PiApi; readonly registry: CardRegist
           <IdleCard status={status} summaryDone={view.earlier.some((c) => c.type === SUMMARY_TYPE)} />
         </main>
       ) : (
-        <main className="card" key={view.current.cardId} data-card-type={view.current.type}>
+        <main className="card" key={view.current.cardId} data-card-type={view.current.type} onClickCapture={ignoreLateClick}>
           <CardBody card={view.current} registry={registry} {...handlers(view.current)} />
         </main>
       )}

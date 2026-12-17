@@ -23,11 +23,11 @@ export interface LoginShellPathDeps {
 }
 
 export async function loginShellPath(deps: LoginShellPathDeps): Promise<string | undefined> {
-  const { loginShellArgs, fallbackShell, pathMarker, loginShellTimeoutMs } = (deps.config ?? CONFIG).macApp;
+  const { loginShellArgs, fallbackShell, pathMarker, pathCommand, loginShellTimeoutMs } = (deps.config ?? CONFIG).macApp;
   const shell = deps.userShell?.trim() || fallbackShell;
   let result;
   try {
-    result = await deps.spawn(shell, [...loginShellArgs, `printf '%s' "${pathMarker}\${PATH}${pathMarker}"`], { cwd: deps.home, timeoutMs: loginShellTimeoutMs, stdin: "" });
+    result = await deps.spawn(shell, [...loginShellArgs, `printf '%s' ${pathMarker}; ${pathCommand}; printf '%s' ${pathMarker}`], { cwd: deps.home, timeoutMs: loginShellTimeoutMs, stdin: "" });
   } catch {
     return undefined;
   }

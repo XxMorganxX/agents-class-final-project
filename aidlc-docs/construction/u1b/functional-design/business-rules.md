@@ -9,17 +9,19 @@
 - **REG-2** Fields and responses are checked against their type's schema before use. A type that isn't registered never passes.
 - **REG-3** Registering the same type twice, or an exercise with no response schema, is a bug in Pi and stops the launch.
 - **REG-4** A new type needs no change to the registry, the agent loop, the feed or grading.
+- **REG-7 (new, 2026-12-17)** When a proposed card is malformed, the model is told only what is wrong for the card type it picked. Before, it also got the problems of every other type. It can fix the call in the same run.
 - **REG-5** If the window doesn't know a card's type, it shows the content as plain text with a **Next card** button, so the student is never stuck.
 
 ## Claude Code activity (US-06, FR-1.3)
 
-- **EVT-1** Opened as an app, Pi follows every Claude Code session working in the chosen project. Started with `/pi:start`, it follows only that session, and that session ending ends Pi's session. (Q1)
+- **EVT-1** Opened as an app, Pi follows every Claude Code session working in the chosen project. Started with `/pi:start`, it follows only that session, and that session ending ends Pi's session. (Q1) `/clear` is the exception (U2 BND-6).
 - **EVT-2** Activity outside the chosen project is ignored. Both the folder Claude Code runs in and the changed file must be inside, after following symbolic links.
 - **EVT-3** Only Edit, MultiEdit and Write count as file changes.
 - **EVT-4** Events are handled in the order they arrive, even while a finished turn's transcript is still being read.
 - **EVT-5** A test command counts as a test run only if it has a result. A failed command with no exit code never ran, so it doesn't count.
 - **EVT-6** When events are merged, each file appears once, and prompts and test runs keep their order. A second copy of one event is dropped before this, in the intake (U2 SRV-5).
 - **EVT-7 (new)** A rejected event is logged with the field that failed *for that kind of event*. Today the check compares the event with all four kinds at once, so a prompt event with no prompt is reported as missing `tool_name`.
+- **EVT-9 (new, 2026-12-17)** A command counts as a test run only if it starts a test program. Commands that only mention one, such as `git commit -m "npm test"`, `cat test.log` or `npm install jest`, don't count.
 - **EVT-8 (new)** An event name Pi doesn't know is logged as "unknown". Today the sender's own text is copied into the metadata log, which breaks CHK-3 (U1a).
 
 ## Cost limits (US-27)

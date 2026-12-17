@@ -94,7 +94,36 @@ describe("sheets (drawer and settings)", () => {
   });
 });
 
+describe("setup opened again from settings", () => {
+  it("leaves the student in the feed when they press Continue before the checks finish (U6 SET-3)", async () => {
+    const { api } = await launchDeck([cardView("written-response", { prompt: "Why a Map?", checklist: ["a"], codeRef: { filePath: "src/hub.js", startLine: 1, endLine: 3 } }, { isExercise: true })]);
+    await screen.findByText("Why a Map?");
+    const all = api.setupResults;
+    let finish: () => void = () => undefined;
+    api.setup.runAll = () => new Promise((resolve) => (finish = () => resolve(all)));
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Open setup again" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Continue" }));
+    fireEvent.change(await screen.findByLabelText("Your answer"), { target: { value: "half an answer" } });
+    await act(async () => finish());
+    expect((screen.getByLabelText("Your answer") as HTMLTextAreaElement).value).toBe("half an answer");
+  });
+});
+
 describe("deck edge cases", () => {
+  it("starts over with the new snapshot when a fresh session begins (U2 BND-4)", async () => {
+    const { api } = await launchDeck([explanation("c1", "Old card")]);
+    await screen.findByText("Old card");
+    fireEvent.click(screen.getByRole("button", { name: "Got it" }));
+    api.snapshot = { ...api.snapshot, cards: [] };
+    act(() => api.pushReset());
+    expect(await screen.findByText(CONFIG.windowText.idleHeading)).toBeTruthy();
+    // The same id is a new card in the new session, not one the student already closed.
+    act(() => api.pushCard(explanation("c1", "New card")));
+    expect(await screen.findByText("New card")).toBeTruthy();
+    expect(screen.queryByText("Old card")).toBeNull();
+  });
+
   it("keeps a card the student closed while grading out of view when main's grade arrives later", async () => {
     const grading = explanation("a", "Grading one", { isExercise: true, state: { phase: "grading", disputed: false, offeredActions: [] } });
     const { api } = await launchDeck([grading, explanation("b", "Next one")]);

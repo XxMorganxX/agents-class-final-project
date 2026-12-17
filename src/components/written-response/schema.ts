@@ -16,6 +16,9 @@ export const WrittenResponseFields = Type.Object(
     prompt: Text,
     checklist: Type.Array(Text, { minItems: 1, maxItems: CONFIG.cards.checklistMaxPoints, uniqueItems: true }),
     codeRef: CodeRef,
+    /** As on multiple choice. The checklist is checked either way (PIP-5), so a receipt saves a second check. */
+    needsBuilderVerification: Type.Optional(Type.Boolean()),
+    verificationReceiptId: Type.Optional(Text),
   },
   { additionalProperties: false },
 );

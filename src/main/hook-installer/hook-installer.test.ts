@@ -298,3 +298,25 @@ describe("HookInstaller refreshScript (INS-6)", () => {
     expect(await fs.stat(`${SCRIPT}${CONFIG.hookInstaller.tempFileSuffix}`)).toBeUndefined();
   });
 });
+
+describe("HookInstaller and hooks that aren't this Pi's (INS-2, INS-7)", () => {
+  const mine = "node ~/.claude/hooks/api-hook.mjs";
+  const withMine = JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: "command", command: mine }] }] } });
+
+  it("installing and removing keep a student's hook with a similar file name", async () => {
+    const { installer, read } = harness({ [SETTINGS]: withMine });
+    await installer.install(true);
+    expect(await read()).toContain(mine);
+    await installer.remove();
+    expect(JSON.parse(await read())).toEqual(JSON.parse(withMine));
+  });
+
+  it("hooks that run another folder's script don't count as installed, and installing replaces them", async () => {
+    const other = { hooks: Object.fromEntries(piHookEntries("/old/Pi").map((e) => [e.event, [{ ...(e.matcher === undefined ? {} : { matcher: e.matcher }), hooks: [{ type: "command", command: e.command }] }]])) };
+    const { installer, read } = harness({ [SETTINGS]: JSON.stringify(other) });
+    expect(await installer.status()).toBe("partial");
+    expect((await installer.install(true)).ok).toBe(true);
+    expect(await installer.status()).toBe("installed");
+    expect(await read()).not.toContain("/old/Pi");
+  });
+});

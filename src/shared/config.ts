@@ -47,6 +47,8 @@ const PromptsSchema = Section({
   checklistGradingUser: NonEmpty,
   predictionJudgeSystem: NonEmpty,
   predictionJudgeUser: NonEmpty,
+  /** Goes into {{options}} above when the prediction card had options; empty otherwise. */
+  predictionJudgeOptions: NonEmpty,
   builderAnswerKeyCheck: NonEmpty,
   apiKeyCheckSystem: NonEmpty,
   apiKeyCheckUser: NonEmpty,
@@ -66,6 +68,7 @@ const PromptsSchema = Section({
   refuseExplainFirst: NonEmpty,
   refuseBeforePhase: NonEmpty,
   refuseAfterPhase: NonEmpty,
+  refuseEndSession: NonEmpty,
   refuseRepeat: NonEmpty,
   refuseRepeatExplanation: NonEmpty,
 });
@@ -106,6 +109,8 @@ export const PiConfigSchema = Section({
     claudeAuthStatusMs: PositiveMs,
     hookScriptMs: PositiveMs,
     spawnKillGraceMs: PositiveMs,
+    /** After a command exits, how long its output may stay silent before Pi stops waiting for the pipe to close. */
+    spawnExitDrainMs: PositiveMs,
   }),
   /** Brief retries before a typed ModelError (NFR-3.1). backoffMs[i] is the wait before retry i+1. */
   retry: Section({
@@ -237,6 +242,8 @@ export const PiConfigSchema = Section({
     bindRepoEnvVar: Type.String({ pattern: "^[A-Z][A-Z0-9_]*$" }),
     bindPath: Type.String({ pattern: "^/" }),
     pairingFile: Type.Array(NonEmpty, { minItems: 1 }),
+    /** In app-data while the demo is open, so `/pi:start` can say it must be closed first (BND-7). Holds the process id only. */
+    demoFileName: NonEmpty,
     /** The plugin folder in this repo, as path segments from the app's root folder. */
     pluginDir: Type.Array(NonEmpty, { minItems: 1 }),
   }),
@@ -309,6 +316,10 @@ export const PiConfigSchema = Section({
   builderEvents: Section({
     /** Regular expression sources. A Bash command matching any of them counts as a test run. */
     testCommandPatterns: Type.Array(NonEmpty, { minItems: 1 }),
+    /** A command that starts like one of these only mentions a test tool: installs, searches, commits (EVT-9). */
+    notTestCommandPatterns: Type.Array(NonEmpty),
+    /** `SessionEnd` reasons after which the student goes on working, so Pi's session stays open (BND-6). */
+    continuingEndReasons: Type.Array(NonEmpty),
     maxEndMessageChars: PositiveCount,
     /** A test run's output keeps its last characters, where test runners print the summary. */
     maxTestOutputChars: PositiveCount,
@@ -402,6 +413,8 @@ export const PiConfigSchema = Section({
     loginShellArgs: Type.Array(NonEmpty, { minItems: 1 }),
     fallbackShell: NonEmpty,
     pathMarker: NonEmpty,
+    /** Prints PATH separated by colons in every shell. `$PATH` is a list in fish, which prints it with spaces. */
+    pathCommand: NonEmpty,
     loginShellTimeoutMs: PositiveMs,
   }),
   claudeCliTutor: Section({
@@ -436,6 +449,10 @@ export const PiConfigSchema = Section({
   }),
   spawn: Section({
     maxOutputBytes: PositiveCount,
+  }),
+  jsonReply: Section({
+    /** Only the end of a longer reply is searched for JSON: the answer comes last. */
+    maxSearchedChars: PositiveCount,
   }),
   video: Section({
     enabledByDefault: Type.Boolean(),
@@ -513,6 +530,8 @@ export const PiConfigSchema = Section({
     runEnded: NonEmpty,
     stepLimit: NonEmpty,
     invalidParameters: NonEmpty,
+    /** A component whose fields don't fit the type it picked (REG-7). {{problems}}: one per line. */
+    invalidComponent: NonEmpty,
     toolFailed: NonEmpty,
   }),
   /**
@@ -570,6 +589,7 @@ export const PiConfigSchema = Section({
     checklistGradingUser: Type.Array(Type.String()),
     predictionJudgeSystem: Type.Array(Type.String()),
     predictionJudgeUser: Type.Array(Type.String()),
+    predictionJudgeOptions: Type.Array(Type.String()),
     builderAnswerKeyCheck: Type.Array(Type.String()),
     apiKeyCheckSystem: Type.Array(Type.String()),
     apiKeyCheckUser: Type.Array(Type.String()),
@@ -586,6 +606,7 @@ export const PiConfigSchema = Section({
     refuseExplainFirst: Type.Array(Type.String()),
     refuseBeforePhase: Type.Array(Type.String()),
     refuseAfterPhase: Type.Array(Type.String()),
+    refuseEndSession: Type.Array(Type.String()),
     refuseRepeat: Type.Array(Type.String()),
     refuseRepeatExplanation: Type.Array(Type.String()),
   }),
@@ -693,9 +714,13 @@ If what happened doesn't settle the prediction (for example a test run about oth
 First compare them: say in one short sentence what the student predicted, what happened, and whether they agree. Then choose the outcome: "right" if they agree, "wrong" if they differ.
 Reply with JSON only: {"comparison": "...", "outcome": "right"}, with "right", "wrong" or "no-result".`,
 
-  predictionJudgeUser: `Situation: {{situation}}
+  predictionJudgeUser: `Situation: {{situation}}{{options}}
 Student's prediction: {{prediction}}
 What actually happened: {{actual}}`,
+
+  predictionJudgeOptions: `
+The card's options (what happened may name one by its letter):
+{{options}}`,
 
   builderAnswerKeyCheck: `You are checking the answer key of a quiz question about the code in this repository. Read the relevant files ({{filePaths}}) and work out the correct answer from the code itself. Don't change any file.
 
@@ -732,7 +757,7 @@ Problems Pi found:
 - explanation: a title, a short text (two to four sentences), and terms, each with a plain definition.
 - multiple-choice and quick-time: exactly four different options; correctIndex is 0-based; explanation says why the right option is right; needsBuilderVerification is true when the key depends on run-time behaviour. quick-time is for a fact the student can check in seconds.
 - multiple-choice with architectureCompare: options are design approaches, correctIndex is the approach the Builder actually built, and claudeBuilt says what it built.
-- written-response: a prompt asking the student to explain the code in their own words, and a checklist of one to five short points a good answer states.
+- written-response: a prompt asking the student to explain the code in their own words, and a checklist of one to five short points a good answer states. To check it with ask_builder first, send the prompt as question and the points as proposedKey, one per line.
 - prediction: phase "before" (before teaching a new concept) or "after" (end of session); situation describes a concrete input or event; options (two to four) are optional, for a choice instead of free text.
 - system-design-graph: a title and Mermaid flowchart or sequence diagram text, with an optional caption. Draw flowcharts top-down (flowchart TD): the window is narrow, and a left-to-right chart shrinks until it can't be read. Mark the step Claude just wrote with ":::hl" (for example B[hub.broadcast]:::hl); the window draws it violet, so the caption can point at "the violet step".
 - data-graphic: a small bar or line chart ({ kind, title, points: [{ label, value }] }) or a table ({ kind: "table", title, columns, rows }).`,
@@ -747,6 +772,8 @@ Problems Pi found:
 
   refuseAfterPhase: `Not shown: an "after" prediction is only shown when the session ends. Pick another component.`,
 
+  refuseEndSession: `Not shown: the session is ending, so the only card that can be shown now is an "after" prediction on the concept you were given.`,
+
   refuseRepeat: `Not shown: that question was already asked or skipped this session. Ask something new.`,
 
   refuseRepeatExplanation: `Not shown: the student already saw a card of type "{{type}}" on "{{concept}}" and hasn't answered a question on it since. Ask them about it if exercises are allowed, teach a different concept, or teach nothing.`,
@@ -760,7 +787,8 @@ const PROMPT_PLACEHOLDERS: { [K in PromptName]: string[] } = {
   checklistGradingSystem: [],
   checklistGradingUser: ["prompt", "checklist", "filePath", "snippet", "answer"],
   predictionJudgeSystem: [],
-  predictionJudgeUser: ["situation", "prediction", "actual"],
+  predictionJudgeUser: ["situation", "options", "prediction", "actual"],
+  predictionJudgeOptions: ["options"],
   builderAnswerKeyCheck: ["filePaths", "question", "key"],
   apiKeyCheckSystem: [],
   apiKeyCheckUser: [],
@@ -777,6 +805,7 @@ const PROMPT_PLACEHOLDERS: { [K in PromptName]: string[] } = {
   refuseExplainFirst: ["concept"],
   refuseBeforePhase: ["concept"],
   refuseAfterPhase: [],
+  refuseEndSession: [],
   refuseRepeat: [],
   refuseRepeatExplanation: ["concept", "type"],
 };
@@ -797,6 +826,7 @@ const VALUES: PiConfig = {
     claudeAuthStatusMs: 10_000,
     hookScriptMs: 75,
     spawnKillGraceMs: 2_000,
+    spawnExitDrainMs: 500,
   },
   retry: { maxRetries: 2, backoffMs: [500, 1_500] },
   agent: { stepLimit: 8, runTimeoutMs: 60_000, excludedComponentTypes: ["session-summary"], alwaysBuilderCheckedTypes: ["written-response"], maxFinalTextChars: 300, maxAlreadyAskedListed: 30 },
@@ -851,6 +881,7 @@ const VALUES: PiConfig = {
     bindRepoEnvVar: "PI_BIND_REPO",
     bindPath: "/bind",
     pairingFile: [".pi-sidecar", "runtime.json"],
+    demoFileName: "demo.json",
     pluginDir: ["plugin"],
   },
   hookInstaller: {
@@ -890,6 +921,7 @@ const VALUES: PiConfig = {
   },
   eventLog: { fileName: "events.jsonl", debugFileName: "debug-content.jsonl", debugByDefault: false, maxMetaStringChars: 200 },
   builderEvents: {
+    continuingEndReasons: ["clear"],
     testCommandPatterns: [
       "\\b(npm|pnpm|yarn|bun)\\s+(run\\s+)?test\\b",
       "\\b(npx|pnpm\\s+exec|bunx)\\s+(vitest|jest|mocha|playwright\\s+test)\\b",
@@ -897,6 +929,14 @@ const VALUES: PiConfig = {
       "\\bnode\\b[^;&|]*\\s--test\\b",
       "\\bpython3?\\s+-m\\s+(pytest|unittest)\\b",
       "\\b(go|cargo|dotnet|mvn|gradle)\\s+test\\b",
+    ],
+    notTestCommandPatterns: [
+      "^(git|gh|grep|rg|echo|printf|cat|ls|find|which|type|whereis|sed|awk|head|tail|less|man|mkdir|touch|rm|cp|mv|code|export|alias)\\b",
+      "^command\\s+-v\\b",
+      "^(npm|pnpm|yarn|bun)\\s+(i|install|add|ci|remove|uninstall|rm|un|update|upgrade|outdated|view|info|ls|list|why)\\b",
+      "^(sudo\\s+)?(pip3?|pipx|brew|apt|apt-get|conda)\\b",
+      "^(uv|poetry|pipenv)\\s+(add|install|remove|pip|lock|sync)\\b",
+      "^python3?\\s+-m\\s+(pip|venv)\\b",
     ],
     maxEndMessageChars: 4_000,
     maxTestOutputChars: 4_000,
@@ -934,7 +974,7 @@ const VALUES: PiConfig = {
     disableAllHooks: true,
     anyFilesText: "the files the question is about",
   },
-  macApp: { loginShellArgs: ["-l", "-i", "-c"], fallbackShell: "/bin/zsh", pathMarker: "__PI_LOGIN_PATH__", loginShellTimeoutMs: 5_000 },
+  macApp: { loginShellArgs: ["-l", "-i", "-c"], fallbackShell: "/bin/zsh", pathMarker: "__PI_LOGIN_PATH__", pathCommand: "/usr/bin/printenv PATH", loginShellTimeoutMs: 5_000 },
   claudeCliTutor: {
     envFlag: "PI_JSON_VIA_CLAUDE_CLI",
     // --no-session-persistence: the prompt holds the student's answer, so Claude Code keeps no record of it (PRV-1).
@@ -956,6 +996,7 @@ const VALUES: PiConfig = {
     maxFilesScanned: 2_000,
   },
   spawn: { maxOutputBytes: 1_048_576 },
+  jsonReply: { maxSearchedChars: 20_000 },
   video: { enabledByDefault: false, maxLengthSeconds: 45 },
   demo: { envFlag: "PI_FAKE_MODEL", repoDir: ["resources", "demo-repo"], agentDelayMs: 900, builderDelayMs: 1_400, agentRunUsd: 0.004, generateJsonUsd: 0.0008, settingsFileName: "claude-settings.demo.json", eventGapMs: 700, turnGapMs: 1_500, pollMs: 250, transcriptFileName: "demo-transcript.jsonl" },
   window: {
@@ -990,7 +1031,7 @@ const VALUES: PiConfig = {
     notFound: "Not found: no such file or folder in the repo.",
     noRepo: "Refused: no repo has been chosen yet.",
     unreadable: "Can't read that file: it is a folder, too large, or not text.",
-    badPattern: "That pattern is not a valid regular expression, or it needs a back-reference or lookaround, which Pi's grep doesn't run. Try a simpler pattern or literal: true.",
+    badPattern: "That pattern is not a valid regular expression, or it needs a back-reference or lookaround, which Pi's grep doesn't run. A repeat such as {20} or {0,80} can't go above 16; use * or + instead. Or try a simpler pattern or literal: true.",
     badGlob: "That glob pattern can't be used. Use * within a folder name, ** across folders and ? for one character.",
     readHeader: "{{path}} (lines {{first}}-{{last}} of {{total}})",
     readPastEnd: "{{path}} has {{total}} lines; nothing at line {{line}}.",
@@ -1010,6 +1051,7 @@ const VALUES: PiConfig = {
     runEnded: "The run has ended.",
     stepLimit: "Step limit reached. The run ends here.",
     invalidParameters: "Invalid parameters for this tool.",
+    invalidComponent: "Not shown: the component doesn't fit its type. Fix these problems and call show_component again:\n{{problems}}",
     toolFailed: "The tool failed.",
   },
   agentText: {
@@ -1124,13 +1166,15 @@ export function validateConfig(config: unknown): Result<PiConfig, ConfigProblem[
   if (value.eventLog.debugFileName === value.eventLog.fileName) {
     problems.push({ path: "eventLog.debugFileName", message: "must differ from eventLog.fileName, so content never mixes into the metadata log" });
   }
-  value.builderEvents.testCommandPatterns.forEach((source, index) => {
-    try {
-      new RegExp(source);
-    } catch {
-      problems.push({ path: `builderEvents.testCommandPatterns.${index}`, message: "is not a valid regular expression" });
-    }
-  });
+  for (const list of ["testCommandPatterns", "notTestCommandPatterns"] as const) {
+    value.builderEvents[list].forEach((source, index) => {
+      try {
+        new RegExp(source);
+      } catch {
+        problems.push({ path: `builderEvents.${list}.${index}`, message: "is not a valid regular expression" });
+      }
+    });
+  }
   for (const [min, size] of [
     ["minWidth", "width"],
     ["minHeight", "height"],

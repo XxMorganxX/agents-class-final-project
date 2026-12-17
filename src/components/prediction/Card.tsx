@@ -46,8 +46,8 @@ function sentPrediction(state: CardState): PredictionResponse | undefined {
   return checked.ok ? checked.value : undefined;
 }
 
-function ActualResultField({ state, add }: { readonly state: CardState; add(result: { text: string }): void }) {
-  const [text, setText] = useState("");
+/** `text` lives in the card: this field goes away while a test run is judged, and what was typed must not (CRD-6). */
+function ActualResultField({ state, text, setText, add }: { readonly state: CardState; readonly text: string; setText(text: string): void; add(result: { text: string }): void }) {
   const send = useSendOnce(state);
   const id = useId();
   return (
@@ -78,6 +78,7 @@ export function PredictionCard({ card, respond, act, addActualResult }: CardProp
   const send = useSendOnce(state);
   const [selected, setSelected] = useState<number | undefined>(undefined);
   const [draft, setDraft] = useState("");
+  const [resultDraft, setResultDraft] = useState("");
   const locked = isAnswered(state) || send.sent || sent !== undefined;
   const chosen = sent !== undefined ? ("choice" in sent ? sent.choice : undefined) : selected;
   const grade = state.grade?.kind === "prediction" ? state.grade : undefined;
@@ -167,7 +168,7 @@ export function PredictionCard({ card, respond, act, addActualResult }: CardProp
         </>
       ) : (
         <>
-          {waitingForResult ? <ActualResultField state={state} add={addActualResult} /> : null}
+          {waitingForResult ? <ActualResultField state={state} text={resultDraft} setText={setResultDraft} add={addActualResult} /> : null}
           {state.phase === "answered" || state.phase === "closed" ? <AnsweredControls state={state} act={act} linksOnly={waitingForResult} /> : null}
         </>
       )}

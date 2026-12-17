@@ -6,6 +6,7 @@ import {
   countPiEntries,
   formatSettings,
   isPiEntry,
+  quotedScript,
   mergePiHooks,
   piHookEntries,
   piHookStatus,
@@ -176,7 +177,7 @@ describe("mergePiHooks and removePiHooks (property tests, US-04 and US-05)", () 
     const settings: JsonObject = {
       hooks: { Stop: [{ hooks: [{ type: "command", command: "say done" }, { type: "command", command: `node '${APP_DATA}/pi-hook.mjs' Stop` }] }] },
     };
-    expect(removePiHooks(settings)).toEqual({ settings: { hooks: { Stop: [{ hooks: [{ type: "command", command: "say done" }] }] } }, removed: 1 });
+    expect(removePiHooks(settings, CONFIG, quotedScript(APP_DATA))).toEqual({ settings: { hooks: { Stop: [{ hooks: [{ type: "command", command: "say done" }] }] } }, removed: 1 });
   });
 });
 
@@ -194,6 +195,16 @@ describe("isPiEntry", () => {
         expect(isPiEntry(value)).toBe(false);
       }),
     );
+  });
+
+  it("matches Pi's command from another folder: an older or moved copy", () => {
+    for (const dir of ["/Users/sam/Library/Application Support/Pi", "/tmp/it's here"]) {
+      for (const entry of piHookEntries(dir)) expect(isPiEntry({ type: "command", command: entry.command })).toBe(true);
+    }
+  });
+
+  it.each(["node ~/.claude/hooks/api-hook.mjs", "node '/Users/sam/hooks/pi-hook.mjs' Stop", "node ./pi-hook.mjs.bak", `shasum '${APP_DATA}/pi-hook.mjs' >> ~/log`])("leaves the student's own hook alone: %s", (command) => {
+    expect(isPiEntry({ type: "command", command }, CONFIG, quotedScript(APP_DATA))).toBe(false);
   });
 
   it("needs a command hook: a prompt hook that mentions the script isn't Pi's", () => {

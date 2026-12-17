@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { homedir } from "node:os";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { join } from "node:path";
 import { RecordedSpawns } from "../../../test/fakes";
 import { CONFIG } from "../../shared/config";
 import { nodeSpawn, type SpawnResult } from "../ports";
@@ -30,6 +32,41 @@ describe("loginShellPath (installed Mac app)", () => {
     for (const result of [exited("", 1), { kind: "timeout", stdout: "", stderr: "" } as SpawnResult, { kind: "not-found" } as SpawnResult, exited("no markers here"), exited(`${MARK}${MARK}`)]) {
       expect(await loginShellPath({ spawn: new RecordedSpawns(result).spawn, userShell: "/bin/zsh", home: "/Users/sam" })).toBeUndefined();
     }
+  });
+
+  const withHome = async (file: string, text: string, use: (home: string) => Promise<void>) => {
+    const home = mkdtempSync(join(tmpdir(), "pi-login-shell-"));
+    try {
+      mkdirSync(join(home, file, ".."), { recursive: true });
+      writeFileSync(join(home, file), text);
+      await use(home);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  };
+  const spawnIn = (home: string): typeof nodeSpawn => (command, args, options) => nodeSpawn(command, args, { ...options, env: { HOME: home, PATH: "/usr/bin:/bin" } });
+
+  it.skipIf(process.platform === "win32")("doesn't wait for a program a startup file leaves running", async () => {
+    await withHome(".bash_profile", "export PATH=/student/bin:$PATH\nsleep 8 &\n", async (home) => {
+      const started = Date.now();
+      const path = await loginShellPath({ spawn: spawnIn(home), userShell: "/bin/bash", home });
+      expect(path?.split(":")[0]).toBe("/student/bin");
+      expect(Date.now() - started).toBeLessThan(CONFIG.macApp.loginShellTimeoutMs);
+    });
+  }, 20_000);
+
+  // fish keeps PATH as a list, so "$PATH" would come back joined with spaces. Needs FISH=/path/to/fish.
+  const fish = process.env["FISH"];
+  it.skipIf(fish === undefined)("reads the PATH a fish login shell builds", async () => {
+    await withHome(".config/fish/config.fish", "set -gx PATH /student/bin $PATH\n", async (home) => {
+      expect((await loginShellPath({ spawn: spawnIn(home), userShell: fish, home }))?.split(":")[0]).toBe("/student/bin");
+    });
+  });
+
+  it("asks printenv, not the shell, for the PATH, so fish's list comes back with colons", async () => {
+    const recorded = new RecordedSpawns(exited(`${MARK}/bin\n${MARK}`));
+    expect(await loginShellPath({ spawn: recorded.spawn, userShell: "/usr/bin/fish", home: "/Users/sam" })).toBe("/bin");
+    expect(recorded.calls[0]?.args.at(-1)).toContain("; /usr/bin/printenv PATH; ");
   });
 
   // The fakes above can't catch shell quoting: a marker glued to `$PATH` is read as part of the

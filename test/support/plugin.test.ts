@@ -89,6 +89,7 @@ describe("the /pi plugin's files", () => {
     expect(hook).toContain(`const EVENTS_PATH = "${CONFIG.hookServer.path}";`);
     expect(launcher).toContain(`const BIND_PATH = "${CONFIG.plugin.bindPath}";`);
     expect(launcher).toContain(`const BIND_SESSION_ENV = "${CONFIG.plugin.bindSessionEnvVar}";`);
+    expect(launcher).toContain(`const DEMO_FILE = "${CONFIG.plugin.demoFileName}";`);
     expect(launcher).toContain(`const BIND_REPO_ENV = "${CONFIG.plugin.bindRepoEnvVar}";`);
   });
 
@@ -110,10 +111,10 @@ describe("the /pi plugin's files", () => {
 describe("the /pi plugin's scripts against a running Pi", () => {
   it("the hook posts the fields Pi uses and exits 0 silently", async () => {
     const { home, received } = await piWithPairing();
-    const payload = { hook_event_name: "SessionEnd", session_id: SESSION, cwd: "/work/chat-app" };
+    const payload = { hook_event_name: "SessionEnd", session_id: SESSION, cwd: "/work/chat-app", reason: "prompt_input_exit" };
     // Up to three sends: a busy test machine can use up the script's 75 ms.
     for (let attempt = 0; attempt < 3 && received.length === 0; attempt++) {
-      const result = await run(HOOK, [], home, JSON.stringify({ ...payload, reason: "prompt_input_exit" }));
+      const result = await run(HOOK, [], home, JSON.stringify({ ...payload, permission_mode: "default" }));
       expect(result).toMatchObject({ kind: "exited", exitCode: 0, stdout: "", stderr: "" });
       for (let i = 0; i < 50 && received.length === 0; i++) await new Promise((r) => setTimeout(r, 10));
     }
@@ -156,6 +157,30 @@ describe("the /pi plugin's scripts against a running Pi", () => {
     expect(args[1]).toMatch(/\/Pi\.app$/);
     expect(args.slice(2)).toEqual(["--env", `${CONFIG.plugin.bindSessionEnvVar}=${SESSION}`, "--env", `${CONFIG.plugin.bindRepoEnvVar}=/work/chat-app`]);
     expect(existsSync(join(home, ".pi-sidecar", "launch.log"))).toBe(false);
+  });
+
+  it.each([["Library", "Application Support", "Pi"], [".config", "Pi"]])("the launcher says the demo must be closed first, and still opens the app so its window comes forward (BND-7, %s)", async (...folder) => {
+    const home = mkdtempSync(join(tmpdir(), "pi-plugin-demo-"));
+    cleanups.push(() => rmSync(home, { recursive: true, force: true }));
+    mkdirSync(join(home, "Applications", "Pi.app"), { recursive: true });
+    mkdirSync(join(home, ...folder), { recursive: true });
+    const marker = join(home, ...folder, CONFIG.plugin.demoFileName);
+    writeFileSync(marker, JSON.stringify({ pid: process.pid }));
+    const bin = join(home, "bin");
+    mkdirSync(bin);
+    writeFileSync(join(bin, "open"), `#!/bin/sh\ntouch "${join(home, "opened")}"\n`);
+    chmodSync(join(bin, "open"), 0o755);
+    const launch = async () => {
+      const result = await nodeSpawn(process.execPath, [LAUNCHER, SESSION, "/work/chat-app"], { cwd: home, env: { PATH: `${bin}:${process.env["PATH"] ?? ""}`, HOME: home }, timeoutMs: 10_000 });
+      return result.kind === "exited" ? result.stdout : "";
+    };
+    const said = await launch();
+    expect(said).toMatch(/demo is open.*Close its window, then run \/pi:start again/);
+    expect(said).not.toMatch(/will follow/);
+    expect(existsSync(join(home, "opened"))).toBe(true);
+    // A marker left by a demo that crashed names no live process, so it is ignored.
+    writeFileSync(marker, JSON.stringify({ pid: 2 ** 30 }));
+    expect(await launch()).toMatch(/will follow/);
   });
 
   it("the launcher refuses a session ID that isn't one, without starting anything", async () => {

@@ -9,6 +9,7 @@ import { CONFIG } from "../../shared/config";
 import { EventLog } from "../event-log/event-log";
 import type { AgentTool } from "../tutor/tutor-model";
 import { guardPath } from "./guard-path";
+import { linearMatcher } from "./linear-regexp";
 import { createRepoTools } from "./repo-tools";
 
 /**
@@ -105,5 +106,15 @@ describe("guardPath judges only the part of an absolute path inside the repo", (
     const fs = new InMemoryFileSystem({ "/repo/src/hub.js": "x\n" });
     fs.symlink("src/hub.js", "/repo/.env.alias");
     expect(guardPath("/repo", "/repo/.env.alias", (p) => fs.realpath(p))).toEqual({ allowed: false, reason: "secret-file" });
+  });
+});
+
+describe("grep and repeat counts (found 2026-12-17)", () => {
+  // The linear engine refuses counts above 16. Running them would need the backtracking engine, so
+  // the model is told the limit instead and can write another pattern.
+  it("runs a repeat of 16 and names that limit when refusing a larger one", () => {
+    expect(linearMatcher("a{0,16}b")).toBeTypeOf("function");
+    expect(linearMatcher("a{0,17}b")).toBeUndefined();
+    expect(CONFIG.toolMessages.badPattern).toContain("can't go above 16");
   });
 });

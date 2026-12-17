@@ -40,6 +40,15 @@ BUD-8 (U1b), and C10 and C12 in `components.md` and `component-methods.md`. Requ
 
 A card with another type's fields now gets past the tool, and C10 catches it: the model gets one chance to fix it, then the card is dropped (PIP-1). Before, the toolkit refused it and the model could try again in the same run. The fix-it call still accepts only the proposed type's fields.
 
+## Changed after submission, found by the bug hunt (2026-12-17, not merged, awaiting team review)
+
+| Rule | Change | Files |
+|---|---|---|
+| RUN-5 to RUN-7 | Timeouts and skips don't reset the repeat rule; replies are limited to 2,000 tokens; a cut-off reply is a failure | `src/main/learning-record/rules.ts`, `src/main/tutor/pi-tutor-model.ts` |
+| PIP-1a, PIP-5 | Malformed cards are corrected in the same run. "Explain it back" cards may carry a check | `src/main/tutor/tutor-agent.ts`, `src/components/written-response/schema.ts` |
+| PIP-6, PIP-7 | Verdicts after quoted code are read, verdicts that differ confirm nothing, and edits during a check are noted | `src/main/tutor/json-reply.ts`, `src/main/builder-bridge/`, `src/main/session/card-pipeline.ts` |
+| PIP-8, PIP-9 | Time limits count from the run's start, and the 60 seconds hold for the whole run | `src/main/session/session-orchestrator.ts`, `src/main/session/card-pipeline.ts` |
+
 ## Still open
 
 - **Live checks (Step 7).** Grading on a real Claude login passed 3 of 3 on 2026-12-16, with the final prompts, and left no session file. Writing cards with a real model was first tried after approval. See the [Build and Test summary](../../build-and-test/build-and-test-summary.md).

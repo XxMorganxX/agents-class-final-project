@@ -35,6 +35,16 @@ MOD-2 (U1a), C4 in `components.md` and `component-methods.md`, and US-31. US-19 
 
 Explain-it-back grading has no comparison step either. Its risk wasn't measured and nothing changed there. No screen changes.
 
+## Changed after submission, found by the bug hunt (2026-12-17, not merged, awaiting team review)
+
+| Rule | Change | Files |
+|---|---|---|
+| CRD-6 to CRD-8 | Typed results stay, the countdown waits while hidden, disabled buttons are solid | the cards, `src/components/card-parts/cards.css` |
+| GRD-10, GRD-11 | Options that look alike | `src/components/prediction/grader.ts`, `src/components/multiple-choice/schema.ts` |
+| DAT-3 | Line labels don't overlap | `src/components/data-graphic/Card.tsx` |
+
+**Visible changes:** gray buttons are solid, and labels on a line chart can sit a little away from their line.
+
 ## Still open
 
 1. **U3:** grading by number hasn't run against a real model. It needs an API key.

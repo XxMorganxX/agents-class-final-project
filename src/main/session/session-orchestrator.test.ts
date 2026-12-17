@@ -116,7 +116,7 @@ describe("SessionOrchestrator cadence (US-16)", () => {
     expect(runs(h)).toBe(0);
   });
 
-  it("shows explanations live while Claude works, up to the live limit, and logs the one it drops", async () => {
+  it("shows explanations live while Claude works, up to the live limit, then starts no run until the turn ends (PACE-3)", async () => {
     const config = { ...structuredClone(ONE_RUN_PER_STOP), cadence: { ...ONE_RUN_PER_STOP.cadence, liveExplanationsPerTurn: 1 } } as PiConfig;
     const h = await harness([before(C), explain(C, "First"), show("data-graphic", C, { kind: "table", title: "Second", columns: ["a", "b"], rows: [["1", "2"]] })], { config });
     await h.diagnose(C);
@@ -124,7 +124,8 @@ describe("SessionOrchestrator cadence (US-16)", () => {
     await h.edit();
     await h.edit();
     expect(h.cards().map((c) => c.type)).toEqual(["prediction", "explanation"]);
-    expect(await h.logLines()).toContainEqual(expect.objectContaining({ kind: "card-dropped", reason: "cadence", cadence: "turn-limit", componentType: "data-graphic" }));
+    expect(runs(h)).toBe(2);
+    expect(await h.logLines()).toContainEqual(expect.objectContaining({ kind: "cadence-limit", reason: "live-limit", liveShown: 1 }));
   });
 
   it("drops an exercise that was ready after a new prompt started the next turn, and logs why", async () => {
@@ -676,6 +677,7 @@ describe("SessionOrchestrator status and state (US-17, US-28, US-08, US-23)", ()
       },
       cardUpdated: () => undefined,
       statusChanged: () => undefined,
+      feedReset: () => undefined,
     });
     await h.stop();
     expect(h.cards()).toHaveLength(1);

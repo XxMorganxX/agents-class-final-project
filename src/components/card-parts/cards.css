@@ -63,7 +63,8 @@
 .card .big { color: #fff; transition: background var(--pi-ease), transform var(--pi-ease), opacity var(--pi-ease); }
 .card .big:not(:disabled):hover { background: #262044; }
 .card .big:not(:disabled):active { transform: scale(0.99); }
-.card .big:disabled { opacity: 0.4; }
+/* Solid, not see-through: it can sit over an option while a long card scrolls under it. */
+.card .big:disabled { background: #a1a0aa; }
 .opts + .links, .fb + .links { margin-top: auto; }
 .links { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px 24px; }
 .card .lnk { border: 0; background: none; padding: 2px 0; font-size: 13px; font-weight: 600; color: var(--pi-accent); border-radius: 4px; }

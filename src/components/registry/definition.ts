@@ -7,7 +7,7 @@
  * files in every process can use it.
  */
 import type { TSchema } from "typebox";
-import type { ComponentType } from "../../shared/schemas";
+import type { ComponentType, SchemaError } from "../../shared/schemas";
 
 export interface AnswerKey {
   readonly question: string;
@@ -24,6 +24,11 @@ export interface ComponentTypeDefinition<F = unknown, _R = unknown> {
   readonly isExercise: boolean;
   /** C10 takes a CodeSnapshot for cards of this type. */
   readonly refersToCode: boolean;
+  /**
+   * Checks a JSON schema can't say, run once the fields fit the schema. Kept out of `fields` because
+   * that schema is sent to the model's provider, which accepts only standard keywords.
+   */
+  fieldProblems?(fields: F): readonly SchemaError[];
   /** For Builder checks and receipt hashes (US-24). */
   answerKey?(fields: F): AnswerKey;
 }

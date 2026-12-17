@@ -98,13 +98,15 @@ export function nextLessonHint(events: readonly LearningEvent[], concept: Concep
 
 /**
  * RUN-5: the display-only types shown on a concept since the student last answered a question on it.
- * Any answer starts this again, right or wrong. A skip doesn't, because nothing was learned about them.
+ * Any answer starts this again, right or wrong, from the moment the student gave it: an explanation
+ * shown while the answer was being graded still counts. A skip or a timeout doesn't, because nothing
+ * was learned about them.
  */
 export function explainedSinceAnswer(events: readonly LearningEvent[], concept: ConceptId): ComponentType[] {
-  const { asked } = indexOf(events);
+  const { asked, skipped } = indexOf(events);
   const types = new Set<ComponentType>();
   for (const event of events) {
-    if (event.kind === "answered" && asked.get(event.cardId)?.concept === concept) types.clear();
+    if (event.kind === "answered" && !skipped.has(event.cardId) && asked.get(event.cardId)?.concept === concept) types.clear();
     else if (event.kind === "explained" && event.concept === concept) types.add(event.type);
   }
   return [...types];

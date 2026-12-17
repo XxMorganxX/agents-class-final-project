@@ -153,3 +153,20 @@ describe("prediction card, verification of U4", () => {
     expect(new Set(boxes.map((box) => box.id)).size).toBe(2);
   });
 });
+
+describe("prediction card, a result being typed (CRD-6)", () => {
+  it("keeps what the student typed while a test run is judged and turns out not to be the result", () => {
+    const addActualResult = vi.fn();
+    const cardWith = (state: Partial<CardState>) => cardView("prediction", sentences, { isExercise: true, state: { response: { choice: 1 }, ...state } });
+    const draw = (state: Partial<CardState>) => <PredictionCard card={cardWith(state)} respond={vi.fn()} act={vi.fn()} addActualResult={addActualResult} />;
+    const { rerender } = render(draw({ phase: "answered" }));
+    const box = () => screen.getByLabelText("What actually happened?") as HTMLTextAreaElement;
+    fireEvent.change(box(), { target: { value: "It printed 3, beca" } });
+    rerender(draw({ phase: "grading", actualResult: { text: "npm run lint", source: "builder-test-run" } }));
+    expect(screen.queryByLabelText("What actually happened?")).toBeNull();
+    rerender(draw({ phase: "answered" }));
+    expect(box().value).toBe("It printed 3, beca");
+    fireEvent.click(screen.getByRole("button", { name: "Add the result" }));
+    expect(addActualResult).toHaveBeenCalledWith({ text: "It printed 3, beca" });
+  });
+});

@@ -25,6 +25,13 @@ US-27 and US-32, NFR-1.1 and NFR-4.2, and C16 and C17 in the application design.
 - The full suite has 1,270 tests, 20 more than after U1a. It passed on 3 of 3 runs. The intermittent hook-script failures seen in U1a didn't appear, but they aren't fixed; that is U2's first task.
 - Not checked: the deletion and the new log line in the real app window. That belongs to Build and Test.
 
+## Changed after submission, found by the bug hunt (2026-12-17, not merged, awaiting team review)
+
+| Rule | Change | Files |
+|---|---|---|
+| REG-7 | Errors about a malformed card name only the picked type's problems | `src/components/registry/component-registry.ts` |
+| EVT-9 | Commands that only mention a test no longer count as test runs | `src/main/builder-events/turn-details.ts` |
+
 ## Left for later units
 
 - **U2:** use `checkHookPayload` and `hookEventLabel` in the hook server, which rejects bad events first. Reading a very large transcript can hold Pi up for about 50 ms; allow for it in the hook script's limit.

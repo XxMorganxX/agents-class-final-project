@@ -176,7 +176,7 @@ describe("IPC channels", () => {
   });
 
   it("lists exactly the event channels the design names", () => {
-    expect([...IPC_EVENT_CHANNELS].sort()).toEqual(["card:added", "card:updated", "setup:changed", "status:changed"]);
+    expect([...IPC_EVENT_CHANNELS].sort()).toEqual(["card:added", "card:updated", "feed:reset", "setup:changed", "status:changed"]);
   });
 
   it("rejects a request with a field of the wrong type", () => {

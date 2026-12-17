@@ -7,6 +7,7 @@
  */
 import type { Static, TSchema } from "typebox";
 import type { Result } from "../../shared/result";
+import type { SchemaError } from "../../shared/schemas";
 
 export interface TokenUsage {
   readonly inputTokens: number;
@@ -44,6 +45,11 @@ export interface AgentTool<S extends TSchema = TSchema> {
   readonly description: string;
   /** Checked by the adapter before `execute` runs. */
   readonly parameters: S;
+  /**
+   * What is wrong with parameters that don't fit the schema, when the schema's own errors would
+   * mislead: for `show_component`, only the problems of the type the model picked (REG-7).
+   */
+  explainInvalid?(params: unknown): SchemaError[];
   execute(params: Static<S>, signal: AbortSignal): Promise<AgentToolResult>;
 }
 

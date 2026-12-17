@@ -142,7 +142,7 @@ describe("DemoTutorModel.generateJson", () => {
 
   it("judges a prediction by its meaning words", async () => {
     const model = new DemoTutorModel({ clock: new FakeClock(), config: quickConfig() });
-    const user = fillTemplate(CONFIG.prompts.predictionJudgeUser, { situation: "s", prediction: "Only Bob gets it", actual: "Bob receives the message" });
+    const user = fillTemplate(CONFIG.prompts.predictionJudgeUser, { situation: "s", options: "", prediction: "Only Bob gets it", actual: "Bob receives the message" });
     const result = await model.generateJson(PredictionJudgement, { system: CONFIG.prompts.predictionJudgeSystem, user, maxTokens: 10 }, new AbortController().signal);
     expect(result.ok && result.value.value).toEqual({ outcome: "right" });
   });

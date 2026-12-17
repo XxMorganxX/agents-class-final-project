@@ -24,9 +24,17 @@ export interface EnvValues {
 
 export type EnvProblem =
   | { readonly kind: "missing"; readonly variable: string }
-  | { readonly kind: "unknown-provider"; readonly variable: string; readonly value: string; readonly known: readonly ModelProvider[] };
+  | { readonly kind: "unknown-provider"; readonly variable: string; readonly known: readonly ModelProvider[] };
 
 const VIDEO = "VIDEO_ENGINE_DIR";
+
+/**
+ * Two things Node's parser gets wrong (SET-6): a byte-order mark, which some editors add, hides the first name,
+ * and a value of only spaces makes it take the next line as the value.
+ */
+function tidy(text: string): string {
+  return text.replace(/^\uFEFF/, "").replace(/=[ \t]+(?=\r?$)/gm, "=");
+}
 
 export async function readEnv(path: string, fs: FileSystem, config: Readonly<PiConfig> = CONFIG): Promise<Result<EnvValues, EnvProblem>> {
   const providers = config.model.providers;
@@ -34,7 +42,7 @@ export async function readEnv(path: string, fs: FileSystem, config: Readonly<PiC
   const anyKey: EnvProblem = { kind: "missing", variable: known.map((p) => providers[p].apiKeyEnvVar).join(" or ") };
   let values: Record<string, string | undefined>;
   try {
-    values = parseEnv(await fs.readText(path)) as Record<string, string | undefined>;
+    values = parseEnv(tidy(await fs.readText(path))) as Record<string, string | undefined>;
   } catch {
     return err(anyKey);
   }
@@ -48,7 +56,7 @@ export async function readEnv(path: string, fs: FileSystem, config: Readonly<PiC
     if (provider === undefined) return err(anyKey);
   } else {
     provider = known.find((p) => p === chosen);
-    if (provider === undefined) return err({ kind: "unknown-provider", variable: config.model.providerEnvVar, value: chosen, known });
+    if (provider === undefined) return err({ kind: "unknown-provider", variable: config.model.providerEnvVar, known });
     if (keyOf(provider) === "") return err({ kind: "missing", variable: providers[provider].apiKeyEnvVar });
   }
 

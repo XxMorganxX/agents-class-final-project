@@ -196,6 +196,16 @@ class OutputBuffer {
   }
 }
 
+/**
+ * Programs still running. If the app quits before the kill timer below fires, they are killed then, so a
+ * `claude` that ignores the request to stop doesn't outlive the app (WIN-9).
+ */
+const running = new Set<ReturnType<typeof spawnChild>>();
+export function killRunning(): void {
+  for (const child of running) child.kill("SIGKILL");
+}
+process.on("exit", killRunning);
+
 export const nodeSpawn: SpawnFn = (command, args, options) =>
   new Promise<SpawnResult>((resolve) => {
     const limit = options.maxOutputBytes ?? CONFIG.spawn.maxOutputBytes;
@@ -208,6 +218,7 @@ export const nodeSpawn: SpawnFn = (command, args, options) =>
       settled = true;
       clearTimeout(timer);
       clearTimeout(killTimer);
+      clearTimeout(drainTimer);
       options.signal?.removeEventListener("abort", onAbort);
       resolve(result);
     };
@@ -231,9 +242,34 @@ export const nodeSpawn: SpawnFn = (command, args, options) =>
       return;
     }
 
+    running.add(child);
     let killTimer: ReturnType<typeof setTimeout> | undefined;
+    let reads = 0;
+    let drainTimer: ReturnType<typeof setTimeout> | undefined;
+    let exited: { exitCode: number | null; signal: NodeJS.Signals | null } | undefined;
+    const finish = () => {
+      const { exitCode = null, signal = null } = exited ?? {};
+      if (ending !== undefined) settle({ kind: ending, stdout: stdout.text(), stderr: stderr.text() });
+      else if (exitCode !== null) settle({ kind: "exited", exitCode, stdout: stdout.text(), stderr: stderr.text() });
+      else settle({ kind: "killed", signal: signal ?? "unknown", stdout: stdout.text(), stderr: stderr.text() });
+    };
+    // A program the command left running keeps its output pipes open, so "close" may never come. Once
+    // the command has exited, Pi waits only while output still arrives, and never past the time limit.
+    const stopReading = () => {
+      child.stdout?.destroy();
+      child.stderr?.destroy();
+      finish();
+    };
+    const drain = () => {
+      if (exited === undefined || settled) return;
+      clearTimeout(drainTimer);
+      const before = reads;
+      // The check runs after the next round of I/O, so output that arrived while Pi was busy is read first.
+      drainTimer = setTimeout(() => setImmediate(() => (reads === before ? stopReading() : undefined)), CONFIG.timeouts.spawnExitDrainMs);
+    };
     const stop = (why: "timeout" | "aborted") => {
       if (ending !== undefined) return;
+      if (exited !== undefined) return stopReading();
       ending = why;
       child.kill("SIGTERM");
       killTimer = setTimeout(() => child.kill("SIGKILL"), options.killGraceMs ?? CONFIG.timeouts.spawnKillGraceMs);
@@ -242,19 +278,24 @@ export const nodeSpawn: SpawnFn = (command, args, options) =>
     const timer = setTimeout(() => stop("timeout"), options.timeoutMs);
     options.signal?.addEventListener("abort", onAbort, { once: true });
 
-    child.stdout?.on("data", (chunk: Buffer) => stdout.push(chunk));
-    child.stderr?.on("data", (chunk: Buffer) => stderr.push(chunk));
+    child.stdout?.on("data", (chunk: Buffer) => ((reads += 1), stdout.push(chunk), drain()));
+    child.stderr?.on("data", (chunk: Buffer) => ((reads += 1), stderr.push(chunk), drain()));
     child.stdin?.on("error", () => undefined); // the child may exit before reading stdin
     child.stdin?.end(options.stdin ?? "");
 
     child.on("error", (error: NodeJS.ErrnoException) => {
+      if (child.pid === undefined) running.delete(child);
       if (error.code === "ENOENT") settle({ kind: "not-found" });
       else settle({ kind: "failed", message: error.message });
     });
+    child.on("exit", (exitCode, signal) => {
+      running.delete(child);
+      exited = { exitCode, signal };
+      drain();
+    });
     child.on("close", (exitCode, signal) => {
-      if (ending !== undefined) settle({ kind: ending, stdout: stdout.text(), stderr: stderr.text() });
-      else if (exitCode !== null) settle({ kind: "exited", exitCode, stdout: stdout.text(), stderr: stderr.text() });
-      else settle({ kind: "killed", signal: signal ?? "unknown", stdout: stdout.text(), stderr: stderr.text() });
+      exited = { exitCode, signal };
+      finish();
     });
   });
 

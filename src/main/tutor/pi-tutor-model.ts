@@ -23,12 +23,14 @@
  */
 import { join } from "node:path";
 import type { Api, AssistantMessage, Model } from "@earendil-works/pi-ai";
+import type * as PiAiModule from "@earendil-works/pi-ai";
 import type * as PiSdkModule from "@earendil-works/pi-coding-agent";
 import type { ModelRuntime, ResourceLoader, ToolDefinition } from "@earendil-works/pi-coding-agent";
 import type { Static, TSchema } from "typebox";
 import { CONFIG, type ModelProvider, type PiConfig } from "../../shared/config";
 import { err, ok, type Result } from "../../shared/result";
 import { check } from "../../shared/schemas";
+import { fillTemplate } from "../../shared/template";
 import { timeoutSignal, type Clock } from "../ports";
 import { parseJsonReply } from "./json-reply";
 import { withRetries } from "./retry";
@@ -68,6 +70,7 @@ export interface PiTutorModelDeps {
 }
 
 type PiSdk = typeof PiSdkModule;
+type ValidateToolArguments = typeof PiAiModule.validateToolArguments;
 
 /** Pure: a provider error message as the contract's typed ModelError. */
 export function classifyModelError(message: string | undefined): ModelError {
@@ -150,7 +153,7 @@ export class PiTutorModel implements TutorModel {
         if (reply.stopReason === "aborted" || (reply.stopReason === "error" && limit.signal.aborted)) return failed(this.abortedError(signal));
         if (reply.stopReason === "error") return failed(classifyModelError(reply.errorMessage));
         if (reply.stopReason === "length") return failed({ kind: "bad-output", retriable: false, message: "the reply was cut off at maxTokens" });
-        const parsed = parseJsonReply(textOf(reply));
+        const parsed = parseJsonReply(textOf(reply), schema);
         if (!parsed.ok) return failed({ kind: "bad-output", retriable: false, message: parsed.error });
         const checked = check(schema, parsed.value);
         if (!checked.ok) return failed({ kind: "bad-output", retriable: false, message: checked.error.map((e) => `${e.path}: ${e.message}`).join("; ") });
@@ -167,8 +170,10 @@ export class PiTutorModel implements TutorModel {
     if (!handle.ok) return handle;
     if (signal.aborted) return err(this.abortedError(signal));
     let sdk: PiSdk;
+    let validateToolArguments: ValidateToolArguments;
     try {
       sdk = await this.loadSdk();
+      ({ validateToolArguments } = await import("@earendil-works/pi-ai"));
     } catch (cause) {
       return err({ kind: "server", retriable: false, message: `pi SDK failed to load: ${cause instanceof Error ? cause.message : String(cause)}` });
     }
@@ -182,7 +187,7 @@ export class PiTutorModel implements TutorModel {
     let ended = false;
     let timedOut = false;
 
-    const customTools: ToolDefinition[] = request.tools.map((tool) => this.wrapTool(tool, {
+    const customTools: ToolDefinition[] = request.tools.map((tool) => this.wrapTool(tool, validateToolArguments, {
       steps: () => steps,
       ended: () => ended,
       maxSteps: request.maxSteps,
@@ -226,6 +231,10 @@ export class PiTutorModel implements TutorModel {
     } catch (cause) {
       return err(classifyModelError(cause instanceof Error ? cause.message : String(cause)));
     }
+
+    // pi has no setting for this, so the limit goes into each request it sends.
+    const send = session.agent.streamFunction;
+    session.agent.streamFunction = (to, context, options) => send(to, context, { ...options, maxTokens: this.config.maxTokens.agentRun });
 
     const stop = () => {
       void session.abort().catch(() => undefined);
@@ -286,12 +295,15 @@ export class PiTutorModel implements TutorModel {
     if (signal.aborted) return failed(this.abortedError(signal));
     if (thrown !== undefined) return failed(classifyModelError(thrown instanceof Error ? thrown.message : String(thrown)));
     if (assistant?.stopReason === "error" || assistant?.stopReason === "aborted") return failed(classifyModelError(assistant.errorMessage));
+    // RUN-7: a reply cut off at the token limit isn't the model deciding there is nothing to teach.
+    if (assistant?.stopReason === "length") return failed({ kind: "bad-output", retriable: false, message: "the reply was cut off at maxTokens" });
     return done("no-action");
   }
 
   /** An AgentTool as a pi tool: step counting, parameter check, errors as results, endsRun as terminate. */
   private wrapTool(
     tool: AgentTool,
+    validateToolArguments: ValidateToolArguments,
     run: {
       steps(): number;
       ended(): boolean;
@@ -306,6 +318,18 @@ export class PiTutorModel implements TutorModel {
       description: tool.description,
       parameters: tool.parameters,
       executionMode: "sequential",
+      // pi checks the arguments before `execute`; what is thrown here is what the model reads instead.
+      prepareArguments: (args: unknown) => {
+        if (tool.explainInvalid === undefined) return args as never;
+        try {
+          validateToolArguments({ name: tool.name, description: tool.description, parameters: tool.parameters }, { type: "toolCall", id: tool.name, name: tool.name, arguments: args as PiAiModule.ToolCall["arguments"] });
+        } catch (cause) {
+          const problems = tool.explainInvalid(args);
+          if (problems.length === 0) throw cause;
+          throw new Error(fillTemplate(this.config.toolMessages.invalidComponent, { problems: problems.map((p) => `- ${p.path}: ${p.message}`).join("\n") }), { cause });
+        }
+        return args as never;
+      },
       execute: async (toolCallId, params, toolSignal) => {
         const messages = this.config.toolMessages;
         if (run.ended()) {
