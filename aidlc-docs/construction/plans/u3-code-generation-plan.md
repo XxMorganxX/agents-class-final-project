@@ -15,7 +15,7 @@ This plan is the single source of truth for U3's code generation. Only the steps
 - [x] **Step 4. Retried calls (COST-2).** `src/main/tutor/retry.ts`: add up the usage of every try. Tests: fail then succeed, and fail every time. Confirmed on the current code: a $0.01 failure before a $0.02 success is charged $0.02.
 - [x] **Step 5. Carry decisions back.** BUD-8 in U1b's rules, NFR-4.2 if Q1 is B, and C10 and C12 in the application design.
 - [x] **Step 6. Verify.** Typecheck, lint, three runs of the full suite, and the e2e tests.
-- [ ] **Step 7. Live checks (Q2).** After U6's code, so the final prompts are tested. Record what was run, the cost and the marks, or record it as not done.
+- [x] **Step 7. Live checks (Q2).** Done as option B on 2026-12-16: the grading check passed 3 of 3. The question run for AC-4 was not done, because there is no API key. After U6's code, so the final prompts are tested. Record what was run, the cost and the marks, or record it as not done.
 - [x] **Step 8. Summarize.** Write `aidlc-docs/construction/u3/code/code-summary.md`.
 
 **Visible changes:** the cost shown can be slightly higher after a stopped or retried call. Nothing changes in demo mode.

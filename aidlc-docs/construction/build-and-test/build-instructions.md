@@ -1,53 +1,34 @@
 # Build Instructions
 
-## Scope and prerequisites
+## What you need
 
-These instructions cover the bounded IPC-schema and Claude Code hook task, not a release build of all Pi units.
+- Node.js 24.15 or later (or 22.22.2+) and npm 11
+- macOS for the installed app. Demo mode and the tests also run on Linux
+- An API key only for real use, not for demo mode or the tests. Claude Code, logged in, for real use
 
-- macOS on Apple Silicon or Intel for the supported app packager.
-- Node.js 24 (the repository `.nvmrc`), with npm.
-- For tests and type checking, install locked dependencies without lifecycle scripts:
-
-```bash
-npm ci --ignore-scripts
-```
-
-- For Electron packaging, install the Electron binary with the repository setup script:
+## From source
 
 ```bash
-npm run setup
-```
-
-No model API key or other environment variable is needed for this task's schema, lint, typecheck, and unit/property checks.
-
-## Validate the changed units
-
-```bash
+npm run setup     # installs the locked packages, then Electron
 npm run typecheck
 npm run lint
-npm test
+npm run demo      # builds the app and opens it in demo mode
 ```
 
-The repository does not define a standalone `build` script. TypeScript compilation is checked by `typecheck`; the CI workflow runs these three commands.
+**Expected:** typecheck and lint print no errors, and a "Set up Vibe Killer" window opens. The built files are in `.vite/build/`, and a packaged copy is in `out/`.
 
-## Package the Mac app (optional; not run for this task)
-
-The supported installer builds, signs, and installs `Pi.app`; it may replace a previously installed Pi app with the same bundle ID. For a build without installing the app:
+## Mac app
 
 ```bash
-bash scripts/install-mac.sh --skip-setup --no-install
+npm run install:mac                                        # build and install Pi.app
+bash scripts/install-mac.sh --skip-setup --no-install      # build only, into out/
+npm run dist:mac                                           # build out/Pi.dmg only
 ```
 
-This writes the packaged app under `out/`. To also produce a DMG without installing:
+The install replaces an earlier `Pi.app`. It keeps your `.env`, which is in `~/Library/Application Support/Pi/`.
 
-```bash
-npm run dist:mac
-```
+## If it fails
 
-The normal user-facing install is `npm run install:mac`. It installs `Pi.app` and manages Pi's `.env` under `~/Library/Application Support/Pi/`; do not run it solely to validate this schema change.
-
-## Expected results
-
-- Typecheck and lint exit successfully.
-- `npm test` reports all unit and property tests passing.
-- App packaging is separate from the task's CI checks and is not required to validate the IPC boundary.
+- **Electron is missing:** run `npm run setup` again. Plain `npm ci --ignore-scripts` doesn't download it.
+- **"missing from .env":** the app was started outside demo mode without a key. Add one, or use `npm run demo`.
+- **"port is already in use":** another copy is running. Close it first.

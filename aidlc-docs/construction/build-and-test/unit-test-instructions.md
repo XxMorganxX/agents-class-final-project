@@ -1,22 +1,13 @@
-# Unit Test Execution
-
-## Run the complete unit and property suite
+# Unit Test Instructions
 
 ```bash
-CI=true npm test
+npm test             # everything
+CI=true npm test     # the same, with the fixed random seed GitHub CI uses (20261207)
+npm test -- src/main/session          # one folder
 ```
 
-With `CI=true`, `test/setup/fast-check.ts` configures fast-check with seed `20261207`. Keep shrinking enabled and retain any failure seed/path printed by fast-check when reproducing a failure.
+**Expected:** 1,326 tests pass in 93 files. On Linux 1 more is skipped, because it reads a Mac's login shell.
 
-## Focused checks
+These tests use no network, no real model and no key, and they never touch your real `~/.claude/settings.json`.
 
-```bash
-CI=true npm test -- src/shared/schemas/schemas.test.ts
-CI=true npm test -- src/main/hook-installer/pi-hook.test.ts test/support/plugin.test.ts
-```
-
-The schema tests cover the configured maximum and one character beyond it, plus generated in-bound and over-bound requests. The hook tests exercise the standalone hook process, its server interaction, and consistency between hook timeout copies and shared configuration.
-
-## Expected results and reports
-
-The verified run for this change passed 1,243 tests across 90 files. Test output is printed in the terminal; the repository does not configure a coverage threshold or a persistent test report. Re-run the failing test or full suite after a failure, preserving the reported fast-check seed and shrink path.
+If a property test fails, it prints a seed and a path. Keep both, because they repeat the failure exactly. No coverage target or report is set up.

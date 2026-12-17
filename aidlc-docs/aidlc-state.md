@@ -1,20 +1,20 @@
 # AI-DLC State Tracking
 
 ## Project Information
-- **Project Name**: Anti-Vibe Coding (Pi, the learning sidecar)
-- **Project Type**: Greenfield at Inception; existing prototype used as the codebase for this final-project task
+- **Project Name**: Anti-Vibe Coding. The app is Vibe Killer (working name: Pi)
+- **Project Type**: Greenfield at Inception; Construction started from the prototype built on 2026-11-29
 - **Start Date**: 2026-11-19T18:01:04Z
-- **Current Stage**: CONSTRUCTION - U3, U5 and U6 code review; driver: Alex. U1a, U1b, U2 and U4 are complete. The code of U3, U5 and U6 is generated and waits for approval. Build and Test is in progress. Operations not started.
+- **Current Stage**: CONSTRUCTION - every unit, Build and Test, and the changes carried back are approved (Alex, 2026-12-16; Alex says the team is OK with it). Open: the first live session after approval showed no cards, because every card Haiku wrote was rejected. See the note in `construction/build-and-test/build-and-test-summary.md`. Not fixed. Operations not started, and not planned for this project.
 - **AI-DLC Version**: v1.0.1
 - **Input Documents**: `docs/founding-idea.md` (vision), `docs/technical-environment.md` (technical environment)
 
 ## Workspace State
-- **Existing Code**: Yes; Pi prototype on the `prototype` branch, used as the starting codebase for this final-project task
+- **Existing Code**: Yes, on `main`. The prototype was merged on 2026-12-09 (PR #2) and changed unit by unit in Construction
 - **Programming Languages**: TypeScript 5.x on Node.js 24
 - **Build System**: npm, Electron Forge, and Vite
-- **Project Structure**: Existing application under `src/`, with shared schemas under `src/shared/schemas/`
-- **Reverse Engineering Needed**: No additional full-system pass for this focused change; the approved application design and `tasks/spike-prototype.md` provide the relevant context, and affected files were inspected
-- **Workspace Root**: /Users/charlottebark/Documents/agents-class-final-project
+- **Project Structure**: Application under `src/`, the Claude Code plugin under `plugin/`, tests beside the code and under `test/`
+- **Reverse Engineering Needed**: No. The application design and `tasks/spike-prototype.md` describe the code
+- **Workspace Root**: the repository root, wherever it is cloned
 
 ## Code Location Rules
 - **Application Code**: Workspace root (NEVER in aidlc-docs/)
@@ -23,11 +23,10 @@
 
 ## Run Scope (set by the team)
 - The Inception-only mid-semester milestone was completed on 2026-11-25 and stopped after Units Generation.
-- On 2026-12-06, the user explicitly began final-project implementation under AI-DLC. This task's approved scope is the bounded U1a/C2 IPC-schema change; it does not claim completion of all project units.
-- The original two-week build-window constraint remains project context; the current bounded task is planned as a short incremental change.
+- On 2026-12-06, final-project work began with one bounded task, the U1a/C2 IPC-schema change.
+- On 2026-12-16, Construction of every unit began, with U7 (video) dropped. It ends after Build and Test. Operations is not run for this project.
 - Run every Inception stage: Workspace Detection, Requirements Analysis, User Stories (with personas), Workflow Planning, Application Design, Units Generation.
 - Do not skip User Stories, Application Design or Units Generation.
-- The earlier milestone stop point no longer blocks this explicitly authorized final-project task.
 
 ## Extension Configuration
 | Extension | Enabled | Decided At |
@@ -77,13 +76,13 @@ The checkboxes above are for the bounded task of 2026-12-07 only. Progress for t
 | U1b | Approved 2026-12-16 | Approved 2026-12-16 | Approved 2026-12-16 | Approved 2026-12-16 |
 | U2 | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) |
 | U4 | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) |
-| U3 | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) | Plan approved 2026-12-16 (Alex); code generated, not approved |
-| U5 | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) | Plan approved 2026-12-16 (Alex); code generated, not approved |
-| U6 | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) | Plan approved 2026-12-16 (Alex); code generated, not approved |
+| U3 | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) |
+| U5 | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) |
+| U6 | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) |
 | U7 (optional) | Dropped (cutoff 2026-12-10 passed) | | | |
 
-- [ ] Build and Test (whole product)
-- [ ] Changes carried back to the Inception documents, vision, technical environment and README
+- [x] Build and Test (whole product; approved 2026-12-16, Alex). A live problem found after approval is open
+- [x] Changes carried back to the Inception documents, vision, technical environment and README
 
 ### Final Project Task Progress (2026-12-07)
 - [x] Requirements Analysis approved; `inception/requirements/task-2026-12-06-bounded-prediction-result.md`

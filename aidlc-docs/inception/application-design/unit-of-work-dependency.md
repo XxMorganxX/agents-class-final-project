@@ -5,7 +5,9 @@
 
 ## Rules
 
-1. **Built in order, depends backward only.** The build order is U1a → U1b → U4 → U3 → U5 → U2 → U6 → U7. A unit depends only on units built before it. When a unit needed code from a later unit, the team's decision rule moved the contract or pure translator into U1a or U1b, or moved the check into the later unit's loop (M1 to M7).
+1. **Built in order, depends backward only.** The order approved in Inception was U1a → U1b → U4 → U3 → U5 → U2 → U6 → U7. A unit depends only on units built before it.
+   - **Order followed (2026-12-16):** U1a → U1b → U2 → U4 → U3 → U5 → U6, with U7 dropped. U2 depends on U3 and U5, which came after it. That worked because the prototype already held their code. The units' dependencies below haven't changed. The critical path and the diagram show the approved order.
+   - When a unit needed code from a later unit, the team's decision rule moved the contract or pure translator into U1a or U1b, or moved the check into the later unit's loop (M1 to M7).
 2. **Contracts first.** Every interface a unit consumes from another unit is owned by U1a or U1b, or by an earlier unit. Fakes for the U1a contracts live in `test/fakes/`.
 3. **Video is a leaf.** No unit depends on U7. U6 shows the video toggle only when the video plug-in is in the build (reading R7) and bundles the video card slots, but it imports nothing from `src/plugins/video/` (D14). If U7 is dropped, the video-only criteria of core stories are recorded as not applicable (story map, "Rule for a dropped U7").
 4. **No cycles** at unit level. This follows from rule 1 and component-dependency rule 6.

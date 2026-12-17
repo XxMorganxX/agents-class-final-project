@@ -140,18 +140,18 @@ Phase 3: OPERATIONS
   - **Rationale:** The system is too large for one unit in a two-week build. Several parts can be built and tested on their own behind contracts (fake `TutorModel`, recorded hook fixtures). Teammates need parallel work and a build order. The team's Run Scope requires this stage.
   - **Depth:** Standard. Every core and video story must map to a unit (`unit-of-work-story-map.md`), and the video unit stays optional and separable.
 
-### 🟢 CONSTRUCTION PHASE (after the milestone; not started in this run)
-- [ ] Functional Design - **EXECUTE** (per unit, where the unit has business logic)
+### 🟢 CONSTRUCTION PHASE
+- [x] Functional Design - **EXECUTE** (COMPLETED 2026-12-16 for U1a, U1b, U2, U4, U3, U5 and U6; U7 dropped)
   - **Rationale:** There are new data models (component schemas, learning record) and rule-based logic: mastery labels (FR-6.2), grading and drill-down (FR-4), cap accounting (NFR-1), the before-and-after check (FR-5), cadence (FR-3.3). The PBT extension's PBT-01 (advisory) asks for testable properties at this stage. A unit with no business logic, such as pure wiring, may skip it. That choice is made per unit at the time.
-- [ ] NFR Requirements - **EXECUTE** (per unit, light)
+- [x] NFR Requirements - **EXECUTE** (COMPLETED 2026-12-16 for the same units, light)
   - **Rationale:** The stack is already chosen in `technical-environment.md`, but the NFRs still have to be assigned to units: cost caps, latency targets, the Electron security settings and the hook-server token. The PBT extension's PBT-09 (framework selection, **blocking** in Partial mode) applies at this stage, so skipping it would leave a blocking rule with no stage to satisfy it.
-- [ ] NFR Design - **EXECUTE** (per unit that carries NFRs)
+- [x] NFR Design - **EXECUTE** (COMPLETED 2026-12-16 for the same units)
   - **Rationale:** Several NFR patterns have to be placed in the design: retry and recovery for model calls (NFR-3.1), keeping the teaching loop alive when the Builder or video runner fails (NFR-3.2), one schema-validation boundary (NFR-5.6), path and secret filtering in the read tools (NFR-5.4), the CSP and sandbox (NFR-5.1), and logging that switches with the debug setting (NFR-4).
-- [ ] Infrastructure Design - **SKIP**
+- [-] Infrastructure Design - **SKIP**
   - **Rationale:** Pi runs only on the student's laptop, with no hosted backend, no cloud resources and no infrastructure as code (NFR-6.2, tech-env §3). The local items (Electron Forge setup, hook entries in user settings, the `.env` file) are covered by Application Design, Code Generation and Build and Test.
-- [ ] Code Generation - **EXECUTE** (ALWAYS)
+- [x] Code Generation - **EXECUTE** (COMPLETED 2026-12-16 for every unit except U7, dropped)
   - **Rationale:** Plan and write each unit's code and tests. PBT-02, PBT-03, PBT-07 and PBT-08 (blocking) apply to the tests written here.
-- [ ] Build and Test - **EXECUTE** (ALWAYS)
+- [x] Build and Test - **EXECUTE** (COMPLETED 2026-12-16)
   - **Rationale:** Build instructions, Vitest and fast-check suites, the Playwright Electron end-to-end test, and checks for AC-3 to AC-6.
 
 ### 🟡 OPERATIONS PHASE

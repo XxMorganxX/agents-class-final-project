@@ -1,17 +1,11 @@
 # Performance Test Instructions
 
-## Applicable requirement
+| Target | How it is checked | Result |
+|---|---|---|
+| With the app closed, a hook ends within 200 ms and prints nothing (US-07) | `npm test -- src/main/hook-installer/pi-hook.test.ts` | Pass |
+| On a busy laptop, events still arrive: none lost up to two busy processes per core (U2-N3) | Load test by hand. Method and numbers: `construction/plans/u2-load-test-findings.md` | Met on Linux. Not run on a Mac with the finished scripts |
+| A card appears within 15 seconds, or 60 when Claude checks it first (NFR-2) | Needs a live session | **Not measured** |
 
-US-07 requires the Claude Code hook to exit successfully without output within 200 ms, including when its local server is unavailable or accepts a connection but does not respond. The hook's configured deadline and checked script copies are 75 ms to leave room for process startup while preserving that end-to-end limit.
+At four busy processes per core, 79 to 84 of 100 hook runs took longer than 200 ms. Starting Node alone takes much of that time.
 
-## Run the existing timing checks
-
-```bash
-npm test -- src/main/hook-installer/pi-hook.test.ts
-```
-
-The test measures the real Node child-process invocation and asserts the fastest of three runs is below 200 ms for each no-runtime, unreachable-server, and silent-server case. It also checks successful event delivery and quiet exit behavior.
-
-## Limits
-
-The repository has no load/stress test harness or throughput target for this local hook. No synthetic load test was run; the passing US-07 timing test is the applicable performance check for this task. A lower timeout can drop hook events if Pi's local server does not acknowledge them promptly; successful handoff is covered by the existing focused test.
+There is one user on one laptop, so there is no throughput target or load tool.

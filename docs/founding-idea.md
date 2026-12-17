@@ -1,6 +1,6 @@
 # Anti-Vibe Coding: An Interactive Learning Sidecar for AI Coding Agents
 
-**Status:** Product concept / initial architecture
+**Status:** The vision the team started from. The first version was built for the course in December 2026 and is called **Vibe Killer**. This document keeps its working name, Pi. Where §10 and the product differ, see "What was built" at the end of §10.
 
 ## 1. Vision
 
@@ -459,6 +459,22 @@ These ideas fit the product but are left out of the MVP.
 - A pull-request review mode that quizzes a reviewer on a teammate's changes before approval.
 - Voice-based teach-back exercises.
 - Intervention policies tuned from measured outcomes, deciding when and how to teach for the most learning per dollar.
+
+### What was built (2026-12-16)
+
+The core of the MVP was built: explanations, multiple-choice and timed questions, explain-it-back answers, drill-down, a record for one session, spending limits, and a window that follows Claude Code. These parts differ from the scope above:
+
+| In the scope above | What was built |
+|---|---|
+| Generated explanation videos | Not built. They missed the cutoff of December 10 |
+| Pseudocode and system design exercises | System design diagrams to look at. The student can't draw or submit a design |
+| Pi asks Claude for explanations and for concepts worth teaching | Pi asks Claude only to check its answer keys |
+| Before-and-after checks, listed under v2 | Built, as the core of the product |
+| Only inexpensive Claude models | Claude Haiku 5.5, or OpenAI's `gpt-6-luna` |
+| — | `/pi:start`, a Claude Code plugin that opens the window beside a session |
+| — | A demo mode with a scripted model, which needs no key |
+
+It has not yet been shown that students learn from it, or that a real model's questions are good enough. The automated tests use a scripted model.
 
 ## 11. Success Metrics
 

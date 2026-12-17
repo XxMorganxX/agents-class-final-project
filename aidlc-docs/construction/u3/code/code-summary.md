@@ -29,5 +29,5 @@ BUD-8 (U1b), and C10 and C12 in `components.md` and `component-methods.md`. Requ
 
 ## Still open
 
-- **Live checks (Step 7).** They run after U6, with the final prompts.
+- **Live checks (Step 7).** Grading on a real Claude login passed 3 of 3 on 2026-12-16, with the final prompts, and left no session file. Writing cards with a real model was not tried: there is no API key.
 - **AC-4** (a person reviews 20 real questions) and the other [review] criteria are not done.

@@ -49,8 +49,12 @@ The team changed these points during Requirements Analysis. The founding idea do
 | NFR-5.3 (this document): one runtime file in Pi's app-data folder | The same, plus an owner-only copy in `~/.pi-sidecar/` for the plugin | U2 Functional Design, 2026-12-16 |
 | "Pi" (this document): the app's name | The app is called Vibe Killer. This document and the design documents keep "Pi" as its working name, and so do `/pi:start`, the plugin, `Pi.app` and the code | Alex, 2026-12-16, to match the recorded video |
 | NFR-4.2 (this document): no rule for how long debug content is kept | Deleted at the next launch | U1b Question 5, 2026-12-16 |
+| AC-2 and Q35 (this document): no replay mode | The app has a demo mode, `PI_FAKE_MODEL=1`, with a scripted model and Claude Code. It needs no key. The recorded demo uses it, so AC-2 is not met | Built 2026-11-30; recorded at Build and Test, 2026-12-16 |
+| NFR-6.1 (this document): macOS only | Real use is still for macOS. Demo mode and the tests also run on Linux | Build and Test, 2026-12-16 |
+| §3 of tech-env: runs from source, no installer | `npm run install:mac` installs a Mac app. Running from source still works | Built 2026-11-30 |
+| NFR-8.1 (this document): one end-to-end test | Four, all in demo mode | Build and Test, 2026-12-16 |
 
-The README's scope section was updated on 2026-11-23 to match these changes. `founding-idea.md` is unchanged.
+The README and `founding-idea.md` were updated on 2026-12-16 to match what was built. Which criteria were met is in `construction/build-and-test/build-and-test-summary.md`.
 
 ## 4. Users
 
@@ -124,7 +128,7 @@ The README's scope section was updated on 2026-11-23 to match these changes. `fo
 | Quick-time event | Yes, picks one option before a countdown ends | Multiple choice with a time limit. Timing out counts as skipped |
 | System design graph | No | Mermaid text drawn by the window. Display only |
 | Data graphic | No | A small chart format (bar, line or table) with data written inline. It cannot load anything from the network or run code |
-| Video | No | Plays a generated MP4 (FR-7). Shown only when videos are enabled |
+| Video (not built) | No | Plays a generated MP4 (FR-7). Shown only when videos are enabled |
 | Prediction | Yes, picks an option or writes a short prediction; later the actual result is added | Holds both halves of the before-and-after check (FR-5): the prediction, then the actual result, shown side by side |
 | Session summary | No | Shown at session end (FR-6.3) |
 
@@ -196,7 +200,7 @@ The README's scope section was updated on 2026-11-23 to match these changes. `fo
 
 ### FR-8 First-run setup (gap 3)
 
-- **FR-8.1** The Anthropic API key is read from a gitignored `.env` file, and a committed `.env.example` lists the variable with no value (tech-env §7). If the key is missing, Pi says so and explains how to add it.
+- **FR-8.1** The API key (Anthropic, or OpenAI) is read from a gitignored `.env` file, and a committed `.env.example` lists the variables with no value (tech-env §7). The installed Mac app reads its `.env` from its app-data folder. If the key is missing, Pi says so and explains how to add it.
 - **FR-8.2** On first launch, a setup screen walks through these steps and shows pass or fail for each:
   1. Choose the repo (FR-1.3).
   2. Install the hooks (FR-1.7). This passes by itself when the student opened Pi with `/pi:start`.
@@ -210,7 +214,7 @@ The README's scope section was updated on 2026-11-23 to match these changes. `fo
 ## 6. Non-functional requirements
 
 ### NFR-1 Cost
-- **NFR-1.1** Haiku spending is capped at $0.25 per session, about 25 to 50 exercises. Pi stops intervening when it reaches the cap. Calls already running are charged at their true cost, so the total can end slightly above the cap (U1b Question 2, 2026-12-16). (Q24)
+- **NFR-1.1** Haiku spending is capped at $0.25 per session, about 25 to 50 exercises. Pi stops intervening when it reaches the cap. Calls already running are charged at their true cost, so the total can end slightly above the cap (U1b Question 2, 2026-12-16). A call stopped partway is charged at least its estimate, and a retried call is charged for every try (U3, 2026-12-16). (Q24)
 - **NFR-1.2** At most 15 Builder calls per session. In the MVP these are used for answer-key checks. (Q25)
 - **NFR-1.3** At most 3 videos per session (FR-7.5). Video work uses the student's Claude plan, not Pi's API key.
 - **NFR-1.4** All caps live in one config file.
@@ -226,7 +230,7 @@ The README's scope section was updated on 2026-11-23 to match these changes. `fo
 
 ### NFR-4 Privacy and logging (Q28)
 - **NFR-4.1** Pi always logs metadata: event types, timings, token counts and errors.
-- **NFR-4.2** Full prompts, model outputs and student answers are logged only when a debug setting is on. Pi deletes that debug file at its next launch (U1b Question 5, 2026-12-16).
+- **NFR-4.2** Full prompts, model outputs and student answers are logged only when a debug setting is on. Pi deletes that debug file at its next launch (U1b Question 5, 2026-12-16). Grading through the student's own Claude login leaves no session in their Claude Code history (U3 Question 1, 2026-12-16).
 - **NFR-4.3** Logs and learning data are stored in Pi's own app-data folder, never in the student's repo. Pi sends a model only the code snippets and answers it needs.
 
 ### NFR-5 Security (Q30: Security extension off; tech-env §7 controls kept as requirements)
@@ -257,7 +261,7 @@ The README's scope section was updated on 2026-11-23 to match these changes. `fo
 - **NFR-8.1** Tests:
   - Vitest for unit and integration tests
   - Testing Library for component renderers
-  - one Playwright Electron end-to-end test of the demo flow
+  - Playwright Electron end-to-end tests of the demo flow
 - **NFR-8.2** Unit tests never call a real model. They use a fake `TutorModel` and recorded hook fixtures. An opt-in live suite checks Haiku's output against the schemas.
 - **NFR-8.3** Property-based testing uses fast-check in partial mode. Rules PBT-02, PBT-03, PBT-07, PBT-08 and PBT-09 are blocking, and the rest are advisory. Targets:
   - schema round-trips
@@ -270,11 +274,12 @@ The README's scope section was updated on 2026-11-23 to match these changes. `fo
 ## 7. Demo and acceptance criteria
 
 - **AC-1 Demo app:** a real-time WebSocket chat server in TypeScript, built live with Claude Code. (Q32)
-- **AC-2 Live demo only:** a teammate uses Claude Code in real time, and the video shows Pi's real responses. No replay mode is built. (Q35)
+- **AC-2 Live demo only:** a teammate uses Claude Code in real time, and the video shows Pi's real responses. (Q35)
+  *Note (2026-12-16):* a scripted demo mode was built as well, and the recorded demo uses it. Not met unless a live session is recorded.
 - **AC-3 End to end:** in one session on the demo app, every MVP component type that responds to the student appears at least once. The before-and-after check runs end to end, nothing crashes, and the automated tests pass. (Q34)
 - **AC-4 Answer-key quality:** teammates hand-review 20 exercises generated from recorded hook fixtures. At least 90% have a correct answer key for the actual code. (Q34)
 - **AC-5 Works without videos:** a clean machine without the video runner runs the full demo flow, and turning videos on shows what is missing.
-  *Note (2026-11-25, Units Generation Clarification Question 6):* the first half (the full demo flow runs on a clean machine without the video runner) is always required. The second half ("turning videos on shows what is missing") applies only if the optional video unit (U7) is built. If U7 is dropped at the 2026-12-10 cutoff, Pi has no video setting, so the second half is recorded as not applicable in `audit.md`.
+  *Note (2026-11-25, Units Generation Clarification Question 6):* the first half (the full demo flow runs on a clean machine without the video runner) is always required. The second half ("turning videos on shows what is missing") applies only if the optional video unit (U7) is built. If U7 is dropped at the 2026-12-10 cutoff, Pi has no video setting, so the second half is recorded as not applicable in `audit.md`. U7 was dropped on 2026-12-16, so it doesn't apply.
 - **AC-6 Clean install:** following the README on a fresh clone, a teammate gets through the setup screen (FR-8), and removing Pi's hooks leaves `~/.claude/settings.json` exactly as it was before installing.
 
 ## 8. Out of scope
@@ -289,7 +294,6 @@ The README's scope section was updated on 2026-11-23 to match these changes. `fo
   - OS notifications
   - "ask me later" or snooze
   - Builder rechecks of disputed grades
-  - a demo replay mode
   - languages other than JS/TS
 - **Still v2 or later (founding idea §10):**
   - difficulty scaling

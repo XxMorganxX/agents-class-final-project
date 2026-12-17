@@ -2,6 +2,8 @@
 
 This document gives AI-DLC the technical constraints for building Pi, the learning sidecar described in [`founding-idea.md`](founding-idea.md). It covers the MVP in §10 of that document.
 
+> **Updated 2026-12-16 to match what was built.** The app is called Vibe Killer, and Pi is its working name. The code in §8 is from planning and shows the intended style. The real files are in `src/`.
+
 ## 1. System at a glance
 
 Pi is one Electron desktop app running beside Claude Code on the same laptop:
@@ -11,66 +13,67 @@ Pi is one Electron desktop app running beside Claude Code on the same laptop:
 |   Claude Code    | ----------------------> |  Pi app: Electron main        |
 |  (the Builder)   |                         |  - hook server 127.0.0.1:4780 |
 |  student's repo  | <---------------------- |  - pi agent harness (SDK)     |
-+------------------+  read-only `claude -p`  |  - video job queue            |
++------------------+  read-only `claude -p`  |                               |
                          questions           +-------------------------------+
-                                                   |                 |
-                                    IPC via preload|                 | subprocess
-                                                   v                 v
-                                 +-------------------------+  +------------------+
-                                 | Pi app: renderer        |  | make-video       |
-                                 | chat window (React)     |  | (Project-Feynman)|
-                                 +-------------------------+  +------------------+
+                                                   |
+                                    IPC via preload|
+                                                   v
+                                 +-------------------------+
+                                 | Pi app: renderer        |
+                                 | card window (React)     |
+                                 +-------------------------+
 ```
 
 - **Claude Code → Pi.** Claude Code [hooks](https://docs.claude.com/en/docs/claude-code/hooks) post a JSON event to Pi's local server after each file edit, when a turn ends, and when the student sends a prompt.
 - **Pi → Claude Code.** Pi asks the Builder questions through a separate, read-only headless call (`claude -p`) in the student's repo. It never types into the student's live session.
-- **Pi → student.** The Electron main process runs the pi harness and sends UI cards to the chat window over Electron IPC: explanations, quizzes, quick-time events, pseudocode exercises and videos. The student's answers come back the same way.
-- **Pi → video engine.** Pi starts Project-Feynman's `make-video` CLI as a background subprocess and shows the MP4 when the render finishes.
+- **Pi → student.** The Electron main process runs the pi harness and sends UI cards to the chat window over Electron IPC: explanations, questions, diagrams, predictions and a summary. The student's answers come back the same way.
+- **Pi → video engine.** Planned, not built (§4).
 
 ## 2. Language, runtime, package manager and frameworks
 
 | Area | Choice | Why |
 |---|---|---|
 | Language | TypeScript 5.x, `strict: true` | Pi's agent harness is a TypeScript SDK. |
-| Runtime | Node.js 24 LTS (at least 22.19, which the pi SDK requires) | Required by the pi SDK. |
+| Runtime | Node.js 24.15 or later (or 22.22.2+) | Required by the pi SDK and the build tools. |
 | Package manager | npm with a committed `package-lock.json`. Run `npm ci --ignore-scripts`. | Matches how the pi harness is pinned elsewhere. Lifecycle scripts stay off. |
 | Agent harness | [`@earendil-works/pi-coding-agent`](https://www.npmjs.com/package/@earendil-works/pi-coding-agent) 1.4.0 (pinned) SDK | Gives Pi its agent loop, sessions, model runtime and custom tools (`pi.registerTool`). |
 | Model (Pi) | Claude Haiku 5.5 (`claude-haiku-5-5`) through pi's `anthropic` provider | Cheap and fast enough for question generation and grading. Swappable through pi's model runtime. OpenAI `gpt-6-luna` is a supported alternative, chosen with `PI_MODEL_PROVIDER` in `.env`. |
 | Model (escalation) | Claude Code headless (`claude -p`), using the model on the student's Claude Code login | Hard reasoning goes to the Builder, as the founding idea requires (§5, §8). |
-| Desktop app | Electron (latest stable at project start, pinned exactly) with Electron Forge and its Vite plugin | Gives a dedicated chat window built for learning, with native video playback. Forge is Electron's official build tool. |
+| Desktop app | Electron 45.3.2 (pinned) with Electron Forge 8 and its Vite plugin | Gives a dedicated chat window built for learning, with native video playback. Forge is Electron's official build tool. |
 | Hook server | Fastify 5, inside the Electron main process | Claude Code hooks need an HTTP endpoint. Fastify gives typed routes with schema validation. |
 | Schemas | TypeBox (the version the pi SDK uses) | One schema library for tool parameters, HTTP bodies and model JSON output. |
 | Chat window UI | React 19 in the Electron renderer, bundled by Vite | Each interaction type is a React card in the chat stream. |
-| Video engine | Project-Feynman `make-video` (Python 3.14, uv, ManimGX). It runs as an external CLI and is not a dependency. | We already have it. See §4. |
+| Diagrams | Mermaid 12.3.0, drawn in the window | The agent writes a diagram as text. |
+| Property tests | fast-check 4.10.2 with Vitest | Chosen in U1a. |
+| Video engine (not built) | Project-Feynman `make-video` (Python 3.14, uv, ManimGX). It runs as an external CLI and is not a dependency. | We already have it. See §4. |
 
-**Project layout.** Organized by feature:
+**Project layout.** Organized by feature, as built:
 
 ```
-pi-sidecar/
+agents-class-final-project/
   src/
-    config.ts             every tunable value and every prompt (single source of truth)
-    main/                 Electron main process: window, app lifecycle, IPC handlers
+    shared/               config.ts (every prompt and limit) and the shared schemas
+    main/                 Electron main process, one folder per part: hook-server, builder-events,
+                          tutor, builder-bridge, session, learning-record, budget, setup, ...
     preload/              contextBridge API: the only bridge between main and the window
-    server/               Fastify hook endpoint (runs in the main process)
-    builder-events/       parse and filter Claude Code hook payloads
-    tutor/                pi agent session, custom tools, intervention decisions
-    exercises/            one folder per interaction type: generate + grade
-    builder-bridge/       read-only `claude -p` calls to the Builder
-    video/                make-video subprocess wrapper and job queue
-    learning-state/       session-scoped concept records
-  renderer/               React chat window (one card component per interaction type)
-  test/                   Vitest suites, fixtures of recorded hook payloads
-.claude/settings.json     hook entries that post to Pi (installed into the student's repo)
+    renderer/             React window: setup, the card deck, settings
+    components/           one folder per card type: schema, card, grading
+  plugin/                 the Claude Code plugin behind /pi:start
+  resources/              the hook script and the demo project
+  scripts/                the Mac installer
+  test/                   fakes, recorded hook events, end-to-end and live tests
+                          (unit tests sit beside the code)
 ```
 
 ## 3. Deployment model
 
 Pi runs **locally only**. Nothing is hosted.
 
-- `npm start` (Electron Forge) opens the Pi window and starts the hook server on `127.0.0.1:4780`. The student keeps the window beside the terminal running Claude Code. We don't package an installer; the demo runs from source.
-- Hosted calls are the Anthropic Messages API (Pi's Haiku calls) and the student's own Claude Code login (Builder questions and video agents).
-- **Cloud provider:** none for hosting. Anthropic is the only hosted LLM provider.
-- A demo laptop needs Node, Claude Code logged in, an `ANTHROPIC_API_KEY`, and, for videos, the video engine prerequisites in §4.
+- On a Mac, `npm run install:mac` builds and installs `Pi.app`. `npm start` runs it from source for development. `npm run demo` opens it with a scripted model, also on Linux.
+- The app's hook server listens on `127.0.0.1:4780`. The student keeps the window beside the terminal running Claude Code.
+- Hosted calls are the Anthropic or OpenAI API (Pi's own calls) and the student's own Claude Code login (Builder questions, and grading if `PI_JSON_VIA_CLAUDE_CLI=1` is set).
+- **Cloud provider:** none for hosting. Anthropic is the default hosted LLM provider, and OpenAI the alternative.
+- Real use needs a Mac with Node, Claude Code logged in, and an `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`. Demo mode needs only Node.
 
 ## 4. Video engine integration
 
@@ -96,10 +99,10 @@ uv run make-video "<concept title>" --quality fastest --length 45 \
 ## 5. Test framework
 
 - **Vitest** for unit and integration tests, and **Testing Library** for React cards.
-- **Playwright** (its Electron support, `_electron.launch`) for one end-to-end test of the demo flow: a recorded hook event leads to a quiz card in the window, an answer and feedback.
+- **Playwright** (its Electron support, `_electron.launch`) for four end-to-end tests in demo mode: the demo flow, every card type, long content and the locked-down window.
 - **LLM calls are never made in unit tests.** Model access goes through a `TutorModel` interface. Tests use a fake that returns fixed JSON. A separate, opt-in `npm run test:live` suite calls Haiku to check prompt output against schemas.
 - **Fixtures:** recorded Claude Code hook payloads in `test/fixtures/hooks/`.
-- Run everything with `npm test`. `npm run typecheck` runs `tsc --noEmit`.
+- Run everything with `npm test`. `npm run typecheck` runs `tsc --noEmit`. GitHub runs typecheck, lint and `npm test` on a Mac for every push.
 
 ## 6. Prohibited libraries
 
@@ -120,21 +123,21 @@ uv run make-video "<concept title>" --quality fastest --length 45 \
 
 ## 7. Security basics
 
-- **Secrets:** `ANTHROPIC_API_KEY` and `VIDEO_ENGINE_DIR` live in `.env`, which is gitignored. A committed `.env.example` lists them without values. Keys stay in the Electron main process and never reach the window.
+- **Secrets:** `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` lives in `.env`, which is gitignored. The installed app keeps its `.env` in its app-data folder. A committed `.env.example` lists them without values. Keys stay in the Electron main process and never reach the window.
 - **Electron hardening:**
   - The window runs with `contextIsolation: true`, `sandbox: true` and `nodeIntegration: false`.
   - The preload script exposes a small typed API (send answer, receive card) and nothing else.
   - The window loads only the app's own bundle, with a strict Content Security Policy.
   - Navigation and new windows are blocked. External links open in the system browser.
-- **Local only:** the server binds to `127.0.0.1`, never `0.0.0.0`. The hook endpoint checks a random per-session token that Pi writes into the hook command at startup, so other local pages can't post fake events.
+- **Local only:** the server binds to `127.0.0.1`, never `0.0.0.0`. The hook endpoint checks a random token that Pi makes at every launch, so other local pages can't post fake events. Pi writes it to a file only the student's account can read, and the hook script reads it there.
 - **Pi never writes to the student's repo:**
   - Pi's agent session gets only the `read`, `grep`, `find` and `ls` tools.
   - A `tool_call` extension handler blocks any path outside the repo and any secret file (`.env*`, `*.pem`, `id_*`, `.git/`).
 - **Builder questions are read-only:** `claude -p` runs with `--allowedTools Read,Grep,Glob` and `--permission-mode dontAsk`.
 - **Input validation:** every hook payload, IPC message and model JSON output is checked against a TypeBox schema. Bad input is logged and dropped.
-- **Subprocesses:** `make-video` and `claude` are started with argument arrays, never a shell string. Concept titles are passed as one argument.
-- **Student data:** answers and learning state stay on the laptop in `.pi-sidecar/` (gitignored). Only the code snippets and answers needed for grading are sent to the model.
-- **Cost guard:** `config.ts` sets per-session caps on Haiku tokens, Builder calls and videos. Pi stops intervening when a cap is reached. Video is off unless the student turns it on, and its subprocess never receives the API key, so it can only use the student's own Claude login.
+- **Subprocesses:** `claude` is started with an argument array, never a shell string.
+- **Student data:** answers and learning state stay in memory for one session. Logs are in Pi's own app-data folder, and hold answers only if debug logging is on. Only the code snippets and answers needed for grading are sent to the model.
+- **Cost guard:** `config.ts` caps each session at $0.25 of model calls and 15 Builder calls. Pi stops teaching when the spending cap is reached.
 
 ## 8. Examples
 
@@ -177,7 +180,7 @@ export function registerBuilderEventsRoute(app: FastifyInstance, sessionToken: s
 }
 ```
 
-The matching hook entry in the student's `.claude/settings.json`:
+The planned hook entry. As built, the entries come from the `/pi:start` plugin or go in the student's user-level `~/.claude/settings.json`, and they run a small Node script, `pi-hook.mjs`, instead of `curl`:
 
 ```json
 {
@@ -298,7 +301,7 @@ export default function registerAskBuilder(pi: ExtensionAPI) {
 
 ## 9. Open technical questions
 
-These follow from the open questions in §13 of the founding idea:
+These follow from the open questions in §13 of the founding idea. The first release settled them this way: it never blocks Claude Code, the student places the window where they like and a new card only shows a badge, and videos weren't built. The original questions:
 
 - **Blocking the Builder.** A `UserPromptSubmit` or `PreToolUse` hook can likely hold Claude Code until the student finishes a Pi exercise, by blocking until Pi's endpoint answers. We still need to confirm the hook timeout behavior, and decide when blocking is worth it.
 - **Window placement.** Where the Pi window sits next to the terminal, and how it gets the student's attention without breaking their flow. Options include a side-docked window, always-on-top, or a system notification.

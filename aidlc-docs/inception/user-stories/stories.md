@@ -79,7 +79,7 @@ Unless a criterion names another sample, the sample is 10 outputs from recorded 
 **Size:** S · **Personas:** P3 (main), P1, P2 · **Covers:** FR-8.1, NFR-5.8, NFR-6.1
 
 **Acceptance criteria**
-- [test] The repo has a committed `.env.example` that lists `ANTHROPIC_API_KEY` with no value. `.env` is in `.gitignore`.
+- [test] The repo has a committed `.env.example` that lists `ANTHROPIC_API_KEY` and `OPENAI_API_KEY` with no value. One of them is enough. `.env` is in `.gitignore`.
 - [test] The key is read in the main process only. It never appears in a renderer message, the preload API or the window.
 - ⚠ [test] **Given** no `.env` or an empty key, **when** Pi launches, **then** it shows a message naming the missing variable and how to add it, and it doesn't start teaching.
 
@@ -197,7 +197,7 @@ Unless a criterion names another sample, the sample is 10 outputs from recorded 
 **Size:** M · **Personas:** Pi (agent) · **Covers:** FR-0.1, FR-0.2, FR-0.4, FR-3.1
 
 **Acceptance criteria**
-- [test] Pi's agent runs on the pi agent harness with Haiku 5.5, through the `TutorModel` contract.
+- [test] Pi's agent runs on the pi agent harness with Haiku 5.5, or OpenAI's `gpt-6-luna` if chosen in `.env`, through the `TutorModel` contract.
 - [test] Triggers are: a hook event, a student response, or **End session**.
 - [test] Haiku tags each change only with concepts from the fixed list (about 20) in the config module. A tag that isn't on the list is dropped.
 - [test] **Given** no concept on the list applies, **when** the run finishes, **then** Pi shows nothing and logs why.
@@ -380,7 +380,7 @@ Unless a criterion names another sample, the sample is 10 outputs from recorded 
   - [test] Haiku: $0.25 per session.
   - [test] Builder calls: 15 per session.
   - [test] Videos: 3 per session.
-- [test] Cap accounting records the true cost of every call and never counts one call twice. Once a cap is met or passed, no further call starts, so spending can pass a cap only by what calls already running cost above their estimates. This is a property-based test. (Reworded 2026-12-16, U1b Question 2)
+- [test] Cap accounting records the true cost of every call and never counts one call twice. Once a cap is met or passed, no further call starts, so spending can pass a cap only by what calls already running cost above their estimates. A call stopped partway is charged at least its estimate, and a retried call for every try. This is a property-based test. (Reworded 2026-12-16, U1b Question 2 and U3)
 - ⚠ [test] **Given** the Haiku cap is reached, **when** the next trigger arrives, **then** Pi stops intervening and shows a notice once. **End session** and the summary still work, using no more Haiku.
 - [test] Video work uses the student's Claude plan, not Pi's API key.
 
@@ -444,6 +444,8 @@ Unless a criterion names another sample, the sample is 10 outputs from recorded 
 **Acceptance criteria**
 - [test] Every agent run logs its trigger, tool calls, the component shown or the reason none was shown, timings and tokens.
 - [test] Full prompts, model outputs and student answers are logged only when the debug setting is on. Pi deletes them at its next launch, and the setting says so. (Added 2026-12-16, U1b Question 5)
+- [test] The metadata log never holds text the model or the window made up: an unknown card type, tool or message is logged as "unknown". (Added 2026-12-16, U3 and U6)
+- [test] Grading through the student's Claude login leaves no session in their Claude Code history. (Added 2026-12-16, U3 Question 1)
 - [test] Every launch is marked in the metadata log with Pi's version, the model provider and whether it is demo mode. (Added 2026-12-16, U1b Question 7)
 - [test] Logs are written to Pi's own app-data folder, never to the student's repo.
 - ⚠ [test] **Given** the log can't be written, **when** a run ends, **then** teaching continues, and the failure is reported once in the window.

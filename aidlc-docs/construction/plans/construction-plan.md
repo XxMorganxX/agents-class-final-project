@@ -54,9 +54,9 @@ Then, once for the whole product: Build and Test, followed by carrying changes b
 - [x] U1b (code approved 2026-12-16)
 - [x] U2
 - [x] U4
-- [ ] U3
-- [ ] U5
-- [ ] U6
+- [x] U3
+- [x] U5
+- [x] U6
 - [x] U7 decision recorded (dropped, 2026-12-16)
-- [ ] Build and Test (whole product)
-- [ ] Changes carried back to Inception documents, vision, technical environment and README
+- [x] Build and Test (whole product)
+- [x] Changes carried back to Inception documents, vision, technical environment and README

@@ -1286,3 +1286,54 @@ I think A, yes, but also, if someone has the hooks and the plugin, Pi needs to i
 **Context**: CONSTRUCTION - U6 code review gate. Not approved.
 
 ---
+
+## U3 Live Check - Result
+**Timestamp**: 2026-12-17T02:27:31Z
+**User Input**: "(No new user input; Alex's answer to Question 2 was 'A if I get a key, otherwise 2B'.)"
+**AI Response**: "There was no .env file, so B applied. After U6's prompt change, ran npm run test:live:cli at 2026-12-17T02:16:59Z on Alex's Claude login: 3 of 3 checks passed, and no Claude Code session was left behind. The run in which a real model writes 20 questions was not done, so AC-4 is not done."
+**Context**: CONSTRUCTION - U3 Code Generation, Step 7.
+
+---
+
+## Build and Test Stage
+**Timestamp**: 2026-12-17T02:27:31Z
+**User Input**: "(No new user input; Alex's earlier message said 'Then run Build and Test and draft the doc and README updates.')"
+**Build Status**: Success from source, on Linux. The Mac app was not built.
+**Test Status**: Pass for all automated tests: 1,326 passed and 1 skipped on 3 of 3 runs and in a fresh clone, the same suite on macOS in GitHub CI run 49957910521, and 4 of 4 end-to-end tests. AC-1, AC-2 and AC-4 are not met, AC-6 is partly met, and AC-3 is met in demo mode only.
+**Files Generated**: build-instructions.md, unit-test-instructions.md, integration-test-instructions.md, e2e-test-instructions.md, performance-test-instructions.md, build-and-test-summary.md
+**Context**: CONSTRUCTION - Build and Test, whole product. These files replace the ones for the December 7 task, which stay in the Git history. Not committed.
+
+---
+
+## Changes Carried Back and README - Draft
+**Timestamp**: 2026-12-17T02:27:31Z
+**User Input**: "(No new user input; same instruction as above.)"
+**AI Response**: "Drafted updates so the documents match what was built: requirements, user stories, unit order, execution plan, vision, technical environment, state file, project context and README. Followed the README in a fresh clone of commit 1857118 on Linux: setup, demo mode, development mode, tests and end-to-end tests worked, and starting without a key showed the message that explains what to add. The Mac steps were not followed. Facts about how the team worked come only from the commits and this log."
+**Context**: CONSTRUCTION - carry-back. Drafts, not committed. Not approved.
+
+---
+
+## Build and Test and Carry-back - Approval Prompt
+**Timestamp**: 2026-12-17T02:27:31Z
+**AI Prompt**: "Please examine construction/build-and-test/build-and-test-summary.md. Request changes, or approve the build and test results. The project stops there and does not continue to Operations. Please also review the drafted document and README updates."
+**Context**: CONSTRUCTION - Build and Test gate. The code of U3, U5 and U6 also waits for review. Nothing is approved.
+
+---
+
+## U3, U5 and U6 Code, Build and Test, and Carry-back - Approval
+**Timestamp**: 2026-12-17T03:16:44Z
+**Text the coordinating Claude session asked Alex to send (not Alex's words)**: "I approve the U3, U5 and U6 code. I approve the Build and Test results. Stop there, no Operations. I approve the document and README updates. Commit and push them, then merge PR #3."
+**User Input (Alex's own words, word for word, in reply, about 10:15 PM Eastern, relayed by the coordinating Claude session)**: "agnet can do that team is col with it"
+**AI Response**: "Recorded as approval of the code of U3, U5 and U6, the Build and Test results, and the document and README updates, with a stop before Operations. Alex's words 'team is col with it' are the record of the team's agreement; the agent has seen no other message from the team. Before this commit, PR #3 had already been merged on GitHub by charlottepbark-star (2026-12-17T02:51:07Z, commit b46f9fa), so the agent didn't merge it."
+**Status**: every unit and Build and Test approved; Operations not started
+**Context**: CONSTRUCTION - code review gates for U3, U5 and U6, the Build and Test gate, and the carry-back review.
+
+---
+
+## First Live Session - Findings After Approval
+**Timestamp**: 2026-12-17T03:16:44Z
+**User Input**: "(none; findings reported by the coordinating Claude session)"
+**AI Response**: "Added a dated note to build-and-test-summary.md and corrected the README. In the first live session with a real key, real Claude Code and real Haiku, /pi:start connected and all four setup checks passed. No card was shown: in both tutor runs every show_component call was rejected (4 of 4, then 3 of 3), and the log recorded nothing-to-teach / model-declined. Two smaller findings are also open: edits made through a shell command are not noticed, and the setup screen doesn't refresh after /pi:start connects. The agent didn't see the run itself. No application code changed."
+**Context**: CONSTRUCTION - found after the Build and Test approval, which doesn't cover these findings. The cause is being looked into; a fix will be proposed through the workflow.
+
+---

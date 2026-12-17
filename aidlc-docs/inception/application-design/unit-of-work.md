@@ -12,15 +12,15 @@ Pi is one Electron app on the student's laptop, so every unit is a **module** in
 |---|---|---|---|---|
 | 1 | **U1a** Project Skeleton and Contracts | The empty project, its tooling, all settings and prompts, the shapes of every message, and the interfaces and fakes that let later units be tested without a real model | 1 | 1 / 0 / 0 |
 | 2 | **U1b** Shared Core | The list of card types, the code that turns Claude Code hook events into triggers, the cost counter and the log | 3 | 2 / 0 / 1 |
-| 3 | **U4** Lesson Component Types | The eight kinds of card: what the agent fills in, how answers are graded, how each card looks | 7 | 4 / 3 / 0 |
-| 4 | **U3** Tutor Agent and Card Pipeline | The AI teacher: reads the code, decides what to teach, writes a card, checks tricky answer keys with Claude Code, drops anything broken or late | 6 | 2 / 4 / 0 |
-| 5 | **U5** Session and Learning Record | The conductor: when cards appear, answers, skips, disputes, drill-downs, what the student has learned, End session and the summary | 8 | 5 / 3 / 0 |
-| 6 | **U2** Builder Pairing and Setup | Connecting to Claude Code: hooks installed and removed with consent, events received safely, first-run checks | 6 | 4 / 2 / 0 |
+| 3 | **U2** Builder Pairing and Setup | Connecting to Claude Code: hooks installed and removed with consent, events received safely, first-run checks | 6 | 4 / 2 / 0 |
+| 4 | **U4** Lesson Component Types | The eight kinds of card: what the agent fills in, how answers are graded, how each card looks | 7 | 4 / 3 / 0 |
+| 5 | **U3** Tutor Agent and Card Pipeline | The AI teacher: reads the code, decides what to teach, writes a card, checks tricky answer keys with Claude Code, drops anything broken or late | 6 | 2 / 4 / 0 |
+| 6 | **U5** Session and Learning Record | The conductor: when cards appear, answers, skips, disputes, drill-downs, what the student has learned, End session and the summary | 8 | 5 / 3 / 0 |
 | 7 | **U6** Desktop Shell and UI | The locked-down window, the bridge into it, the setup screen, feed, status line and settings | 2 | 1 / 1 / 0 |
-| 8 | **U7** Video *(optional)* | Short concept videos through Project Feynman, only when the machine can make them | 3 | 1 / 1 / 1 |
+| 8 | **U7** Video *(optional, not built)* | Short concept videos through Project Feynman, only when the machine can make them | 3 | 1 / 1 / 1 |
 | | | **Total** | **36** (33 core, 3 video) | |
 
-**Build order:** U1a → U1b → U4 → U3 → U5 → U2 → U6 → U7. U7 is built only if every core unit is approved by **2026-12-10** (Q10). The unit names U1a and U1b keep the other unit numbers from the plan (team change 1).
+**Build order:** U1a → U1b → U2 → U4 → U3 → U5 → U6. U2 was moved up on 2026-12-16, because hook events lost on a busy laptop would have broken the demo. The order approved in Inception was U1a → U1b → U4 → U3 → U5 → U2 → U6 → U7. U7 was to be built only if every core unit was approved by **2026-12-10** (Q10). It wasn't, so U7 was dropped on 2026-12-16. The unit names U1a and U1b keep the other unit numbers from the plan (team change 1).
 
 ## Rules for every unit
 
