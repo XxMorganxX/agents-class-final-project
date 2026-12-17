@@ -232,6 +232,10 @@ export class PiTutorModel implements TutorModel {
       return err(classifyModelError(cause instanceof Error ? cause.message : String(cause)));
     }
 
+    // pi has no setting for this, so the limit goes into each request it sends.
+    const send = session.agent.streamFunction;
+    session.agent.streamFunction = (to, context, options) => send(to, context, { ...options, maxTokens: this.config.maxTokens.agentRun });
+
     const stop = () => {
       void session.abort().catch(() => undefined);
     };

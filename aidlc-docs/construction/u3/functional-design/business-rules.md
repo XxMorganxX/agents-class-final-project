@@ -8,7 +8,8 @@
 - **RUN-2** A run stops at 8 steps, at its time limit or at a spending cap. Nothing half-finished is shown, and the reason is logged.
 - **RUN-3** The first card on a new concept is a "before" prediction. After a miss, Pi explains first. (US-12)
 - **RUN-5 (new in Build and Test)** On one concept, each display-only card type (explanation, diagram, data graphic) is shown at most once until the student answers a question on that concept. Any answer resets this, right or wrong, from the moment it is given. A timeout or a skip doesn't. (Last two sentences changed 2026-12-17) After a miss the rule doesn't apply to the explanation that RUN-3 asks for. The agent is told what it has already shown.
-- **RUN-7 (new, 2026-12-17)** A run whose last reply was cut off at the token limit counts as failed, with the reason `bad-output`. It isn't logged as "nothing to teach". The model did answer, so the window doesn't say it is unavailable.
+- **RUN-6 (new, 2026-12-17)** Each reply in a run is limited to `maxTokens.agentRun` (2,000 tokens). The setting existed but was never sent.
+- **RUN-7 (new, 2026-12-17)** A run whose last reply was cut off at that limit counts as failed, with the reason `bad-output`. It isn't logged as "nothing to teach". The model did answer, so the window doesn't say it is unavailable.
 - **RUN-4** The agent's only tools are read, grep, find, ls, ask Claude Code, and show a card. (US-09)
 
 ## Cards

@@ -319,6 +319,15 @@ describe("PiTutorModel: a reply cut off at the limit (RUN-7)", () => {
   });
 });
 
+describe("PiTutorModel: output limit (RUN-6)", () => {
+  it("sends maxTokens.agentRun with each agent turn", async () => {
+    let seen: unknown = "none";
+    const { pi } = await fauxModel([(_c: unknown, options: unknown) => { seen = (options as { maxTokens?: number })?.maxTokens; return fauxAssistantMessage("Nothing."); }] as never);
+    await pi.runAgent(agentRequest([]), signal());
+    expect(seen).toBe(CONFIG.maxTokens.agentRun);
+  });
+});
+
 describe("PiTutorModel: an invalid component names its own mistake (REG-7)", () => {
   const codeRef = { filePath: "src/hub.js", startLine: 1, endLine: 2 };
   const mc = { question: "q", options: ["a", "b", "c", "d"], correctIndex: 1, explanation: "e", needsBuilderVerification: false, codeRef };
