@@ -1425,3 +1425,11 @@ I think A, yes, but also, if someone has the hooks and the plugin, Pi needs to i
 **Context**: CONSTRUCTION - changes found in Build and Test. These are AI checks. AC-4 stays not met until people mark the questions.
 
 ---
+
+## Final Video - YouTube Link Added to the README
+**Timestamp**: 2026-12-17T04:55:16Z
+**User Input**: "here: https://youtu.be/47MhlInPf8c submitted the github link lets giet this done by 12"
+**AI Response**: "Checked that the video opens without signing in. Pointed the README's video picture and link at YouTube, kept the release page as a backup, and replaced the thumbnail. The final video also has seven short on-screen notes in the presentation, added on December 16."
+**Context**: Documentation only. No code changed.
+
+---

@@ -12,9 +12,9 @@ Vibe Killer is the app built in the Anti-Vibe Coding project: a learning sidecar
 
 **Try it in two commands, with no key:** `npm run setup`, then `npm run demo`. See [Run it](#run-it).
 
-[![Watch the Vibe Killer video: presentation, then product demo at 6:46, 12 minutes](docs/images/video-thumbnail.png)](https://github.com/XxMorganxX/agents-class-final-project/releases/tag/final-video)
+[![Watch the Vibe Killer video: presentation, then product demo at 6:46, 12 minutes](docs/images/video-thumbnail.png)](https://youtu.be/47MhlInPf8c)
 
-**Final video:** [download it from the release page](https://github.com/XxMorganxX/agents-class-final-project/releases/tag/final-video). It downloads rather than plays in the browser (49 MB). The presentation runs from 0:00 to 6:46, then the demo to 12:06.
+**Final video:** [watch it on YouTube](https://youtu.be/47MhlInPf8c). The presentation runs from 0:00 to 6:46, then the demo to 12:06. Backup: [download the same video](https://github.com/XxMorganxX/agents-class-final-project/releases/tag/final-video) (49 MB).
 
 **Main documents:** [vision](docs/founding-idea.md) · [technical environment](docs/technical-environment.md) · [AI-DLC audit log](aidlc-docs/audit.md) · [AI-DLC state](aidlc-docs/aidlc-state.md) · [Build and Test summary](aidlc-docs/construction/build-and-test/build-and-test-summary.md)
 
