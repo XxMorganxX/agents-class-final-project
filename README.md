@@ -12,6 +12,10 @@ Vibe Killer is the app built in the Anti-Vibe Coding project: a learning sidecar
 
 **Try it in two commands, with no key:** `npm run setup`, then `npm run demo`. See [Run it](#run-it).
 
+**Final video:** [download it from the release page](https://github.com/XxMorganxX/agents-class-final-project/releases/tag/final-video). It downloads rather than plays in the browser (49 MB). The presentation runs from 0:00 to 6:46, then the demo to 12:06.
+
+**Main documents:** [vision](docs/founding-idea.md) · [technical environment](docs/technical-environment.md) · [AI-DLC audit log](aidlc-docs/audit.md) · [AI-DLC state](aidlc-docs/aidlc-state.md) · [Build and Test summary](aidlc-docs/construction/build-and-test/build-and-test-summary.md)
+
 ## Project overview
 
 ### The problem, and why an LLM
@@ -42,7 +46,7 @@ A fixed quiz can't do this, because the right question depends on the code Claud
 - OpenAI was added as a second choice of model.
 - `/pi:start` became the main way to connect.
 
-**Not proven yet:** all automated tests pass, but the first live runs, on December 16, found three bugs they had missed: every card the real model wrote was rejected, some predictions were graded backwards, and answering an open card after End session froze the window. All three are fixed. The demo in our final video shows one real session, from before the last fix, which hasn't been tried live. Claude operated the app in that session, not a student, and the end of the demo is scripted. No person has yet reviewed the questions the model writes. An AI check found 13 of 15 answer keys correct, below our 90% target. The [test summary](aidlc-docs/construction/build-and-test/build-and-test-summary.md) lists what was and wasn't checked.
+**Not proven yet:** all automated tests pass, but the first live runs, on December 16, found three bugs they had missed: every card the real model wrote was rejected, some predictions were graded backwards, and answering an open card after End session froze the window. All three are fixed. The last fix was tried once in the real app, with scripted clicks, and it worked. The demo in our final video shows one real session from before that fix. Claude operated the app in that session, not a student, and the end of the demo is scripted. No person has yet reviewed the questions the model writes. An AI check found 13 of 15 answer keys correct, below our 90% target. The [test summary](aidlc-docs/construction/build-and-test/build-and-test-summary.md) lists what was and wasn't checked.
 
 Left for later: student-drawn diagrams, difficulty that adapts, and memory across sessions. The [requirements](aidlc-docs/inception/requirements/requirements.md) (§3) list every change from our [founding idea](docs/founding-idea.md).
 

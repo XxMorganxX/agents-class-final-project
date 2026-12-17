@@ -31,7 +31,7 @@ The live runs used Alex's Linux laptop, a real key, real Claude Code and the rea
 
 - Fix (END-1): a card already on screen can still be answered and is graded. The summary is updated if that happens after it appears (LBL-2).
 - Fix (WIN-6): if the app ever refuses an answer, the card says so and offers **Next card**.
-- Automated tests cover both, and they failed on the old code. The fix hasn't been tried in a live session yet.
+- Automated tests cover both, and they failed on the old code. At about 10:58 PM Eastern the coordinating Claude session tried it once in the real app on Alex's Linux laptop, with real Claude Code, real Haiku and scripted clicks. With a prediction open, it ended the session, answered the card and typed a result. The card was graded "Not this time", correctly, and the next card opened.
 
 **Question generation (AC-4):** before the first fix, 50 runs made 0 questions. With it, 50 runs made 15, for $0.036. AC-4 asks for 20, and no person has marked these yet. They are in the [review sheet](./ac4-review-2026-12-16.md).
 

@@ -1399,3 +1399,11 @@ I think A, yes, but also, if someone has the hooks and the plugin, Pi needs to i
 **Context**: CONSTRUCTION - Build and Test, documentation only.
 
 ---
+
+## User Message - Is the Submission Checklist Covered
+**Timestamp**: 2026-12-17T04:09:11Z
+**User Input (Alex's own words, word for word, relayed by the coordinating Claude session)**: "i mean is allthis stuff in there" (with the Canvas assignment page pasted; its requirements are in docs/final-project-requirements.md)
+**AI Response**: "Alex had submitted the repository on Canvas at 11:07 PM Eastern, as reported by the coordinating session, which checked main against the page. Two things were hard to find from the README, so links to the final video and the main documents were added near the top. The README and the Build and Test summary now also record one live try of the End-session fix at about 10:58 PM."
+**Context**: CONSTRUCTION - Build and Test, documentation only.
+
+---
