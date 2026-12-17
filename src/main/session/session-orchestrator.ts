@@ -132,6 +132,8 @@ export class SessionOrchestrator {
   /** Prompts wait here until a file change or a turn end starts a run, then join its trigger. */
   private carry: BuilderEvent[] = [];
   private turn: TurnState = INITIAL_TURN;
+  /** The last test run of Claude's latest turn, until the next prompt (TST-2, TST-4). */
+  private lastTestRun: TestRun | undefined;
   private preparing = false;
   private modelUnavailable = false;
   private logWriteFailed = false;
@@ -189,6 +191,7 @@ export class SessionOrchestrator {
       switch (event.kind) {
         case "prompt-sent":
           this.turn = afterPromptSent(this.turn);
+          this.lastTestRun = undefined;
           this.carry.push(event);
           return;
         case "file-changed":
@@ -238,6 +241,8 @@ export class SessionOrchestrator {
       if (phase !== undefined) this.append({ kind: "prediction-made", cardId, concept: entry.view.concept, phase, at: this.now() });
       this.setState(entry, { ...state, phase: entry.closed ? "closed" : "answered", response: value, offeredActions: [] });
       this.stepFinished(entry);
+      // TST-2: a test Claude's latest turn already ran is the result (at the Haiku cap nothing could judge it).
+      if (this.lastTestRun !== undefined && !this.haikuCapReached()) void this.track(this.judge(entry, { text: testRunText(this.lastTestRun, this.config), source: "builder-test-run" }));
       return ok({ kind: "prediction", outcome: "no-result" });
     }
 
@@ -670,10 +675,8 @@ export class SessionOrchestrator {
   private attachTestRun(testRuns: readonly TestRun[]): void {
     const run = testRuns.at(-1);
     if (run === undefined) return;
-    const text = fillTemplate(this.config.sessionText.testRunResult, { command: run.command, exitCode: String(run.exitCode), output: run.output }).slice(
-      0,
-      this.config.cards.actualResultMaxChars,
-    );
+    this.lastTestRun = run;
+    const text = testRunText(run, this.config);
     for (const entry of this.cards.values()) {
       const state = entry.view.state;
       if (!this.judgedByActual(entry) || state.response === undefined || state.actualResult !== undefined || state.grade !== undefined) continue;
@@ -891,6 +894,18 @@ export class SessionOrchestrator {
   private logError(where: string, cause: unknown): void {
     this.deps.log.logEvent("orchestrator-error", { where, error: cause instanceof Error ? cause.name : "unknown" });
   }
+}
+
+/**
+ * Pure: a test run as a card shows it, within `cards.actualResultMaxChars`. Test tools print their
+ * summary last, so a long output loses its beginning (TST-1). A very long command loses its end.
+ */
+export function testRunText(run: TestRun, config: Readonly<PiConfig> = CONFIG): string {
+  const max = config.cards.actualResultMaxChars;
+  const fill = (command: string, output: string) => fillTemplate(config.sessionText.testRunResult, { command, exitCode: String(run.exitCode), output });
+  const command = run.command.slice(0, Math.floor((max - fill("", "").length) / 2));
+  const room = max - fill(command, "").length;
+  return fill(command, run.output.slice(Math.max(0, run.output.length - room)));
 }
 
 function predictionPhaseOf(fields: unknown): PredictionPhase | undefined {

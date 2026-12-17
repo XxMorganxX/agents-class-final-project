@@ -310,7 +310,7 @@ Unless a criterion names another sample, the sample is 10 outputs from recorded 
 
 **Acceptance criteria**
 - [test] **Given** a "before" prediction card, **when** Riley picks an option or writes a short prediction, **then** the prediction is saved for that concept as "before".
-- [test] **Given** the actual result is known (from a test Claude already ran, or entered by the student), **when** it is added, **then** the card shows the prediction and the actual result side by side.
+- [test] **Given** the actual result is known (from a test Claude already ran, even if it finished before Riley locked in the prediction, or entered by the student), **when** it is added, **then** the card shows the prediction and the actual result side by side.
 - [test] Pi itself never runs code to get the actual result.
 - [review] The predicted situation is concrete and comes from the actual code.
 - ⚠ [test] **Given** no actual result arrives before session end, **when** the summary is built, **then** that "before" prediction shows as "no result" and isn't counted as right or wrong.
@@ -403,7 +403,7 @@ Unless a criterion names another sample, the sample is 10 outputs from recorded 
 
 **Acceptance criteria**
 - [test] **Given** an open session, **when** Riley presses **End session**, **then** Pi shows a new-situation "after" prediction card for each concept it covered.
-- [test] The actual result comes from code the student runs themselves and enters in the card's result field, or from a test run the Builder already did. Pi never runs code.
+- [test] The actual result comes from code the student runs themselves and enters in the card's result field, or from a test run the Builder already did, including one from its latest turn that finished before Riley locked in. Pi never runs code.
 - [test] Each card shows prediction and actual result side by side once the result is in.
 - [review] The "after" situation is new (not the "before" one reworded) and tests the same concept.
 - ⚠ [test] **Given** Riley skips an "after" card, **when** the summary is built, **then** that concept shows "after: skipped."

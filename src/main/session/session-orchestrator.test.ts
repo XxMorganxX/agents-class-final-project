@@ -1,3 +1,4 @@
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { FakeBuilderBridge, type FakeBuilderBridgeOptions, FakeClock, FakeTutorModel, InMemoryFileSystem, RecordedSpawns, RecordingFeedSink, type FakeAgentStep, type FakeScript } from "../../../test/fakes";
 import { FIXTURE_REPO_ROOT } from "../../../test/fixtures/hooks";
@@ -6,6 +7,7 @@ import type { BuilderEvent, CardView, StatusView } from "../../shared/schemas";
 import { createApp } from "../app";
 import { hashAnswerKey } from "../builder-bridge/answer-key";
 import type { RunAgentRequest } from "../tutor/tutor-model";
+import { testRunText } from "./session-orchestrator";
 
 const REPO = FIXTURE_REPO_ROOT;
 const CODE = { filePath: "add.js", startLine: 1, endLine: 1 };
@@ -216,6 +218,85 @@ describe("SessionOrchestrator responses (US-18, US-19, US-21, US-22)", () => {
     expect(state?.actualResult).toMatchObject({ source: "builder-test-run" });
     expect(state?.actualResult?.text).toContain("npm test");
     expect(state?.grade).toEqual({ kind: "prediction", outcome: "wrong" });
+  });
+
+  it("keeps the end of a long test run, where the pass or fail summary is (TST-1)", async () => {
+    const h = await harness([before(C), nothing], { json: [{ value: { outcome: "wrong" } }] });
+    await h.stop();
+    const id = h.last().cardId;
+    await h.o.handleResponse(id, { choice: 1 });
+    await h.prompt();
+    await h.stop([{ command: "npm test", exitCode: 1, output: `${"x".repeat(3_900)}\n3 failed, 2 passed` }]);
+    await h.o.idle();
+    const text = h.feed.card(id)?.state.actualResult?.text ?? "";
+    expect(text).toMatch(/^Claude ran `npm test` and it exited with code 1/);
+    expect(text.endsWith("3 failed, 2 passed")).toBe(true);
+    const judged = h.model.lastRequest;
+    expect(judged?.method === "generateJson" && judged.request.user).toContain("3 failed, 2 passed");
+  });
+
+  it("testRunText never passes the card's limit, and keeps the exit code and the end of the output (property)", () => {
+    const max = CONFIG.cards.actualResultMaxChars;
+    const text = (maxLength: number) => fc.string({ maxLength, size: "max" });
+    fc.assert(
+      fc.property(text(max * 2), fc.integer({ min: 0, max: 255 }), text(max * 2), (command, exitCode, output) => {
+        const shown = testRunText({ command, exitCode, output });
+        expect(shown.length).toBeLessThanOrEqual(max);
+        expect(shown).toContain(`exited with code ${exitCode}`);
+        const tail = output.slice(-500);
+        expect(shown.endsWith(tail)).toBe(true);
+        if (command.length + output.length < max / 2) expect(shown).toContain(command);
+      }),
+    );
+  });
+
+  describe("a test Claude ran before the student locked in (TST-2 to TST-4, US-21)", () => {
+    const testRun = { command: "npm test", exitCode: 0, output: "add(1, 2) = 3 ok" };
+
+    it("is the prediction's actual result as soon as it is locked in", async () => {
+      const h = await harness([before(C)], { json: [{ value: { outcome: "wrong" } }] });
+      await h.stop([testRun]);
+      const id = h.last().cardId;
+      await h.o.handleResponse(id, { choice: 1 });
+      await h.o.idle();
+      expect(h.feed.card(id)?.state).toMatchObject({ actualResult: { source: "builder-test-run" }, grade: { kind: "prediction", outcome: "wrong" } });
+    });
+
+    it("leaves the card waiting for a typed result when it doesn't settle the prediction", async () => {
+      const h = await harness([before(C)], { json: [{ value: { outcome: "no-result" } }] });
+      await h.stop([testRun]);
+      const id = h.last().cardId;
+      await h.o.handleResponse(id, { choice: 1 });
+      await h.o.idle();
+      expect(h.feed.card(id)?.state).toMatchObject({ phase: "answered" });
+      expect(h.feed.card(id)?.state.actualResult).toBeUndefined();
+      expect((await h.o.addActualResult(id, { text: "3" })).ok).toBe(true);
+    });
+
+    it("isn't used once a new prompt has started, because the code is about to change", async () => {
+      const h = await harness([before(C)]);
+      await h.stop([testRun]);
+      const id = h.last().cardId;
+      await h.prompt();
+      await h.o.handleResponse(id, { choice: 1 });
+      await h.o.idle();
+      expect(h.feed.card(id)?.state.actualResult).toBeUndefined();
+      expect(h.model.requests.filter((r) => r.method === "generateJson")).toEqual([]);
+    });
+
+    it("settles an 'after' prediction, and the summary waits for the judgement (US-29)", async () => {
+      const h = await harness([before(C), after(C)], { json: [{ value: { outcome: "right" } }, { value: { outcome: "right" } }] });
+      await h.stop([testRun]);
+      await h.o.handleResponse(h.last().cardId, { choice: 1 });
+      await h.o.idle();
+      await h.o.endSession();
+      const card = h.last();
+      expect((card.fields as { phase?: string }).phase).toBe("after");
+      await h.o.handleResponse(card.cardId, { choice: 1 });
+      await h.o.idle();
+      expect(h.feed.card(card.cardId)?.state.grade).toEqual({ kind: "prediction", outcome: "right" });
+      expect(h.last().fields).toMatchObject({ metrics: { prediction: { beforeRight: 1, afterRight: 1, pairs: 1 } } });
+    });
   });
 
   it("records Skip as skipped, not wrong; the question is listed as skipped and isn't asked again (US-22)", async () => {

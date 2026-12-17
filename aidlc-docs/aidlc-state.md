@@ -78,7 +78,7 @@ The checkboxes above are for the bounded task of 2026-12-07 only. Progress for t
 | U2 | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) |
 | U4 | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) |
 | U3 | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) | Plan approved 2026-12-16 (Alex); code generated, not approved |
-| U5 | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) | Plan approved 2026-12-16 (Alex) |
+| U5 | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) | Plan approved 2026-12-16 (Alex); code generated, not approved |
 | U6 | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) | Plan approved 2026-12-16 (Alex) |
 | U7 (optional) | Dropped (cutoff 2026-12-10 passed) | | | |
 

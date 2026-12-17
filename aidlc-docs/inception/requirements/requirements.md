@@ -154,7 +154,7 @@ The README's scope section was updated on 2026-11-23 to match these changes. `fo
 - **FR-5.2** When the student ends the session, Pi shows a new-situation "after" prediction component for the concepts it covered.
 - **FR-5.3** The actual result for an "after" prediction comes from one of two places:
   - code the student runs themselves, entered in the prediction component's result field
-  - a test run the Builder already did
+  - a test run the Builder already did, including one from its latest turn that finished before the student locked in the prediction *(clarified in U5, 2026-12-16)*
   
   Pi itself never runs code.
 - **FR-5.4** Each prediction component shows the prediction and the actual result side by side once the result is in. The session summary shows the before and after results for each concept.

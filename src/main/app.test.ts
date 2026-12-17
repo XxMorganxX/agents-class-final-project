@@ -417,7 +417,7 @@ describe("createApp session (U5 wiring)", () => {
 
   it("full-app check for U4 and U3: recorded hook fixtures go through C8, C9, C11 and C10 back to C9 and out to a recording FeedSink", async () => {
     const feed = new RecordingFeedSink();
-    const model = new FakeTutorModel({ agent: Array.from({ length: 12 }, () => scriptedAgent) });
+    const model = new FakeTutorModel({ agent: Array.from({ length: 12 }, () => scriptedAgent), json: [{ value: { outcome: "right" } }, { value: { outcome: "right" } }] });
     const { app, appWrites } = await started({ model, feed });
 
     for (const payload of recordedSession()) await app.core.hookIntake.accept(payload);
@@ -432,9 +432,10 @@ describe("createApp session (U5 wiring)", () => {
     expect(messages.some((m) => m.includes("add.js"))).toBe(true);
     if (card === undefined) return;
 
-    // The student answers; the actual result comes in; the U4 judge grades it.
+    // The student answers; the test Claude ran in this turn is the actual result (U5 TST-2); the U4 judge grades it.
     expect((await app.orchestrator.handleResponse(card.cardId, { choice: 0 })).ok).toBe(true);
-    expect(await app.orchestrator.addActualResult(card.cardId, { text: "3" })).toEqual({ ok: true, value: { kind: "prediction", outcome: "right" } });
+    await app.orchestrator.idle();
+    expect(feed.card(card.cardId)?.state).toMatchObject({ actualResult: { source: "builder-test-run" }, grade: { kind: "prediction", outcome: "right" } });
 
     // Claude Code edits the file again: the card says the code changed.
     const edit = recordedSession().find((p) => p.hook_event_name === "PostToolUse" && (p as { tool_name?: string }).tool_name === "Edit");
@@ -448,7 +449,7 @@ describe("createApp session (U5 wiring)", () => {
     expect(afterCard).toMatchObject({ type: "prediction", fields: { phase: "after" } });
     if (afterCard === undefined) return;
     await app.orchestrator.handleResponse(afterCard.cardId, { choice: 1 });
-    await app.orchestrator.addActualResult(afterCard.cardId, { text: "12" });
+    await app.orchestrator.idle();
     const summary = feed.cards().at(-1);
     expect(summary?.type).toBe("session-summary");
     expect(summary?.fields).toMatchObject({ concepts: [{ concept: CONCEPT, before: "right", after: "right" }], metrics: { prediction: { pairs: 1, beforeRight: 1, afterRight: 1 } } });

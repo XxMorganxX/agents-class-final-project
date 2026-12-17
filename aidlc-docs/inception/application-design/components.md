@@ -187,6 +187,7 @@ test/
   - Queue agent runs one at a time and merge Builder triggers that pile up (Q8 A).
   - Apply cadence: explanations may show live; exercises only after `Stop`, at most two per turn (FR-3.3). Rules are pure functions in `session/cadence.ts`.
   - Handle deterministic follow-ups without the agent: feedback, skip, dispute, "Show me the answer", drill-down step counting, adding an actual result (Q6 B, analysis 4). Recovery steps are pure functions in `session/recovery.ts`.
+  - Remember the last test run of Claude's latest turn, until the next prompt, and use it when a prediction is locked in. A long output loses its beginning, not its end (U5, 2026-12-16).
   - Check caps before each run. Show the cap notice once. Run End session without Haiku when the cap is reached (analysis 3).
   - Be the only writer to the feed and the learning record.
   - Show and clear the "preparing" indicator and the model-failure notice (NFR-2.3, NFR-3.1).

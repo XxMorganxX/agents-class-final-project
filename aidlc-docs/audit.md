@@ -1256,3 +1256,18 @@ I think A, yes, but also, if someone has the hooks and the plugin, Pi needs to i
 **Context**: CONSTRUCTION - U3 code review gate. Not approved. Coding of U5 and U6 goes on under Alex's approval of their plans.
 
 ---
+
+## U5 Code Generation - Result
+**Timestamp**: 2026-12-17T02:10:48Z
+**User Input**: "(No new user input; covered by Alex's approval of the plan.)"
+**AI Response**: "Made the plan's two fixes, tests first: four tests failed on the old code. Typecheck and lint pass, 1,318 tests pass with 1 skipped on 3 of 3 runs, and the 4 end-to-end tests pass in a separate copy. One test outside the plan, src/main/app.test.ts, changed because its recorded session has a test run that now settles the prediction. Updated FR-5.3, US-21, US-29 and C9."
+**Context**: CONSTRUCTION - U5 Code Generation. PBT-03, 07, 08 and 09 compliant; PBT-02 not applicable. Security and Resiliency extensions are disabled.
+
+---
+
+## U5 Code Generation - Approval Prompt
+**Timestamp**: 2026-12-17T02:10:48Z
+**AI Prompt**: "U5's code is complete. Please review the code and construction/u5/code/code-summary.md. Request changes, or continue to the next stage."
+**Context**: CONSTRUCTION - U5 code review gate. Not approved.
+
+---
