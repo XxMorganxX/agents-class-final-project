@@ -19,7 +19,14 @@ export interface WindowHost {
 export function connectWindow(app: App, host: WindowHost): { readonly gateway: IpcGateway; disconnect(): void } {
   const { ui, log, session } = app.core;
   const handler = createIpcRequestHandler({
-    orchestrator: app.orchestrator,
+    // Looked up on every request: a fresh session (BND-4) has its own orchestrator.
+    orchestrator: {
+      snapshot: () => app.orchestrator.snapshot(),
+      handleResponse: (cardId, response) => app.orchestrator.handleResponse(cardId, response),
+      handleCardAction: (cardId, action) => app.orchestrator.handleCardAction(cardId, action),
+      addActualResult: (cardId, result) => app.orchestrator.addActualResult(cardId, result),
+      endSession: () => app.orchestrator.endSession(),
+    },
     setup: ui.setup,
     hooks: ui.hooks,
     settings: ui.settings,

@@ -150,7 +150,7 @@ export class PiTutorModel implements TutorModel {
         if (reply.stopReason === "aborted" || (reply.stopReason === "error" && limit.signal.aborted)) return failed(this.abortedError(signal));
         if (reply.stopReason === "error") return failed(classifyModelError(reply.errorMessage));
         if (reply.stopReason === "length") return failed({ kind: "bad-output", retriable: false, message: "the reply was cut off at maxTokens" });
-        const parsed = parseJsonReply(textOf(reply));
+        const parsed = parseJsonReply(textOf(reply), schema);
         if (!parsed.ok) return failed({ kind: "bad-output", retriable: false, message: parsed.error });
         const checked = check(schema, parsed.value);
         if (!checked.ok) return failed({ kind: "bad-output", retriable: false, message: checked.error.map((e) => `${e.path}: ${e.message}`).join("; ") });

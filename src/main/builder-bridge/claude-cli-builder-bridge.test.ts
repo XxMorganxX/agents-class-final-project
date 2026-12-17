@@ -93,6 +93,12 @@ describe("ClaudeCliBuilderBridge", () => {
     expect(result.ok && result.value.verdict).toBe("disagrees");
   });
 
+  it("reads a disagreement that comes after quoted code (PIP-6)", async () => {
+    const reply = 'The loop is:\n```js\nfor (const s of sockets) { s.send(message); }\n```\n```json\n{"verdict": "disagrees", "builderAnswer": "It skips the sender."}\n```';
+    const { bridge } = setup({ recorded: new RecordedSpawns(cliReply(reply)) });
+    expect(await bridge.checkAnswerKey(REQUEST, signal())).toMatchObject({ ok: true, value: { verdict: "disagrees" } });
+  });
+
   it("counts each call toward the Builder-call cap (US-24, US-27)", async () => {
     const { bridge, budget } = setup();
     await bridge.checkAnswerKey(REQUEST, signal());

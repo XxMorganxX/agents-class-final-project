@@ -159,7 +159,7 @@ export class ClaudeCliTutorModel implements TutorModel {
     }
     const usageError = (error: ModelError) => fail({ ...error, usage: envelope.usage }, envelope.reportedUsd);
     this.deps.log.logContent("model-output", envelope.text);
-    const parsed = parseJsonReply(envelope.text);
+    const parsed = parseJsonReply(envelope.text, schema);
     if (!parsed.ok) return usageError({ kind: "bad-output", retriable: false, message: parsed.error });
     const checked = check(schema, parsed.value);
     if (!checked.ok) return usageError({ kind: "bad-output", retriable: false, message: checked.error.map((e) => `${e.path}: ${e.message}`).join("; ") });

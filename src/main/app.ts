@@ -139,10 +139,16 @@ export interface TutorCore {
   repoRoot(): string | undefined;
 }
 
-/** The session side (U5): what the window drives through U6's IPC gateway. */
+/**
+ * The session side (U5): what the window drives through U6's IPC gateway. `record` and `orchestrator`
+ * belong to the teaching session going on now; `/pi:start` after it ended starts another (BND-4), so
+ * read them each time instead of keeping them.
+ */
 export interface SessionCore {
   readonly record: LearningRecord;
   readonly orchestrator: SessionOrchestrator;
+  /** Replaces the session with a new, empty one. The spending limits carry on (BND-5). */
+  startFresh(): void;
   /** Where the orchestrator sends the feed; the window's gateway connects here (D-62). */
   readonly feed: FeedRelay;
 }
@@ -261,21 +267,22 @@ export function createApp(overrides: AppOverrides = {}): App {
     const hookServer =
       demoMode || port === "off"
         ? undefined
-        : new HookServer({ config, token: () => runtimeToken, onPayload: (payload) => void hookIntake.accept(payload), onBind: (request) => bindTo(request, ui.setup, log), log, port });
+        : new HookServer({ config, token: () => runtimeToken, onPayload: (payload) => void hookIntake.accept(payload), onBind: (request) => bindTo(request, ui.setup, session, log), log, port });
     // Started by `/pi`: follow the session it named from the first event on.
     if (!demoMode) {
       const env = overrides.bindEnv ?? process.env;
       const requested = check(BindRequest, { sessionId: env[config.plugin.bindSessionEnvVar], repoRoot: env[config.plugin.bindRepoEnvVar] });
-      if (requested.ok) await bindTo(requested.value, ui.setup, log);
+      if (requested.ok) await bindTo(requested.value, ui.setup, session, log);
     }
     return { registry, ledger, log, hookIntake, tutor, session, ui, pairing: { hookServer, installer } };
   }
 
   /**
    * Binds Pi to one Claude Code session in one folder (`/pi`, spike/slash-pi). The folder goes through
-   * setup's own repo choice, so the same refusals apply (not a folder, holds Pi's files).
+   * setup's own repo choice, so the same refusals apply (not a folder, holds Pi's files). When Pi's
+   * teaching session has ended, a fresh one starts (BND-4).
    */
-  async function bindTo(request: BindRequest, setup: SetupChecksPort, log: EventLog): Promise<boolean> {
+  async function bindTo(request: BindRequest, setup: SetupChecksPort, session: SessionCore, log: EventLog): Promise<boolean> {
     const chosen = await setup.chooseRepo(request.repoRoot);
     if (chosen.status !== "pass") {
       log.logEvent("session-bind-refused", { step: chosen.step });
@@ -283,6 +290,10 @@ export function createApp(overrides: AppOverrides = {}): App {
     }
     binding = { sessionId: request.sessionId, repoRoot: setup.currentRepo() ?? request.repoRoot };
     log.logEvent("session-bound");
+    if (session.orchestrator.ended) {
+      session.startFresh();
+      log.logEvent("session-started-fresh");
+    }
     return true;
   }
 
@@ -338,9 +349,27 @@ export function createApp(overrides: AppOverrides = {}): App {
     const feed = new FeedRelay();
     if (overrides.feed !== undefined) feed.connect(overrides.feed);
     // A new record at every start: no learning state is carried into a later session (FR-6.4).
-    const record = new LearningRecord({ log });
-    const orchestrator = new SessionOrchestrator({ agent: tutor.agent, pipeline: tutor.pipeline, record, budget: ledger, registry, feed, log, clock, model: tutor.model, modelName, config });
-    return { record, orchestrator, feed };
+    const begin = () => {
+      const record = new LearningRecord({ log });
+      const orchestrator = new SessionOrchestrator({ agent: tutor.agent, pipeline: tutor.pipeline, record, budget: ledger, registry, feed, log, clock, model: tutor.model, modelName, config });
+      return { record, orchestrator };
+    };
+    let current = begin();
+    return {
+      feed,
+      get record() {
+        return current.record;
+      },
+      get orchestrator() {
+        return current.orchestrator;
+      },
+      startFresh: () => {
+        current.orchestrator.dispose();
+        tutor.pipeline.forgetCards();
+        current = begin();
+        feed.feedReset();
+      },
+    };
   }
 
   function buildTutor(
@@ -374,7 +403,7 @@ export function createApp(overrides: AppOverrides = {}): App {
     const model = new BudgetedTutorModel(routedModel, ledger, config);
     const repoReader = createRepoReader(repoRoot, { fs, clock, log, config });
     const tools = new AgentToolSet([...createRepoTools(repoRoot, { fs, log, config }), createAskBuilderTool({ builder, repoRoot, fs, log, config })]);
-    const pipeline = new CardPipeline({ registry, builder, repo: repoReader, clock, log, config });
+    const pipeline = new CardPipeline({ registry, builder, repo: repoReader, repoRoot, clock, log, config });
     const agent = new TutorAgent({ model, tools, pipeline, registry, log, clock, config });
     return { model, builder, repoReader, tools, pipeline, agent, demoMode, repoRoot };
   }

@@ -30,7 +30,7 @@ describe("createPiApi (C19)", () => {
   it("exposes exactly the PiApi contract: no ipcRenderer, no Node, no keys (NFR-5.2)", () => {
     const api = createPiApi(new FakeIpcRenderer(), false);
     expect(Object.keys(api).sort()).toEqual(
-      ["addActualResult", "act", "endSession", "getSnapshot", "hooks", "onCardAdded", "onCardUpdated", "onSetup", "onStatus", "respond", "settings", "setup", "window"].sort(),
+      ["addActualResult", "act", "endSession", "getSnapshot", "hooks", "onCardAdded", "onCardUpdated", "onFeedReset", "onSetup", "onStatus", "respond", "settings", "setup", "window"].sort(),
     );
     expect(Object.keys(api.setup).sort()).toEqual(["chooseRepo", "runAll", "runStep"]);
     expect(Object.keys(api.hooks).sort()).toEqual(["install", "preview", "remove"]);
@@ -88,9 +88,11 @@ describe("createPiApi (C19)", () => {
     ipc.emit("status:changed", { channel: "status:changed", status: "S" });
     ipc.emit("card:updated", { channel: "card:updated", patch: "P" });
     ipc.emit("setup:changed", { channel: "setup:changed", results: ["R"] });
+    api.onFeedReset(() => seen.push("reset"));
+    ipc.emit("feed:reset", { channel: "feed:reset" });
     off();
     ipc.emit("card:added", { channel: "card:added", card });
-    expect(seen).toEqual([card, "S", "P", ["R"]]);
+    expect(seen).toEqual([card, "S", "P", ["R"], "reset"]);
   });
 
   it("says whether the window draws its own buttons", () => {

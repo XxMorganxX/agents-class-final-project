@@ -676,6 +676,7 @@ describe("SessionOrchestrator status and state (US-17, US-28, US-08, US-23)", ()
       },
       cardUpdated: () => undefined,
       statusChanged: () => undefined,
+      feedReset: () => undefined,
     });
     await h.stop();
     expect(h.cards()).toHaveLength(1);

@@ -13,7 +13,7 @@
 
 ## Claude Code activity (US-06, FR-1.3)
 
-- **EVT-1** Opened as an app, Pi follows every Claude Code session working in the chosen project. Started with `/pi:start`, it follows only that session, and that session ending ends Pi's session. (Q1)
+- **EVT-1** Opened as an app, Pi follows every Claude Code session working in the chosen project. Started with `/pi:start`, it follows only that session, and that session ending ends Pi's session. (Q1) `/clear` is the exception (U2 BND-6).
 - **EVT-2** Activity outside the chosen project is ignored. Both the folder Claude Code runs in and the changed file must be inside, after following symbolic links.
 - **EVT-3** Only Edit, MultiEdit and Write count as file changes.
 - **EVT-4** Events are handled in the order they arrive, even while a finished turn's transcript is still being read.

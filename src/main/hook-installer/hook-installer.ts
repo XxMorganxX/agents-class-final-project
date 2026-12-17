@@ -25,7 +25,7 @@ import { check, RuntimeFile, type HookEntryPreview, type InstallerError } from "
 import type { EventLog } from "../event-log/event-log";
 import type { HookInstallerPort } from "../ipc/shell-ports";
 import { isNotFound, type FileSystem } from "../ports";
-import { countPiEntries, formatSettings, isJsonObject, mergePiHooks, piHookEntries, piHookStatus, removePiHooks, settingsShapeProblem, type HookStatus, type JsonObject } from "./hook-entries";
+import { countPiEntries, formatSettings, isJsonObject, mergePiHooks, piHookEntries, piHookStatus, quotedScript, removePiHooks, settingsShapeProblem, type HookStatus, type JsonObject } from "./hook-entries";
 
 export interface HookInstallerDeps {
   /** The Claude Code settings file to edit. Always injected (tests and demo mode pass a sandbox). */
@@ -94,12 +94,12 @@ export class HookInstaller implements HookInstallerPort {
       if (keepBackup) state = { existed: previous.existed, restorable: previous.restorable };
       else if (current.kind === "ok") {
         await fs.writeFile(backupPath, current.bytes, { mode: this.config.runtimeFile.mode });
-        state = { existed: true, restorable: countPiEntries(current.settings, this.config) === 0 };
+        state = { existed: true, restorable: countPiEntries(current.settings, this.config, this.script()) === 0 };
       } else {
         await fs.remove(backupPath);
         state = { existed: false, restorable: true };
       }
-      const merged = mergePiHooks(current.kind === "ok" ? current.settings : {}, this.entries(), this.config);
+      const merged = mergePiHooks(current.kind === "ok" ? current.settings : {}, this.entries(), this.config, this.script());
       const text = formatSettings(merged, current.kind === "ok" ? current.text : undefined, this.config);
       await this.writeAtomically(target, text, current.kind === "ok" ? current.mode : this.config.hookInstaller.newSettingsFileMode);
       await this.writeState({ ...state, writtenHash: sha256(new TextEncoder().encode(text)) });
@@ -119,7 +119,7 @@ export class HookInstaller implements HookInstallerPort {
   async refreshScript(): Promise<void> {
     try {
       const current = await this.readSettings();
-      if (current.kind !== "ok" || countPiEntries(current.settings, this.config) === 0) return;
+      if (current.kind !== "ok" || countPiEntries(current.settings, this.config, this.script()) === 0) return;
       const wanted = await this.deps.fs.readFile(this.deps.scriptSource);
       const copy = this.appData(this.config.hookInstaller.scriptFileName);
       if (sha256(wanted) === (await this.hashOf(copy))) return;
@@ -134,7 +134,7 @@ export class HookInstaller implements HookInstallerPort {
     const current = await this.readSettings();
     if (current.kind === "invalid") return err("settings-not-json");
     if (current.kind === "missing") return ok({ removed: 0, restoredFromBackup: false });
-    const removed = countPiEntries(current.settings, this.config);
+    const removed = countPiEntries(current.settings, this.config, this.script());
     if (removed === 0) return ok({ removed: 0, restoredFromBackup: false });
 
     const { fs } = this.deps;
@@ -144,7 +144,7 @@ export class HookInstaller implements HookInstallerPort {
       const target = await this.targetPath();
       if (restore && state.existed) await this.writeAtomically(target, await fs.readFile(this.appData(this.config.hookInstaller.backupFileName)), current.mode);
       else if (restore) await fs.remove(target);
-      else await this.writeAtomically(target, formatSettings(removePiHooks(current.settings, this.config).settings, current.text, this.config), current.mode);
+      else await this.writeAtomically(target, formatSettings(removePiHooks(current.settings, this.config, this.script()).settings, current.text, this.config), current.mode);
       await fs.remove(this.appData(this.config.hookInstaller.stateFileName));
       await fs.remove(this.appData(this.config.hookInstaller.backupFileName));
     } catch (cause) {
@@ -164,7 +164,7 @@ export class HookInstaller implements HookInstallerPort {
   async inspect(): Promise<HookStatus | "settings-not-json"> {
     const current = await this.readSettings();
     if (current.kind === "invalid") return "settings-not-json";
-    return current.kind === "ok" ? piHookStatus(current.settings, this.config) : "not-installed";
+    return current.kind === "ok" ? piHookStatus(current.settings, this.config, this.script()) : "not-installed";
   }
 
   /**
@@ -201,6 +201,10 @@ export class HookInstaller implements HookInstallerPort {
 
   private entries(): HookEntryPreview[] {
     return piHookEntries(this.deps.appDataDir, this.config);
+  }
+
+  private script(): string {
+    return quotedScript(this.deps.appDataDir, this.config);
   }
 
   private appData(name: string): string {

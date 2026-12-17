@@ -14,7 +14,9 @@
  *    of the 60 s limit. Types in `agent.alwaysBuilderCheckedTypes` go to it even when not flagged
  *    (PIP-5); for those, a Builder that can't check leaves the card unchecked instead of dropping it.
  *    Disagrees, timeout, cap and any other Builder failure drop the card. The student sees nothing.
- * 5. Latency: a card not ready within 15 s of its trigger (60 s when Builder-checked) is dropped.
+ * 5. The file is hashed again, so code edited during the answer-key check gives the card its
+ *    "changed" note from the start (PIP-7).
+ * 6. Latency: a card not ready within 15 s of its trigger (60 s when Builder-checked) is dropped.
  *
  * Every drop and every ready card is logged as metadata (US-17: the timings are logged).
  * Nothing here writes to the repo.
@@ -81,6 +83,8 @@ export interface CardPipelineDeps {
   readonly registry: ComponentRegistry;
   readonly builder: BuilderBridge;
   readonly repo: RepoReader;
+  /** The folder being watched now. A card belongs to the folder it was made in (BND-3). */
+  readonly repoRoot?: () => string | undefined;
   readonly clock: Clock;
   readonly log: EventLog;
   readonly config?: Readonly<PiConfig>;
@@ -132,6 +136,8 @@ export class CardPipeline {
   private readonly config: Readonly<PiConfig>;
   private readonly concepts: ReadonlySet<string>;
   private readonly cards = new Map<string, CardRecord>();
+  /** The folder each card's code is in. Only cards of the folder watched now are checked for changes. */
+  private readonly roots = new Map<string, string | undefined>();
   private nextCard = 1;
 
   constructor(private readonly deps: CardPipelineDeps) {
@@ -141,6 +147,7 @@ export class CardPipeline {
 
   async propose(proposal: ProposedComponent, ctx: ProposeContext): Promise<Result<CardRecord, DropReason>> {
     if (!this.concepts.has(proposal.concept)) return this.drop("unknown-concept", proposal);
+    const root = this.deps.repoRoot?.();
 
     let validated = await this.validate(proposal);
     if (!validated.ok) {
@@ -173,11 +180,12 @@ export class CardPipeline {
       fields: final.fields,
       ...(snapshot === undefined ? {} : { snapshot }),
       ...(receipt === undefined ? {} : { receipt }),
-      codeChanged: false,
+      codeChanged: await this.changedSince(snapshot),
       shownAt: this.deps.clock.nowIso(),
       builderChecked,
     };
     this.cards.set(card.cardId, card);
+    this.roots.set(card.cardId, root);
     this.deps.log.logEvent("card-ready", { componentType: card.type, cardId: card.cardId, ms: elapsed, builderChecked });
     return ok(card);
   }
@@ -187,7 +195,7 @@ export class CardPipeline {
     const path = normalizeRelative(filePath);
     const patches: CardPatch[] = [];
     for (const card of this.cards.values()) {
-      if (card.codeChanged || card.snapshot === undefined || normalizeRelative(card.snapshot.filePath) !== path) continue;
+      if (card.codeChanged || !this.isHere(card.cardId) || card.snapshot === undefined || normalizeRelative(card.snapshot.filePath) !== path) continue;
       this.cards.set(card.cardId, { ...card, codeChanged: true });
       patches.push({ cardId: card.cardId, codeChanged: true });
     }
@@ -196,9 +204,24 @@ export class CardPipeline {
 
   /** Compares the stored file hash with a fresh read. A file that can't be read any more counts as changed. */
   async hasCodeChanged(card: CardRecord): Promise<boolean> {
-    if (card.snapshot === undefined) return false;
-    const now = await this.deps.repo.hashFile(card.snapshot.filePath);
-    return !now.ok || now.value !== card.snapshot.fileHash;
+    return this.changedSince(card.snapshot);
+  }
+
+  private async changedSince(snapshot: CodeSnapshot | undefined): Promise<boolean> {
+    if (snapshot === undefined) return false;
+    const now = await this.deps.repo.hashFile(snapshot.filePath);
+    return !now.ok || now.value !== snapshot.fileHash;
+  }
+
+  /** The card's code is in the folder watched now. */
+  private isHere(cardId: string): boolean {
+    return this.roots.get(cardId) === this.deps.repoRoot?.();
+  }
+
+  /** A fresh session starts (BND-4): earlier cards are gone from the window. Card ids go on counting. */
+  forgetCards(): void {
+    this.cards.clear();
+    this.roots.clear();
   }
 
   /**
@@ -211,7 +234,7 @@ export class CardPipeline {
     const wanted = cardIds === undefined ? [...this.cards.keys()] : cardIds;
     for (const cardId of wanted) {
       const card = this.cards.get(cardId);
-      if (card === undefined || card.codeChanged || card.snapshot === undefined) continue;
+      if (card === undefined || card.codeChanged || card.snapshot === undefined || !this.isHere(cardId)) continue;
       if (!(await this.hasCodeChanged(card))) continue;
       this.cards.set(cardId, { ...card, codeChanged: true });
       patches.push({ cardId, codeChanged: true });

@@ -187,7 +187,7 @@ export class ClaudeCliBuilderBridge implements BuilderBridge {
     if (envelope === undefined || envelope.isError || result.exitCode !== 0) {
       return err(this.config.builder.notLoggedInPatterns.some((p) => failureText.includes(p.toLowerCase())) ? "not-logged-in" : "failed");
     }
-    const parsed = parseJsonReply(envelope.text);
+    const parsed = parseJsonReply(envelope.text, BuilderVerdict);
     if (!parsed.ok) return err("failed");
     const verdict = check(BuilderVerdict, parsed.value);
     if (!verdict.ok) return err("failed");

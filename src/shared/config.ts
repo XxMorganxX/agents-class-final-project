@@ -106,6 +106,8 @@ export const PiConfigSchema = Section({
     claudeAuthStatusMs: PositiveMs,
     hookScriptMs: PositiveMs,
     spawnKillGraceMs: PositiveMs,
+    /** After a command exits, how long its output may stay silent before Pi stops waiting for the pipe to close. */
+    spawnExitDrainMs: PositiveMs,
   }),
   /** Brief retries before a typed ModelError (NFR-3.1). backoffMs[i] is the wait before retry i+1. */
   retry: Section({
@@ -309,6 +311,8 @@ export const PiConfigSchema = Section({
   builderEvents: Section({
     /** Regular expression sources. A Bash command matching any of them counts as a test run. */
     testCommandPatterns: Type.Array(NonEmpty, { minItems: 1 }),
+    /** `SessionEnd` reasons after which the student goes on working, so Pi's session stays open (BND-6). */
+    continuingEndReasons: Type.Array(NonEmpty),
     maxEndMessageChars: PositiveCount,
     /** A test run's output keeps its last characters, where test runners print the summary. */
     maxTestOutputChars: PositiveCount,
@@ -402,6 +406,8 @@ export const PiConfigSchema = Section({
     loginShellArgs: Type.Array(NonEmpty, { minItems: 1 }),
     fallbackShell: NonEmpty,
     pathMarker: NonEmpty,
+    /** Prints PATH separated by colons in every shell. `$PATH` is a list in fish, which prints it with spaces. */
+    pathCommand: NonEmpty,
     loginShellTimeoutMs: PositiveMs,
   }),
   claudeCliTutor: Section({
@@ -436,6 +442,10 @@ export const PiConfigSchema = Section({
   }),
   spawn: Section({
     maxOutputBytes: PositiveCount,
+  }),
+  jsonReply: Section({
+    /** Only the end of a longer reply is searched for JSON: the answer comes last. */
+    maxSearchedChars: PositiveCount,
   }),
   video: Section({
     enabledByDefault: Type.Boolean(),
@@ -797,6 +807,7 @@ const VALUES: PiConfig = {
     claudeAuthStatusMs: 10_000,
     hookScriptMs: 75,
     spawnKillGraceMs: 2_000,
+    spawnExitDrainMs: 500,
   },
   retry: { maxRetries: 2, backoffMs: [500, 1_500] },
   agent: { stepLimit: 8, runTimeoutMs: 60_000, excludedComponentTypes: ["session-summary"], alwaysBuilderCheckedTypes: ["written-response"], maxFinalTextChars: 300, maxAlreadyAskedListed: 30 },
@@ -890,6 +901,7 @@ const VALUES: PiConfig = {
   },
   eventLog: { fileName: "events.jsonl", debugFileName: "debug-content.jsonl", debugByDefault: false, maxMetaStringChars: 200 },
   builderEvents: {
+    continuingEndReasons: ["clear"],
     testCommandPatterns: [
       "\\b(npm|pnpm|yarn|bun)\\s+(run\\s+)?test\\b",
       "\\b(npx|pnpm\\s+exec|bunx)\\s+(vitest|jest|mocha|playwright\\s+test)\\b",
@@ -934,7 +946,7 @@ const VALUES: PiConfig = {
     disableAllHooks: true,
     anyFilesText: "the files the question is about",
   },
-  macApp: { loginShellArgs: ["-l", "-i", "-c"], fallbackShell: "/bin/zsh", pathMarker: "__PI_LOGIN_PATH__", loginShellTimeoutMs: 5_000 },
+  macApp: { loginShellArgs: ["-l", "-i", "-c"], fallbackShell: "/bin/zsh", pathMarker: "__PI_LOGIN_PATH__", pathCommand: "/usr/bin/printenv PATH", loginShellTimeoutMs: 5_000 },
   claudeCliTutor: {
     envFlag: "PI_JSON_VIA_CLAUDE_CLI",
     // --no-session-persistence: the prompt holds the student's answer, so Claude Code keeps no record of it (PRV-1).
@@ -956,6 +968,7 @@ const VALUES: PiConfig = {
     maxFilesScanned: 2_000,
   },
   spawn: { maxOutputBytes: 1_048_576 },
+  jsonReply: { maxSearchedChars: 20_000 },
   video: { enabledByDefault: false, maxLengthSeconds: 45 },
   demo: { envFlag: "PI_FAKE_MODEL", repoDir: ["resources", "demo-repo"], agentDelayMs: 900, builderDelayMs: 1_400, agentRunUsd: 0.004, generateJsonUsd: 0.0008, settingsFileName: "claude-settings.demo.json", eventGapMs: 700, turnGapMs: 1_500, pollMs: 250, transcriptFileName: "demo-transcript.jsonl" },
   window: {

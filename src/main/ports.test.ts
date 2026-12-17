@@ -101,6 +101,30 @@ describe("nodeSpawn", () => {
     expect(Date.now() - started).toBeLessThan(5_000);
   });
 
+  it("settles soon after the command exits, even if a program it started still holds the output open", async () => {
+    const started = Date.now();
+    const result = await nodeSpawn("/bin/sh", ["-c", "printf out; sleep 8 & exit 3"], options);
+    expect(result).toEqual({ kind: "exited", exitCode: 3, stdout: "out", stderr: "" });
+    expect(Date.now() - started).toBeLessThan(5_000);
+  }, 15_000);
+
+  it("keeps output that arrives after the command exits", async () => {
+    const result = await nodeSpawn("/bin/sh", ["-c", "(sleep 0.2; printf late) & printf early"], options);
+    expect(result).toMatchObject({ kind: "exited", exitCode: 0, stdout: "earlylate" });
+  });
+
+  it("a program that keeps printing after the command exits can't hold Pi past the time limit", async () => {
+    const started = Date.now();
+    const result = await nodeSpawn("/bin/sh", ["-c", "(i=0; while [ $i -lt 60 ]; do echo x; i=$((i+1)); sleep 0.1; done) & exit 0"], { ...options, timeoutMs: 1_000 });
+    expect(result).toMatchObject({ kind: "exited", exitCode: 0 });
+    expect(Date.now() - started).toBeLessThan(4_000);
+  }, 15_000);
+
+  it("keeps every byte of a large output", async () => {
+    const result = await nodeSpawn(node, ["-e", "process.stdout.write('x'.repeat(900000))"], options);
+    expect(result.kind === "exited" && result.stdout.length).toBe(900_000);
+  });
+
   it("caps captured output at maxOutputBytes", async () => {
     const result = await nodeSpawn(node, ["-e", "process.stdout.write('x'.repeat(10000))"], { ...options, maxOutputBytes: 100 });
     expect(result.kind === "exited" && result.stdout.length).toBe(100);

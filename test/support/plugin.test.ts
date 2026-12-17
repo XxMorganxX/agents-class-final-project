@@ -110,10 +110,10 @@ describe("the /pi plugin's files", () => {
 describe("the /pi plugin's scripts against a running Pi", () => {
   it("the hook posts the fields Pi uses and exits 0 silently", async () => {
     const { home, received } = await piWithPairing();
-    const payload = { hook_event_name: "SessionEnd", session_id: SESSION, cwd: "/work/chat-app" };
+    const payload = { hook_event_name: "SessionEnd", session_id: SESSION, cwd: "/work/chat-app", reason: "prompt_input_exit" };
     // Up to three sends: a busy test machine can use up the script's 75 ms.
     for (let attempt = 0; attempt < 3 && received.length === 0; attempt++) {
-      const result = await run(HOOK, [], home, JSON.stringify({ ...payload, reason: "prompt_input_exit" }));
+      const result = await run(HOOK, [], home, JSON.stringify({ ...payload, permission_mode: "default" }));
       expect(result).toMatchObject({ kind: "exited", exitCode: 0, stdout: "", stderr: "" });
       for (let i = 0; i < 50 && received.length === 0; i++) await new Promise((r) => setTimeout(r, 10));
     }

@@ -16,6 +16,8 @@
 - **PIP-2** A card that depends on how the code runs is shown only after Claude Code agrees with its answer. If it disagrees, fails or takes too long, the card is dropped. (US-24)
 - **PIP-5 (new in Build and Test)** Claude Code checks the checklist of every "Explain it back" card, even if the agent didn't ask. If it disagrees, the card is dropped. If it can't check (at the 15-call limit, missing, logged out or failed), the card is shown unchecked within the normal 15 seconds, as before. Claude Code disagrees if any single point is false or relies on something the question doesn't state.
 - **PIP-3** A card is ready within 15 seconds, or 60 when Claude Code checks it. Otherwise it is dropped. (US-17)
+- **PIP-6 (new, 2026-12-17)** Claude Code's reply may quote code before its verdict. Pi reads every JSON object in the reply, last first, and takes the first one that has a verdict's fields. The same goes for the model's JSON replies.
+- **PIP-7 (new, 2026-12-17)** If the code a card is about was edited while the card was being checked, the card carries the "code changed" note from the start. (CRD-4)
 - **PIP-4 (new)** The metadata log names a dropped card's type, or a tool, only if Pi knows it. (NFR-4.2, CHK-3)
 
 ## Cost

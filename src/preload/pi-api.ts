@@ -61,5 +61,6 @@ export function createPiApi(ipc: IpcRendererLike, drawsOwnControls: boolean): Pi
     onCardUpdated: (callback: (patch: CardPatch) => void) => subscribe("card:updated", (e) => e.patch, callback),
     onStatus: (callback: (status: StatusView) => void) => subscribe("status:changed", (e) => e.status, callback),
     onSetup: (callback: (results: StepResult[]) => void) => subscribe("setup:changed", (e) => e.results, callback),
+    onFeedReset: (callback: () => void) => subscribe("feed:reset", () => undefined, () => callback()),
   };
 }

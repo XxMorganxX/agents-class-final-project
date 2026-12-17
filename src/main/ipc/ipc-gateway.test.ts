@@ -62,7 +62,8 @@ describe("IpcGateway (C18)", () => {
     gateway.cardUpdated({ cardId: card.cardId, codeChanged: true });
     gateway.statusChanged(STATUS);
     gateway.setupChanged([{ step: "repo", status: "pass" }]);
-    expect(contents.sent.map((s) => s.channel)).toEqual(["card:added", "card:updated", "status:changed", "setup:changed"]);
+    gateway.feedReset();
+    expect(contents.sent.map((s) => s.channel)).toEqual(["card:added", "card:updated", "status:changed", "setup:changed", "feed:reset"]);
     for (const { channel, payload } of contents.sent) {
       expect(payload).toMatchObject({ channel });
       expect(check(IpcEvent, payload).ok).toBe(true);

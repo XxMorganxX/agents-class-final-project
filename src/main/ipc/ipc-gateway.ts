@@ -71,6 +71,10 @@ export class IpcGateway implements FeedSink {
     this.push({ channel: "status:changed", status });
   }
 
+  feedReset(): void {
+    this.push({ channel: "feed:reset" });
+  }
+
   setupChanged(results: StepResult[]): void {
     this.push({ channel: "setup:changed", results });
   }

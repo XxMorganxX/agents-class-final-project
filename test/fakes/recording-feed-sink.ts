@@ -1,7 +1,7 @@
 import type { FeedSink } from "../../src/main/session/feed-sink";
 import type { CardPatch, CardView, StatusView } from "../../src/shared/schemas";
 
-export type FeedCall = { kind: "added"; card: CardView<unknown> } | { kind: "updated"; patch: CardPatch } | { kind: "status"; status: StatusView };
+export type FeedCall = { kind: "added"; card: CardView<unknown> } | { kind: "updated"; patch: CardPatch } | { kind: "status"; status: StatusView } | { kind: "reset" };
 
 /**
  * A FeedSink that records every call (U5's full-app check, unit-of-work.md). `cards()` replays the
@@ -22,10 +22,15 @@ export class RecordingFeedSink implements FeedSink {
     this.calls.push({ kind: "status", status });
   }
 
+  feedReset(): void {
+    this.calls.push({ kind: "reset" });
+  }
+
   cards(): CardView<unknown>[] {
     const views = new Map<string, CardView<unknown>>();
     for (const call of this.calls) {
-      if (call.kind === "added") views.set(call.card.cardId, call.card);
+      if (call.kind === "reset") views.clear();
+      else if (call.kind === "added") views.set(call.card.cardId, call.card);
       else if (call.kind === "updated") {
         const view = views.get(call.patch.cardId);
         if (view === undefined) continue;

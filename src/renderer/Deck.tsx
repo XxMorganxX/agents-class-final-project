@@ -29,7 +29,20 @@ const TYPE_LABEL: Readonly<Record<string, string>> = {
 const SUMMARY_TYPE = "session-summary";
 const ignore = () => undefined;
 
-export function Deck(props: { readonly api: PiApi; readonly registry: CardRegistry; onOpenSetup(): void }) {
+interface DeckProps {
+  readonly api: PiApi;
+  readonly registry: CardRegistry;
+  onOpenSetup(): void;
+}
+
+/** The deck of the session going on now. A fresh session (BND-4) starts it over, so nothing of the old one stays. */
+export function Deck(props: DeckProps) {
+  const [session, setSession] = useState(1);
+  useEffect(() => props.api.onFeedReset(() => setSession((n) => n + 1)), [props.api]);
+  return <SessionDeck key={session} {...props} />;
+}
+
+function SessionDeck(props: DeckProps) {
   const { api, registry } = props;
   const feed = useFeed(api);
   const [dismissed, setDismissed] = useState<ReadonlySet<CardId>>(new Set());

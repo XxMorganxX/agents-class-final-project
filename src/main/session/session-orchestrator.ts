@@ -144,6 +144,7 @@ export class SessionOrchestrator {
   private summaryEndedAt: Iso | undefined;
   private disposed = false;
   private lastStatus = "";
+  private readonly unsubscribe: readonly (() => void)[];
   /** The graders' and the judge's model: a successful call clears the model notice (US-28). */
   private readonly gradingModel: TutorModel;
 
@@ -157,11 +158,13 @@ export class SessionOrchestrator {
         current.kind === "builder" && next.kind === "builder" ? { kind: "builder", events: [...current.events, ...next.events], receivedAt: next.receivedAt } : next,
       onChange: () => this.pushStatus(),
     });
-    deps.budget.onCapReached(() => this.pushStatus());
-    deps.log.onWriteFailure(() => {
-      this.logWriteFailed = true;
-      this.pushStatus();
-    });
+    this.unsubscribe = [
+      deps.budget.onCapReached(() => this.pushStatus()),
+      deps.log.onWriteFailure(() => {
+        this.logWriteFailed = true;
+        this.pushStatus();
+      }),
+    ];
     const model = deps.model;
     this.gradingModel = {
       generateJson: async (schema, request, signal) => {
@@ -325,6 +328,11 @@ export class SessionOrchestrator {
     this.maybeShowSummary();
   }
 
+  /** End session was pressed, or the Claude Code session Pi follows ended. */
+  get ended(): boolean {
+    return this.sessionEnded;
+  }
+
   snapshot(): FeedSnapshot {
     return { cards: [...this.cards.values()].map((entry) => entry.view), status: this.status() };
   }
@@ -340,9 +348,13 @@ export class SessionOrchestrator {
     }
   }
 
-  /** Quit: stops the run in progress, drops queued runs and grading retries. */
+  /**
+   * Quit, or a fresh session taking over (BND-4): stops the run in progress, drops queued runs and
+   * grading retries, and writes nothing more to the feed.
+   */
   dispose(): void {
     this.disposed = true;
+    for (const off of this.unsubscribe) off();
     this.lifetime.abort();
     this.queue.clear(() => true);
     for (const entry of this.cards.values()) if (entry.retryTimer !== undefined) this.deps.clock.clearTimeout(entry.retryTimer);
@@ -898,6 +910,7 @@ export class SessionOrchestrator {
   }
 
   private emit(call: () => void): void {
+    if (this.disposed) return;
     try {
       call();
     } catch (cause) {

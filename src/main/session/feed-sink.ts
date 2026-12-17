@@ -14,6 +14,8 @@ export interface FeedSink {
   cardAdded(card: CardView<unknown>): void;
   cardUpdated(patch: CardPatch): void;
   statusChanged(status: StatusView): void;
+  /** A fresh session started (BND-4): every card so far is gone. */
+  feedReset(): void;
 }
 
 export class FeedRelay implements FeedSink {
@@ -35,6 +37,10 @@ export class FeedRelay implements FeedSink {
 
   statusChanged(status: StatusView): void {
     this.each((sink) => sink.statusChanged(status));
+  }
+
+  feedReset(): void {
+    this.each((sink) => sink.feedReset());
   }
 
   private each(call: (sink: FeedSink) => void): void {

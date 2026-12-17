@@ -188,6 +188,8 @@ export const IpcEvent = Type.Union([
   Type.Object({ channel: Type.Literal("card:updated"), patch: CardPatch }),
   Type.Object({ channel: Type.Literal("status:changed"), status: StatusView }),
   Type.Object({ channel: Type.Literal("setup:changed"), results: Type.Array(StepResult) }),
+  /** A fresh session started (U2 BND-4): the window forgets its cards and asks for a new snapshot. */
+  Type.Object({ channel: Type.Literal("feed:reset") }),
 ]);
 export type IpcEvent = Static<typeof IpcEvent>;
 export type IpcEventChannel = IpcEvent["channel"];
@@ -230,4 +232,5 @@ export interface PiApi {
   onCardUpdated(callback: (patch: CardPatch) => void): () => void;
   onStatus(callback: (status: StatusView) => void): () => void;
   onSetup(callback: (results: StepResult[]) => void): () => void;
+  onFeedReset(callback: () => void): () => void;
 }

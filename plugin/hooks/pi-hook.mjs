@@ -31,6 +31,7 @@ const FIELDS = [
   "tool_use_id",
   "prompt_id",
   "stop_hook_active",
+  "reason",
 ];
 const TOOL_INPUT_FIELDS = ["file_path"];
 
