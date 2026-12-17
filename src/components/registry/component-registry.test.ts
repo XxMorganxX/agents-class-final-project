@@ -91,15 +91,37 @@ describe("ComponentRegistry validation", () => {
 });
 
 describe("ComponentRegistry.showComponentSchema (Q4 A)", () => {
-  it("is a union with one variant per registered type", () => {
+  it("offers every registered type and its fields", () => {
     const registry = new ComponentRegistry();
     registry.register(testFlashcardType());
     registry.register(testNoteType());
     const schema = registry.showComponentSchema();
     expect(check(schema, component("test-flashcard", { front: "f", back: "b" })).ok).toBe(true);
     expect(check(schema, component("test-note", { text: "hello" })).ok).toBe(true);
-    expect(check(schema, component("test-note", { front: "f", back: "b" })).ok).toBe(false);
+    expect(check(schema, component("test-note", { neither: "type's fields" })).ok).toBe(false);
     expect(check(schema, component("multiple-choice", { text: "hello" })).ok).toBe(false);
+  });
+
+  it("is one object with type, concept and fields at the top, because pi sends Claude only those (REG-6)", () => {
+    const registry = new ComponentRegistry();
+    registry.register(testFlashcardType());
+    const shape = () => JSON.parse(JSON.stringify(registry.showComponentSchema())) as Record<string, unknown>;
+    const object = { type: "object", required: ["type", "concept", "fields"], properties: { type: expect.anything(), concept: expect.anything(), fields: expect.anything() } };
+    expect(shape()).toMatchObject(object);
+    expect(shape()).not.toHaveProperty("anyOf");
+    registry.register(testNoteType());
+    expect(shape()).toMatchObject(object);
+    expect(shape()).not.toHaveProperty("anyOf");
+  });
+
+  it("leaves a type sent with another type's fields to validateFields, which refuses it (REG-2, REG-6)", () => {
+    const registry = new ComponentRegistry();
+    registry.register(testFlashcardType());
+    registry.register(testNoteType());
+    const mixed = component("test-note", { front: "f", back: "b" });
+    expect(check(registry.showComponentSchema(), mixed).ok).toBe(true);
+    expect(registry.validateFields("test-note", mixed.fields).ok).toBe(false);
+    expect(check(registry.showComponentSchema((type) => type === "test-note"), mixed).ok).toBe(false);
   });
 
   it("changes when a type is added or removed", () => {
@@ -139,7 +161,6 @@ describe("ComponentRegistry.showComponentSchema (Q4 A)", () => {
     const registry = new ComponentRegistry();
     registry.register(testFlashcardType());
     expect(() => JSON.stringify(registry.showComponentSchema())).not.toThrow();
-    expect(JSON.parse(JSON.stringify(registry.showComponentSchema()))).toHaveProperty("anyOf");
   });
 });
 
@@ -168,9 +189,11 @@ describe("ComponentRegistry properties", () => {
     fc.assert(
       fc.property(registryArb, typeName, fc.oneof(fieldKinds.chain(valueFor), fc.anything()), (defs, type, v) => {
         const registry = build(defs);
-        const viaUnion = check(registry.showComponentSchema(), component(type, { v })).ok;
-        const viaType = registry.list().includes(type) && registry.validateFields(type, { v }).ok;
-        expect(viaUnion).toBe(viaType);
+        const viaTool = check(registry.showComponentSchema(), component(type, { v })).ok;
+        const viaItsType = check(registry.showComponentSchema((t) => t === type), component(type, { v })).ok;
+        const registered = registry.list().includes(type);
+        expect(viaTool).toBe(registered && registry.list().some((t) => registry.validateFields(t, { v }).ok));
+        expect(viaItsType).toBe(registered && registry.validateFields(type, { v }).ok);
       }),
     );
   });

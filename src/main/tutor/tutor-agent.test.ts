@@ -368,6 +368,15 @@ describe("TutorAgent", () => {
   });
 
   describe("regeneration (FR-2.4)", () => {
+    it("never shows a type sent with another type's fields: it is fixed once or dropped (REG-2, REG-6)", async () => {
+      const mixed = { name: "show_component", params: { ...explanationCall().params, type: "system-design-graph" } };
+      const still = setup({ script: { agent: [step([mixed])], json: [{ value: mixed.params }] } });
+      expect(await still.run()).toMatchObject({ kind: "dropped", reason: "invalid-twice" });
+      const graph = { type: "system-design-graph", concept: "connection-registry", fields: { title: "Rooms", mermaid: "graph TD; A-->B" } };
+      const fixed = setup({ script: { agent: [step([mixed])], json: [{ value: graph }] } });
+      expect(await fixed.run()).toMatchObject({ kind: "shown", card: { type: "system-design-graph" } });
+    });
+
     it("asks the model once to fix a component whose code reference is wrong, and shows the fix", async () => {
       const fixed = explanationCall().params;
       const { run, fake } = setup({ script: { agent: [step([explanationCall("connection-registry", { codeRef: { filePath: "src/hub.js", startLine: 3, endLine: 300 } })])], json: [{ value: fixed }] } });

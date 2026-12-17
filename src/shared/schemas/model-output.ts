@@ -11,8 +11,12 @@ import { Type, type Static } from "typebox";
 export const checklistJudgement = (points: number) => Type.Object({ hit: Type.Array(Type.Integer({ minimum: 1, maximum: points })) });
 export type ChecklistJudgement = Static<ReturnType<typeof checklistJudgement>>;
 
-/** predictionJudgeSystem prompt (FD rule 3). */
+/**
+ * predictionJudgeSystem prompt (FD rule 3). The model compares first, then picks: asked for the outcome
+ * alone, Haiku sometimes graded backwards (GRD-9). The comparison is never logged or shown.
+ */
 export const PredictionJudgement = Type.Object({
+  comparison: Type.Optional(Type.String()),
   outcome: Type.Union([Type.Literal("right"), Type.Literal("wrong"), Type.Literal("no-result")]),
 });
 export type PredictionJudgement = Static<typeof PredictionJudgement>;

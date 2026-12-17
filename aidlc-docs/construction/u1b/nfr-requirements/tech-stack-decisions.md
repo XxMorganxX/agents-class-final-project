@@ -4,7 +4,7 @@ U1b adds no library. It uses the stack approved in U1a.
 
 | Area | Decision | Reason |
 |---|---|---|
-| Card schemas | TypeBox union, one variant per card type | The same definition checks the card and tells the model what it may propose |
+| Card schemas | TypeBox, one schema per card type. The tool given to the model is one object whose `type` and `fields` list the choices (REG-6) | The same definition checks the card and tells the model what it may propose |
 | Log format | One JSON object per line | Can be added to without rewriting the file, and read with any tool |
 | Log storage | Two plain files, no database or log library | One writer and small files; rotation isn't needed (Q4) |
 | Money | Whole millionths of a dollar | Avoids rounding drift |

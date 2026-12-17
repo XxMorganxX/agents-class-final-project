@@ -27,6 +27,14 @@ MOD-2 (U1a), C4 in `components.md` and `component-methods.md`, and US-31. US-19 
 - The 4 end-to-end tests pass in the real app window, in demo mode, in a separate copy.
 - The six demo screenshots match `docs/images/demo/` by eye, apart from the window buttons Linux draws. In one, the footer takes two lines because a new card arrived while the next was being prepared. U4 didn't touch the footer.
 
+## Changed after approval, found in Build and Test (2026-12-16, go-ahead from Alex)
+
+| Rule | Change | Files |
+|---|---|---|
+| GRD-9 | Haiku sometimes graded a prediction backwards. It now compares the prediction with the result in one sentence, then picks the outcome. Only the outcome is kept. The reply limit goes from 100 to 200 tokens | `src/shared/config.ts`, `src/shared/schemas/model-output.ts` |
+
+Explain-it-back grading has no comparison step either. Its risk wasn't measured and nothing changed there. No screen changes.
+
 ## Still open
 
 1. **U3:** grading by number hasn't run against a real model. It needs an API key.

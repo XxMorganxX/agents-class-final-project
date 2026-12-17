@@ -176,24 +176,26 @@ describe("data-graphic tables (DAT-2)", () => {
   });
 });
 
-describe("show_component union over the core types (US-12, US-13)", () => {
+describe("show_component schema over the core types (US-12, US-13)", () => {
   const registry = filledRegistry();
-  const union = registry.showComponentSchema();
+  const tool = registry.showComponentSchema();
 
-  it("accepts a component exactly when its fields are valid for its own type", () => {
+  it("accepts every valid component, and with one type offered, exactly that type's fields (REG-6)", () => {
     const arbPair = fc.constantFrom(...TYPES).chain((fieldsType) =>
       fc.tuple(fc.constant(fieldsType), CORE_TYPE_ARBITRARIES[fieldsType]!.fields, fc.constantFrom(...TYPES), arbConceptId),
     );
     fc.assert(
       fc.property(arbPair, ([fieldsType, fields, claimedType, concept]) => {
-        const accepted = check(union, { type: claimedType, concept, fields }).ok;
-        expect(accepted).toBe(registry.validateFields(claimedType, fields).ok);
-        if (claimedType === fieldsType) expect(accepted).toBe(true);
+        const component = { type: claimedType, concept, fields };
+        expect(check(tool, component).ok).toBe(true);
+        const ofItsType = check(registry.showComponentSchema((type) => type === claimedType), component).ok;
+        expect(ofItsType).toBe(registry.validateFields(claimedType, fields).ok);
+        if (claimedType === fieldsType) expect(ofItsType).toBe(true);
       }),
     );
   });
 
   it("rejects a type that isn't one of the eight", () => {
-    expect(check(union, { type: "video", concept: "broadcast", fields: {} }).ok).toBe(false);
+    expect(check(tool, { type: "video", concept: "broadcast", fields: {} }).ok).toBe(false);
   });
 });

@@ -120,7 +120,7 @@ test/
 - **Responsibilities:**
   - Register a type: its name, field schema, response schema (or none), whether it is an exercise, whether it refers to code, and its grader (main) or card renderer (renderer).
   - Validate a component's fields and a student's response against the type's schemas.
-  - Build the `show_component` parameter schema as a union of every registered type (Q4 A). The union is built when an agent session starts, so plug-in types appear only once registered (analysis 8).
+  - Build the `show_component` parameter schema from every registered type (Q4 A): one object whose `type` and `fields` are unions (REG-6 in U1b). C10 checks that the fields match the type. The union is built when an agent session starts, so plug-in types appear only once registered (analysis 8).
   - The main half holds graders. The renderer half holds card renderers. Both are keyed by the same type name.
 - **Interface:** `ComponentRegistry` (main) and `CardRegistry` (renderer). See `component-methods.md`.
 - **Stories:** US-13, US-12, US-10.

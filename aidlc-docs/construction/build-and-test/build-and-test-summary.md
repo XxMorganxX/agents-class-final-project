@@ -2,20 +2,34 @@
 
 This covers the whole product (Vibe Killer, commit `1857118`), tested on 2026-12-16. The earlier results of the December 7 task are in `audit.md` and in this file's Git history.
 
-**In short:** the app builds from source, and every automated test passes. It has not been shown to work in a live session: no real model has written a card in any recorded run, and the installed Mac app wasn't checked.
+**In short:** the app builds from source, and every automated test passes. The first live runs found two bugs that the tests had missed, and both are fixed. Live checking is still small, and the installed Mac app wasn't checked.
 
-## Note added after approval (2026-12-16, about 10:15 PM Eastern)
+## Live runs after approval (2026-12-16, from about 10:15 PM Eastern)
 
-The results below were approved before this run and are unchanged, so where they say no key or live session existed, that was true at the time.
+Alex approved the results below before these runs. Rows that the runs changed are marked "After approval".
 
-The first live session was then run on Alex's Linux laptop, with a real key, real Claude Code and the real Haiku model.
+The live runs used Alex's Linux laptop, a real key, real Claude Code and the real Haiku model. The Claude session that coordinates this work ran them for Alex. They found two bugs, and Alex gave the go-ahead to fix both.
 
-- **Worked:** `/pi:start` connected from a real session, and all four setup checks passed.
-- **Failed: no card was shown.** In both tutor runs after the first task, Haiku called `show_component`, and every call was rejected: 4 of 4, then 3 of 3. The app's log gave the outcome as `nothing-to-teach` / `model-declined`, which hides the real cause. The cause isn't known yet.
-- **Edits made through a shell command are never noticed.** The hook covers only Edit, Write and MultiEdit.
-- **The setup screen doesn't refresh** after `/pi:start` connects. The student must press **Check again**.
+**What worked:** `/pi:start` connected from a real session, and all four setup checks passed.
 
-All three problems are open. Nothing has been changed or fixed.
+**Bug 1, fixed: no real card was ever shown.** Haiku called `show_component`, and every call was rejected: 4 of 4 in one tutor run, then 3 of 3 in the next. The tool's inputs were a list of alternatives, and the pi toolkit sends Claude only named inputs, so Haiku was told the tool takes none. The scripted model skips that step, so every automated test passed.
+
+- Fix (REG-6): the tool's inputs are one object with `type`, `concept` and `fields`. New tests check the request pi builds for Claude and for OpenAI.
+- With the fix, 3 of 3 single runs showed a prediction card, in 4.1 to 6.7 seconds.
+
+**Bug 2, fixed: Haiku sometimes graded a prediction backwards.** In a live session a wrong prediction was graded "right". Over 5 cases, 8 tries each, 9 of 40 grades were wrong.
+
+- Fix (GRD-9): the model compares the prediction with the result in one sentence before it picks the outcome.
+- With that, 0 of 40 were wrong. It is a small check on the same 5 cases. It also required the sentence, while the app asks for it but accepts a reply without it.
+- Explain-it-back grading also asks for the answer with no comparison first, so it may have the same weakness. That wasn't measured or changed.
+
+**Question generation (AC-4):** before the first fix, 50 runs made 0 questions. With it, 50 runs made 15, for $0.036. AC-4 asks for 20, and nobody has marked these yet. They are in the [review sheet](./ac4-review-2026-12-16.md).
+
+**Still open, not changed:**
+
+- The log records a rejected card as `nothing-to-teach` / `model-declined`, which hides the real cause.
+- Edits Claude makes through a shell command are never noticed. The hook covers only Edit, Write and MultiEdit.
+- The setup screen doesn't refresh after `/pi:start` connects. The student must press **Check again**.
 
 ## Build
 
@@ -46,7 +60,7 @@ No coverage figure is measured.
 | Check | Result |
 |---|---|
 | Grading on a real Claude login, with the final prompts (`npm run test:live:cli`) | 3 of 3 passed on 2026-12-16. It is a small check: one full answer graded "got it", one wrong answer "not yet". It left no session file behind |
-| Writing cards with a real model | **Never recorded.** It needs an API key, and this machine has none |
+| Writing cards with a real model | Not recorded before approval. After approval: every card was rejected, then 3 of 3 single runs worked with the fix |
 | Claude checking an answer key (`builder.live.test.ts`) | **Not run** |
 | OpenAI | Only a made-up key was tried, on 2026-11-30. OpenAI refused it, as expected. No real call has been made |
 
@@ -57,7 +71,7 @@ No coverage figure is measured.
 | AC-1 Chat app built live with Claude Code | **Not done** |
 | AC-2 The demo shows the app's real responses | **Not met** by the recorded demo, which uses demo mode, where the model and Claude Code are scripted |
 | AC-3 Every answerable card type, the before-and-after check, no crash, tests pass | Met in demo mode by the end-to-end tests. Not tried in a live session |
-| AC-4 20 generated questions, at least 90% with a right answer key | **Not done.** It needs a key and a teammate to mark the questions |
+| AC-4 20 generated questions, at least 90% with a right answer key | **Not done.** After approval: 15 questions made, not yet marked by a person |
 | AC-5 Works without videos | The demo runs in a fresh clone with no video tools installed. The laptop itself wasn't new. The second half doesn't apply, because videos were dropped |
 | AC-6 Clean install, and hooks removed leave the settings file unchanged | **Partly.** Automated tests cover removal. No teammate has followed the README on a Mac, and the real settings file wasn't touched |
 
@@ -67,7 +81,7 @@ These story criteria need a person to look at real output, so they are open: ten
 
 ## Also not tested
 
-- `/pi:start` in a real Claude Code session with the finished code. On 2026-12-16 the launcher was seen to run from a real session, but a stand-in took the place of the app.
+- `/pi:start` in a real Claude Code session on a Mac. After approval it connected on Linux.
 - The plugin and the installed hooks active together in a real session
 - The hook scripts' load test on a Mac with the finished code
 - Videos: not built
@@ -75,7 +89,7 @@ These story criteria need a person to look at real output, so they are open: ten
 ## Overall
 
 - **Build:** success from source. The Mac app is not verified.
-- **Automated tests:** all pass.
+- **Automated tests:** all pass. With the two fixes, 1,333 passed and 1 was skipped on Linux.
 - **Ready for Operations:** not assessed. The project stops after Build and Test.
 
 ## Instructions

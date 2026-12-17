@@ -19,6 +19,7 @@
 - **GRD-5** All points: "Got it". At least half: "Partly". Otherwise: "Not yet". The card shows its own wording of each point.
 - **GRD-6** A blank answer is "Not yet" without a model call.
 - **GRD-7** A prediction is judged only when the actual result arrives, from a test Claude already ran or from the student. Pi never runs code. (US-21)
+- **GRD-9 (changed in Build and Test)** To judge a prediction, the model first writes one sentence comparing it with what happened, then picks the outcome. Pi keeps only the outcome. The sentence is never shown or logged, because it can repeat the student's answer.
 - **GRD-8** A test run about other code doesn't settle a prediction. The card keeps waiting, and with no result by the end it counts as "no result".
 
 ## Diagrams and data

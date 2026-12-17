@@ -1,9 +1,9 @@
 /**
  * C3 Component Registry, main half: the one place in main that knows which lesson component types
  * exist (FR-2.2, FR-2.6). It validates fields and responses and builds the `show_component` parameter
- * schema as a union of every registered type (Q4 A).
+ * schema from every registered type (Q4 A).
  *
- * The union is rebuilt on every call, so a type added or removed (the video plug-in's seam) shows up
+ * The schema is rebuilt on every call, so a type added or removed (the video plug-in's seam) shows up
  * in the next agent session (analysis 8).
  */
 import { Type, type TSchema } from "typebox";
@@ -94,19 +94,23 @@ export class ComponentRegistry {
   }
 
   /**
-   * The `show_component` tool's parameters: `{ type, concept, fields }`, one variant per registered
-   * type, so the agent can only propose registered types (US-12, US-13). C10 still checks concept
-   * ids against config and fields again, because a provider may not enforce the schema.
+   * The `show_component` tool's parameters: `{ type, concept, fields }`, offering only registered
+   * types (US-12, US-13). It is one object, never a union at the top: pi builds Claude's tool from the
+   * top-level `properties`, so a union there reaches the model as a tool with no inputs (REG-6).
+   * `fields` takes any offered type's fields; C10 checks them against the proposed type, and concept
+   * ids against config.
    *
-   * `include` leaves types out (U3): the agent's union skips `config.agent.excludedComponentTypes`
+   * `include` leaves types out (U3): the agent's schema skips `config.agent.excludedComponentTypes`
    * (the session summary is built from the record, never by the model), and C10's one regeneration
    * call asks for the proposed type only.
    */
   showComponentSchema(include: (type: ComponentTypeName) => boolean = () => true): TSchema {
-    const variants = [...this.types.values()].filter((def) => include(def.type)).map((def) =>
-      Type.Object({ type: Type.Literal(def.type), concept: ConceptId, fields: def.fields }, { additionalProperties: false }),
+    const defs = [...this.types.values()].filter((def) => include(def.type));
+    const oneOf = (schemas: TSchema[]): TSchema => (schemas.length === 1 ? schemas[0]! : Type.Union(schemas));
+    return Type.Object(
+      { type: oneOf(defs.map((def) => Type.Literal(def.type))), concept: ConceptId, fields: oneOf(defs.map((def) => def.fields)) },
+      { additionalProperties: false },
     );
-    return Type.Union(variants);
   }
 }
 

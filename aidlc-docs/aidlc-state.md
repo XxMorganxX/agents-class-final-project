@@ -4,7 +4,7 @@
 - **Project Name**: Anti-Vibe Coding. The app is Vibe Killer (working name: Pi)
 - **Project Type**: Greenfield at Inception; Construction started from the prototype built on 2026-11-29
 - **Start Date**: 2026-11-19T18:01:04Z
-- **Current Stage**: CONSTRUCTION - every unit, Build and Test, and the changes carried back are approved (Alex, 2026-12-16; Alex says the team is OK with it). Open: the first live session after approval showed no cards, because every card Haiku wrote was rejected. See the note in `construction/build-and-test/build-and-test-summary.md`. Not fixed. Operations not started, and not planned for this project.
+- **Current Stage**: CONSTRUCTION - every unit, Build and Test, and the changes carried back are approved (Alex, 2026-12-16; Alex says the team is OK with it). Live runs after approval found two bugs: every real card was rejected (REG-6), and some predictions were graded backwards (GRD-9). Both are fixed, with Alex's go-ahead. What is still open is in `construction/build-and-test/build-and-test-summary.md`. Operations not started, and not planned for this project.
 - **AI-DLC Version**: v1.0.1
 - **Input Documents**: `docs/founding-idea.md` (vision), `docs/technical-environment.md` (technical environment)
 
@@ -81,7 +81,7 @@ The checkboxes above are for the bounded task of 2026-12-07 only. Progress for t
 | U6 | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) |
 | U7 (optional) | Dropped (cutoff 2026-12-10 passed) | | | |
 
-- [x] Build and Test (whole product; approved 2026-12-16, Alex). A live problem found after approval is open
+- [x] Build and Test (whole product; approved 2026-12-16, Alex). Two bugs found in live runs after approval are fixed
 - [x] Changes carried back to the Inception documents, vision, technical environment and README
 
 ### Final Project Task Progress (2026-12-07)

@@ -61,6 +61,20 @@ describe("judgePrediction (FD rule 3, US-21, US-29)", () => {
     for (const part of [freeText.situation, "Three: Ana's tab and both of Sam's", "3 sockets got the message"]) expect(request.request.user).toContain(part);
   });
 
+  it("has the model compare the prediction with the result before it picks an outcome (GRD-9)", () => {
+    const system = CONFIG.prompts.predictionJudgeSystem;
+    const reply = system.slice(system.indexOf("Reply with JSON only"));
+    expect(reply.indexOf('"comparison"')).toBeGreaterThan(-1);
+    expect(reply.indexOf('"comparison"')).toBeLessThan(reply.indexOf('"outcome"'));
+    expect(Object.keys(PredictionJudgement.properties)).toEqual(["comparison", "outcome"]);
+  });
+
+  it("keeps only the outcome: the comparison can repeat the student's answer (GRD-9, NFR-4.2)", async () => {
+    const model = new FakeTutorModel({ json: [{ value: { comparison: "The student said three and three got it.", outcome: "right" } }] });
+    const result = await judgePrediction({ fields: freeText, prediction: { text: "Three" }, actual: fromTests("3 sockets"), model, signal: signal() });
+    expect(result).toEqual({ ok: true, value: { kind: "prediction", outcome: "right" } });
+  });
+
   it("asks the model about an option prediction when the result matches no option", async () => {
     const model = new FakeTutorModel({ json: [{ value: { outcome: "wrong" } }] });
     const result = await judgePrediction({ fields: withOptions, prediction: { choice: 0 }, actual: fromTests("three sockets"), model, signal: signal() });

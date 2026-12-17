@@ -6,6 +6,8 @@ import { fauxAssistantMessage, fauxProvider, fauxText, fauxToolCall, InMemoryCre
 import { ModelRuntime } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { registerCoreComponentTypes } from "../../components/core-types";
+import { ComponentRegistry } from "../../components/registry/component-registry";
 import { CONFIG, type PiConfig } from "../../shared/config";
 import { systemClock } from "../ports";
 import { PiTutorModel, classifyModelError, type PiRuntimeHandle } from "./pi-tutor-model";
@@ -267,5 +269,43 @@ describe("PiTutorModel reports what a failed call spent (U3 verification, US-27)
     const result = await pi.runAgent(agentRequest([read], { timeoutMs: 150 }), signal());
     expect(result).toEqual({ ok: false, error: expect.objectContaining({ kind: "timeout" }) });
     expect(!result.ok && result.error.usage?.inputTokens).toBeGreaterThan(0);
+  });
+});
+
+/**
+ * The faux provider never turns tools into a provider's request, which is how a show_component with no
+ * inputs got past every test (found in the first live session, 2026-12-16). These build the real request.
+ */
+describe("show_component in the request pi builds (REG-6)", () => {
+  const registry = new ComponentRegistry();
+  registerCoreComponentTypes(registry);
+  const parameters = registry.showComponentSchema();
+  const context = { messages: [{ role: "user" as const, content: "hi", timestamp: 0 }], tools: [{ name: "show_component", description: "d", parameters }] };
+
+  /** The request pi built for a provider, taken just before it would be sent. */
+  async function toolSentTo(provider: "anthropic" | "openai"): Promise<Record<string, unknown> | undefined> {
+    const runtime = await ModelRuntime.create({ credentials: new InMemoryCredentialStore(), modelsPath: null, allowModelNetwork: false, refreshOnCreate: false });
+    await runtime.setRuntimeApiKey(provider, "not-a-key");
+    const model = runtime.getModel(provider, CONFIG.model.providers[provider].id);
+    if (model === undefined) throw new Error(`pi has no ${provider} model`);
+    type Tools = { tools?: Record<string, unknown>[] };
+    let request: Tools & { input?: Tools[] } = {};
+    await runtime.completeSimple(model, context, {
+      onPayload: (payload: unknown) => {
+        request = JSON.parse(JSON.stringify(payload)) as typeof request;
+        throw new Error("stop before sending");
+      },
+    });
+    // pi sends some OpenAI models their tools inside `input`.
+    return [request, ...(request.input ?? [])].flatMap((part) => part.tools ?? [])[0];
+  }
+  const inputs = { type: "object", required: ["type", "concept", "fields"], properties: { type: expect.anything(), concept: expect.anything(), fields: expect.anything() } };
+
+  it("tells Claude about type, concept and fields", async () => {
+    expect((await toolSentTo("anthropic"))?.input_schema).toMatchObject(inputs);
+  });
+
+  it("tells OpenAI the same", async () => {
+    expect((await toolSentTo("openai"))?.parameters).toMatchObject(inputs);
   });
 });

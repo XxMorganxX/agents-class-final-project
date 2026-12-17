@@ -5,6 +5,7 @@
 ## Card types (US-13)
 
 - **REG-1** The agent can only propose a registered card type. The tool it is given lists exactly the registered types, each with its own fields.
+- **REG-6 (changed in Build and Test)** The tool's inputs are one object with three named parts: type, concept and fields. The agent toolkit passes only named parts on to Claude, so a list of alternatives at the top reaches the model as a tool with no inputs. The tool alone doesn't catch one type sent with another type's fields; REG-2 does, before anything is shown.
 - **REG-2** Fields and responses are checked against their type's schema before use. A type that isn't registered never passes.
 - **REG-3** Registering the same type twice, or an exercise with no response schema, is a bug in Pi and stops the launch.
 - **REG-4** A new type needs no change to the registry, the agent loop, the feed or grading.

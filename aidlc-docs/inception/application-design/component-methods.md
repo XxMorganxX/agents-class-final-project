@@ -87,7 +87,7 @@ class ComponentRegistry {                         // main
   list(): ComponentType[];
   validateFields(type: ComponentType, fields: unknown): Result<unknown, SchemaError[]>;
   validateResponse(type: ComponentType, response: unknown): Result<unknown, SchemaError[]>;
-  showComponentSchema(): TSchema;                       // union of all registered types (Q4 A)
+  showComponentSchema(): TSchema;                       // one object { type, concept, fields }; type and fields are unions over the registered types (Q4 A, REG-6)
 }
 
 interface CardProps<F, R> {

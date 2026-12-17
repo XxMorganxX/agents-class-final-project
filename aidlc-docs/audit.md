@@ -1350,3 +1350,27 @@ I think A, yes, but also, if someone has the hooks and the plugin, Pi needs to i
 **Context**: CONSTRUCTION - found after the Build and Test approval, which doesn't cover these findings. The cause is being looked into; a fix will be proposed through the workflow.
 
 ---
+
+## User Message - Using the Claude Plan for Testing
+**Timestamp**: 2026-12-17T03:24:57Z
+**User Input (Alex's own words, word for word, about 10:22 PM Eastern, relayed by the coordinating Claude session)**: "anythign else left to do for the aidlc? right now im thinking just testing agents on the code like you are now USING MY PLAN AND NOT API KEYs. only use the aip keys if that ts the only way to do it. theres also this which might owrk cause id rather use my credits if possible maybe through the your own machine ant thign?"
+**AI Response**: "Noted: use Alex's Claude plan for testing, and an API key only where nothing else works. This agent made no paid API calls for the fixes below."
+**Context**: CONSTRUCTION - Build and Test, live checks.
+
+---
+
+## Changes Found in Live Runs - REG-6 and GRD-9
+**Timestamp**: 2026-12-17T03:24:57Z
+**User Input**: "(none; the diagnosis, measurements and a suggested patch came from the live session the coordinating Claude session ran for Alex)"
+**AI Response**: "Reviewed the suggested patch and wrote both fixes, with the rules updated first. REG-6 (U1b, used by U3): show_component's inputs are one object, because pi sends Claude only named inputs, and a top-level union reached Haiku as a tool with none. GRD-9 (U4): the prediction judge compares before it picks an outcome. New tests for both failed on the old code first. Tests that described the old tool shape were changed. Also recorded the AC-4 rerun (15 exercises in 50 runs, $0.0360, unmarked) and copied its review sheet to build-and-test/ac4-review-2026-12-16.md."
+**Context**: CONSTRUCTION - changes after the Build and Test approval.
+
+---
+
+## Go-ahead for the Two Fixes - REG-6 and GRD-9
+**Timestamp**: 2026-12-17T03:24:57Z
+**User Input (Alex's own words, word for word, about 10:24 PM Eastern, after the coordinating Claude session described both bugs and said they needed approval)**: "i see whats left as bugfix then make video with the fixed bugs. is there any other todos?. make a subagent (not apikey) to watch the video and comment on it." and "keep moving lets find the bugs"
+**AI Response**: "Logged as a go-ahead for these two fixes only, as the coordinating session read it and asked for it to be logged. It approves nothing else. Commit and push follow once typecheck, lint, the full suite and the end-to-end tests pass."
+**Context**: CONSTRUCTION - change gate for REG-6 and GRD-9.
+
+---

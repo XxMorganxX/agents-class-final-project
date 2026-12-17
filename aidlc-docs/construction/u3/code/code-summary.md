@@ -27,7 +27,15 @@ BUD-8 (U1b), and C10 and C12 in `components.md` and `component-methods.md`. Requ
 - The full suite has 1,312 passing tests and 1 skipped. It passed on 3 of 3 runs.
 - The 4 end-to-end tests pass in the real app window, in demo mode, in a separate copy.
 
+## Changed after approval, found in Build and Test (2026-12-16, go-ahead from Alex)
+
+| Rule | Change | Files |
+|---|---|---|
+| REG-6 | The card tool's inputs are one object with `type`, `concept` and `fields`. Before, the model was told the tool takes no inputs, so no real card was ever shown | `src/components/registry/component-registry.ts` (U1b) |
+
+A card with another type's fields now gets past the tool, and C10 catches it: the model gets one chance to fix it, then the card is dropped (PIP-1). Before, the toolkit refused it and the model could try again in the same run. The fix-it call still accepts only the proposed type's fields.
+
 ## Still open
 
-- **Live checks (Step 7).** Grading on a real Claude login passed 3 of 3 on 2026-12-16, with the final prompts, and left no session file. Writing cards with a real model was not tried: there is no API key.
+- **Live checks (Step 7).** Grading on a real Claude login passed 3 of 3 on 2026-12-16, with the final prompts, and left no session file. Writing cards with a real model was first tried after approval. See the [Build and Test summary](../../build-and-test/build-and-test-summary.md).
 - **AC-4** (a person reviews 20 real questions) and the other [review] criteria are not done.
