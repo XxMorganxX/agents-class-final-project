@@ -1407,3 +1407,11 @@ I think A, yes, but also, if someone has the hooks and the plugin, Pi needs to i
 **Context**: CONSTRUCTION - Build and Test, documentation only.
 
 ---
+
+## User Message - Clickable Video Image in the README
+**Timestamp**: 2026-12-17T04:12:13Z
+**User Input (Alex's own words, word for word, about 11:10 PM Eastern, relayed by the coordinating Claude session)**: "no comment box, but maybe we can edit readme to link to the youtube link and the thumbnail or something is in the image box type things?"
+**AI Response**: "Added a clickable thumbnail near the top of the README. It links to the release page for now, because there is no YouTube link yet. The text link stays under it."
+**Context**: CONSTRUCTION - Build and Test, documentation only. Canvas accepts one link, so the README is how a grader reaches the video.
+
+---
