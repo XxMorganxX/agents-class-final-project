@@ -138,33 +138,35 @@ test/
 - **Purpose:** receive Claude Code hook events (FR-1.5).
 - **Responsibilities:**
   - Fastify on `127.0.0.1` only. Port from config.
-  - Reject events without this session's token (`x-pi-token`), and payloads that fail their schema. Log each rejection.
+  - Reject events without this session's token (`x-pi-token`), and payloads that fail the schema for their kind. Log each rejection with the field that failed, never a value (U2 SRV-4).
+  - Take `/pi:start`'s request to follow one session in one folder (`/bind`).
   - Reply `202` at once, before any teaching work, and pass the payload to C8 and then the orchestrator.
 - **Interface:** `HookServer.start()`, `HookServer.stop()`.
 - **Stories:** US-06, US-07.
 
 ## C6 Hook Installer
-- **Purpose:** add and remove Pi's entries in the user-level `~/.claude/settings.json` (FR-1.4, FR-1.7).
+- **Purpose:** add and remove Pi's entries in the user-level `~/.claude/settings.json` (FR-1.4, FR-1.7), the supported alternative to the `/pi:start` plugin.
 - **Responsibilities:**
   - Show the exact entries before changing anything. Write nothing until the student confirms.
   - Merge Pi's entries into the existing settings and leave everything else as it was. Refuse to write if the file isn't valid JSON.
   - Keep a byte-exact backup of the file taken just before install. On removal, restore the backup when nothing else changed; otherwise remove only Pi's entries (US-05, AC-6). Exact rules in Functional Design.
   - Copy `pi-hook.mjs` into Pi's app-data folder. The entries run `node <that script> <EventName>`, and never contain the token (clarification 1). If the script is missing, the entry still exits 0 with no output (analysis 10).
-  - At each launch, write the runtime file (`port`, new random `token`, `pid`) with mode `0600`, and delete it when Pi quits (clarification 1).
+  - At each launch, write the runtime file (`port`, new random `token`, `pid`) with mode `0600`, and delete it when Pi quits (clarification 1). Write and delete a copy, the pairing file in `~/.pi-sidecar/`, for the plugin.
+  - At each launch outside demo mode, replace the installed hook script if it is missing or from another version (U2 INS-6).
   - The merge and remove logic is pure (JSON in, JSON out) so it can be property-tested.
-- **Interface:** `preview()`, `install()`, `remove()`, `status()`, `writeRuntimeFile()`, `deleteRuntimeFile()`.
-- **Hook script (`pi-hook.mjs`):** reads stdin and the runtime file, posts to `127.0.0.1` with the token, hard timeout under 200 ms, always exits 0 with no output (Q11).
+- **Interface:** `preview()`, `install()`, `remove()`, `status()`, `inspect()`, `refreshScript()`, `writeRuntimeFile(port)`, `deleteRuntimeFile()`.
+- **Hook script (`pi-hook.mjs`):** reads stdin and the runtime file, sends only the fields Pi uses to `127.0.0.1` with the token, and exits without waiting for an answer. Hard timeout of 75 ms, always exits 0 with no output (Q11, U2 HKS-1 to HKS-6). The plugin has the same script, which finds Pi through the pairing file.
 - **Never touches:** any file in the student's repo.
 - **Stories:** US-04, US-05, US-07.
 
 ## C7 Setup Checks
 - **Purpose:** the four first-run checks (FR-8) and reading `.env` (FR-8.1).
 - **Responsibilities:**
-  - Read `ANTHROPIC_API_KEY` in main only. Report a missing or empty key by variable name, never by value.
+  - Read the provider and its key (`ANTHROPIC_API_KEY` or `OPENAI_API_KEY`) in main only. Report a missing or empty key by variable name, never by value.
   - Store and check the chosen repo path in Pi's app-data folder (FR-1.3).
   - Check Claude Code is installed and logged in (`claude auth status`, argument array).
   - Check the API key works with one tiny call.
-  - Hand the hooks step to C6.
+  - Hand the hooks step to C6. It passes by itself while Pi follows a session named by `/pi:start`.
 - **Interface:** `runStep(step)`, `runAll()`, `chooseRepo(path)`, `currentRepo()`.
 - **Stories:** US-01, US-02, US-03.
 
@@ -173,6 +175,7 @@ test/
 - **Responsibilities:**
   - Map `PostToolUse` (Edit, Write) to `FileChanged`, `Stop` to `TurnEnded` (with the end-of-turn message and test commands from the transcript), `UserPromptSubmit` to `PromptSent`.
   - Drop events whose `cwd` is outside the chosen repo and log only that they were ignored (FR-1.3).
+  - Drop a second copy of an event, recognized by Claude Code's ids (U2 SRV-5).
   - Merge a list of pending events into one `BuilderActivity` trigger (Q8 A, analysis 7).
 - **Interface:** `toBuilderEvent(payload, repoRoot)`, `mergeActivity(events)`. Both pure.
 - **Stories:** US-06, US-03, US-21 (test results from the transcript).

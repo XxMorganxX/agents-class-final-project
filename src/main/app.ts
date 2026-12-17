@@ -426,6 +426,8 @@ export function createApp(overrides: AppOverrides = {}): App {
       if (!env.ok) return env;
 
       const built = await buildCore(config, env.value);
+      // Hooks installed by an earlier version of Pi run that version's script until this replaces it (INS-6).
+      if (!built.tutor.demoMode) await built.pairing.installer.refreshScript();
       const server = built.pairing.hookServer;
       if (server !== undefined) {
         const listening = await server.start();

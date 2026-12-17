@@ -126,11 +126,13 @@ interface ActualResult { text: string; source: "student" | "builder-test-run" }
 
 ```ts
 class HookServer {
-  constructor(deps: { config: PiConfig; token: string; onPayload(p: HookPayload): void; log: EventLog });
+  // token() is undefined until the runtime file is written; everything is refused until then
+  constructor(deps: { config: PiConfig; token(): string | undefined; onPayload(p: HookPayload): void; onBind?(r: BindRequest): Promise<boolean>; log: EventLog; port?: number });
   start(): Promise<Result<{ port: number }, "port-in-use" | "bind-failed">>;   // binds 127.0.0.1 only
   stop(): Promise<void>;
 }
 // Route: POST /events/claude -> 401 wrong token, 400 bad schema, 202 accepted (before any teaching work)
+// Route: POST /bind { sessionId, repoRoot } -> 200 following that session, 422 folder refused (/pi:start)
 ```
 
 ## C6 Hook Installer
@@ -140,12 +142,14 @@ interface HookEntryPreview { event: "PostToolUse" | "Stop" | "UserPromptSubmit";
 type InstallerError = "settings-not-json" | "write-failed" | "cancelled";
 
 class HookInstaller {
-  constructor(deps: { settingsPath: string; appDataDir: string; fs: FileSystem; log: EventLog });
+  constructor(deps: { settingsPath: string; appDataDir: string; scriptSource: string; pairingFilePath?: string; fs: FileSystem; log: EventLog });
   preview(): Promise<Result<HookEntryPreview[], InstallerError>>;
   install(confirmed: true): Promise<Result<{ backupPath: string }, InstallerError>>;
   remove(): Promise<Result<{ removed: number; restoredFromBackup: boolean }, InstallerError>>;   // removed = 0 -> "no Pi hooks found"
   status(): Promise<"installed" | "not-installed" | "partial">;
-  writeRuntimeFile(): Promise<{ token: string; port: number }>;    // new random token each launch, mode 0600
+  inspect(): Promise<"installed" | "not-installed" | "partial" | "settings-not-json">;
+  refreshScript(): Promise<void>;           // at launch: replaces an installed script that is missing or out of date; never throws (U2 INS-6)
+  writeRuntimeFile(port: number): Promise<{ token: string; port: number }>;    // the bound port, new random token each launch, mode 0600; also the pairing file
   deleteRuntimeFile(): Promise<void>;
 }
 
@@ -158,8 +162,9 @@ function isPiEntry(entry: unknown): boolean;
 
 ```ts
 // resources/pi-hook.mjs (runs under `node`, no Pi imports)
-// main(eventName): read stdin, read runtime file, POST with x-pi-token, abort under 200 ms,
-// swallow every error, write nothing, exit 0.
+// main(): read runtime file, read stdin, keep the fields Pi uses, send with x-pi-token over a plain socket,
+// exit once the system has it (no waiting for the answer), give up at 75 ms, swallow every error, write
+// nothing, exit 0. plugin/hooks/pi-hook.mjs is the same apart from how it finds Pi (U2 HKS-3 to HKS-6).
 ```
 
 ## C7 Setup Checks
@@ -168,10 +173,11 @@ function isPiEntry(entry: unknown): boolean;
 type SetupStep = "repo" | "hooks" | "claude-code" | "api-key";
 interface StepResult { step: SetupStep; status: "pass" | "fail" | "not-run"; missing?: string; fixHint?: string }   // never contains the key value
 
-function readEnv(path: string): Result<{ anthropicApiKey: string; videoEngineDir?: string }, { missing: "ANTHROPIC_API_KEY" }>;
+function readEnv(path: string, fs: FileSystem): Promise<Result<{ provider: ModelProvider; apiKey: string; videoEngineDir?: string }, EnvProblem>>;   // EnvProblem: key missing, or unknown provider
 
 class SetupChecks {
-  constructor(deps: { env: EnvValues; installer: HookInstaller; model: TutorModel; spawn: SpawnFn; store: AppDataStore });
+  constructor(deps: { env: EnvValues | undefined; installer: HookInstaller; model: TutorModel; spawn: SpawnFn; store: AppDataStore; pluginBound?(): boolean });   // plus paths, fs and log
+  load(): Promise<void>;                    // reads the stored repo at launch
   runStep(step: SetupStep): Promise<StepResult>;
   runAll(): Promise<StepResult[]>;          // in order: repo, hooks, claude-code, api-key
   chooseRepo(path: string): Promise<StepResult>;

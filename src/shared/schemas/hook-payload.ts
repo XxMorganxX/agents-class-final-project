@@ -2,8 +2,8 @@
  * Claude Code hook payloads (FR-1.5, US-06). Only the fields Pi uses are required; extra fields are
  * allowed so a newer Claude Code payload isn't rejected. The shapes follow the documented hook input
  * (common fields session_id, transcript_path, cwd, hook_event_name). Real Claude Code 2.1.332 payloads are
- * recorded in test/fixtures/hooks/recorded/ (U1b); they also carry prompt_id, effort, tool_use_id,
- * duration_ms, background_tasks and session_crons, which Pi ignores.
+ * recorded in test/fixtures/hooks/recorded/ (U1b); they also carry effort, duration_ms,
+ * background_tasks and session_crons, which Pi ignores.
  */
 import { Type, type Static, type TSchema } from "typebox";
 import { err, type Result } from "../result";
@@ -13,6 +13,8 @@ const Common = {
   session_id: Type.String(),
   cwd: Type.String({ minLength: 1 }),
   permission_mode: Type.Optional(Type.String()),
+  /** Claude Code's id for the student's prompt; every event of that turn carries it. Only used to spot a second copy (SRV-5), so any value is accepted. */
+  prompt_id: Type.Optional(Type.Unknown()),
 };
 
 export const PostToolUsePayload = Type.Object({
@@ -22,6 +24,8 @@ export const PostToolUsePayload = Type.Object({
   tool_name: Type.String({ minLength: 1 }),
   tool_input: Type.Record(Type.String(), Type.Unknown()),
   tool_response: Type.Optional(Type.Unknown()),
+  /** Each tool call's own id. Only used to spot a second copy (SRV-5), so any value is accepted. */
+  tool_use_id: Type.Optional(Type.Unknown()),
 });
 export type PostToolUsePayload = Static<typeof PostToolUsePayload>;
 

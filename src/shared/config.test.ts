@@ -115,6 +115,11 @@ describe("CONFIG", () => {
     }
   });
 
+  it("looks for a second copy of an event for 2 seconds (SRV-5)", () => {
+    expect(CONFIG.builderEvents.duplicateWindowMs).toBe(2_000);
+    expect(problemPaths(withChange((c) => (c.builderEvents.duplicateWindowMs = 0)))).toContain("builderEvents.duplicateWindowMs");
+  });
+
   it("keeps videos off by default", () => {
     expect(CONFIG.video.enabledByDefault).toBe(false);
   });

@@ -33,7 +33,7 @@ export function demoTurnPayloads(turn: DemoTurn, n: number, where: { repoRoot: s
   return [
     { ...common, hook_event_name: "UserPromptSubmit", prompt: turn.prompt },
     ...turn.edits.map((edit, i): HookPayload => {
-      // Claude Code sends tool_use_id too; HookPayload allows the extra field (it isn't in the type).
+      // Claude Code gives each tool call its own tool_use_id.
       const payload: HookPayload & { tool_use_id: string } = {
         ...common,
         hook_event_name: "PostToolUse",

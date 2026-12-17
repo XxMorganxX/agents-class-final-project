@@ -239,3 +239,62 @@ describe("HookInstaller runtime file (US-04, NFR-5.3)", () => {
     expect(a.token).not.toBe(b.token);
   });
 });
+
+describe("HookInstaller refreshScript (INS-6)", () => {
+  const SCRIPT = `${APP_DATA}/${CONFIG.hookInstaller.scriptFileName}`;
+
+  async function installed() {
+    const h = harness({ [SETTINGS]: USER_SETTINGS });
+    expect((await h.installer.install(true)).ok).toBe(true);
+    return h;
+  }
+  /** The writes since `from`, without the event log's. */
+  const writesSince = (fs: InMemoryFileSystem, from: number) => fs.writes.slice(from).filter((w) => !w.path.endsWith(CONFIG.eventLog.fileName));
+
+  it("replaces an out-of-date copy through a temporary file, and never writes settings.json", async () => {
+    const { fs, installer, read } = await installed();
+    const settings = await read();
+    await fs.writeFile(SCRIPT, "// an older version\n");
+    const from = fs.writes.length;
+    await installer.refreshScript();
+    expect(await read(SCRIPT)).toBe(SCRIPT_TEXT);
+    expect(writesSince(fs, from).filter((w) => w.op === "writeFile").map((w) => w.path)).toEqual([`${SCRIPT}${CONFIG.hookInstaller.tempFileSuffix}`]);
+    expect(writesSince(fs, from).some((w) => w.op === "rename")).toBe(true);
+    expect(fs.writes.slice(from).every((w) => w.path.startsWith(APP_DATA))).toBe(true);
+    expect(await read()).toBe(settings);
+  });
+
+  it("restores a missing copy, also when only some of Pi's entries are left", async () => {
+    const { fs, installer, read } = await installed();
+    const settings = JSON.parse(await read()) as { hooks: Record<string, unknown> };
+    delete settings.hooks["UserPromptSubmit"];
+    await fs.writeFile(SETTINGS, JSON.stringify(settings));
+    await fs.remove(SCRIPT);
+    await installer.refreshScript();
+    expect(await read(SCRIPT)).toBe(SCRIPT_TEXT);
+  });
+
+  it("writes nothing when the copy is current", async () => {
+    const { fs, installer } = await installed();
+    const from = fs.writes.length;
+    await installer.refreshScript();
+    expect(writesSince(fs, from)).toEqual([]);
+  });
+
+  it("writes nothing when no Pi hook is installed, or the settings file is missing or isn't JSON", async () => {
+    for (const seed of [{ [SETTINGS]: USER_SETTINGS }, {}, { [SETTINGS]: "{ half" }]) {
+      const { fs, installer } = harness(seed as Record<string, string>);
+      await installer.refreshScript();
+      expect(writesSince(fs, 0)).toEqual([]);
+    }
+  });
+
+  it("logs a failure, keeps the old copy and doesn't throw", async () => {
+    const { fs, installer, read } = await installed();
+    await fs.writeFile(SCRIPT, "// an older version\n");
+    fs.failNext("rename", "EACCES");
+    await installer.refreshScript();
+    expect(await read(SCRIPT)).toBe("// an older version\n");
+    expect(await fs.stat(`${SCRIPT}${CONFIG.hookInstaller.tempFileSuffix}`)).toBeUndefined();
+  });
+});

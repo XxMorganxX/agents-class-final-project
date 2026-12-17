@@ -106,6 +106,8 @@ Unless a criterion names another sample, the sample is 10 outputs from recorded 
 - [test] Nothing is sent off the machine except model calls (NFR-6.2).
 
 ### US-04 Install Pi's hooks with my consent
+*The main way to connect is `/pi:start` (US-06), which doesn't edit the settings file. This story covers the supported alternative, for students who don't use the plugin. (U2 Question 5, 2026-12-16)*
+
 **As** Sam, who already has hooks of their own, **I want** to see exactly what Pi adds to my Claude Code settings before it changes anything, **so that** my setup isn't broken.
 **Size:** M · **Personas:** P3 (main), P1, P2 · **Covers:** FR-1.4, FR-1.7, NFR-5.3
 
@@ -136,10 +138,13 @@ Unless a criterion names another sample, the sample is 10 outputs from recorded 
 **Size:** M · **Personas:** P1 (main), P2, P3 · **Covers:** FR-1.5, FR-0.2, NFR-5.3, NFR-5.6
 
 **Acceptance criteria**
+- [test] **Main way:** **given** the student installed Pi's plugin, **when** they type `/pi:start` in a Claude Code session, **then** Pi opens or switches to that session and its folder, follows only that session, and ends its own session when that one ends. The hooks step of setup passes without changing the settings file. *(Added 2026-12-16, U2 Question 5.)*
+- [test] **Alternative:** with the hooks from US-04 installed, Pi follows every session in the chosen repo.
+- ⚠ [test] **Given** the plugin and the installed hooks are both active, **when** both send the same event, **then** Pi handles it once. Two real edits to the same file both count, however close together. *(Added 2026-12-16, U2 Question 3.)*
 - [test] The hook server listens on `127.0.0.1` only.
 - [test] **Given** a `PostToolUse`, `Stop` or `UserPromptSubmit` event with this session's token, **when** it arrives, **then** Pi passes it to the agent as a trigger.
 - ⚠ [test] **Given** an event with a missing or wrong token, **when** it arrives, **then** Pi drops it and logs the rejection.
-- ⚠ [test] **Given** a payload that fails its TypeBox schema, **when** it arrives, **then** Pi drops it and logs it. A property-based test sends random payloads.
+- ⚠ [test] **Given** a payload that fails its TypeBox schema, **when** it arrives, **then** Pi drops it and logs which field failed, never what it said. A property-based test sends random payloads.
 - [test] Pi learns Claude's decisions and test results only from the end-of-turn message, the transcript and test commands Claude already ran. It runs nothing itself.
 
 ### US-07 Pi never slows or blocks Claude Code

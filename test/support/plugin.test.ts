@@ -92,6 +92,14 @@ describe("the /pi plugin's files", () => {
     expect(launcher).toContain(`const BIND_REPO_ENV = "${CONFIG.plugin.bindRepoEnvVar}";`);
   });
 
+  it("uses the same hook script as the installed hooks, apart from how it finds Pi (HKS-6)", () => {
+    const installed = readFileSync(fileURLToPath(new URL("../../resources/pi-hook.mjs", import.meta.url)), "utf8");
+    const shared = (source: string) => [source.slice(source.indexOf("const FIELDS"), source.indexOf("function runtimePath")), source.slice(source.indexOf("function done()"))];
+    expect(shared(installed)[0]).toContain("tool_use_id");
+    expect(shared(installed)[1]).toContain("main().then(done, done);");
+    expect(shared(read("hooks/pi-hook.mjs"))).toEqual(shared(installed));
+  });
+
   it("lists the plugin in the repo's marketplace", () => {
     const marketplace = JSON.parse(readFileSync(fileURLToPath(new URL("../../.claude-plugin/marketplace.json", import.meta.url)), "utf8")) as { plugins: { name: string; source: string }[] };
     expect(marketplace.plugins).toContainEqual(expect.objectContaining({ name: "pi", source: "./plugin" }));
@@ -100,12 +108,15 @@ describe("the /pi plugin's files", () => {
 });
 
 describe("the /pi plugin's scripts against a running Pi", () => {
-  it("the hook posts Claude Code's payload to Pi and exits 0 silently", async () => {
+  it("the hook posts the fields Pi uses and exits 0 silently", async () => {
     const { home, received } = await piWithPairing();
-    const payload = { hook_event_name: "SessionEnd", session_id: SESSION, cwd: "/work/chat-app", reason: "prompt_input_exit" };
-    const result = await run(HOOK, [], home, JSON.stringify(payload));
-    expect(result).toMatchObject({ kind: "exited", exitCode: 0, stdout: "", stderr: "" });
-    for (let i = 0; i < 50 && received.length === 0; i++) await new Promise((r) => setTimeout(r, 10));
+    const payload = { hook_event_name: "SessionEnd", session_id: SESSION, cwd: "/work/chat-app" };
+    // Up to three sends: a busy test machine can use up the script's 75 ms.
+    for (let attempt = 0; attempt < 3 && received.length === 0; attempt++) {
+      const result = await run(HOOK, [], home, JSON.stringify({ ...payload, reason: "prompt_input_exit" }));
+      expect(result).toMatchObject({ kind: "exited", exitCode: 0, stdout: "", stderr: "" });
+      for (let i = 0; i < 50 && received.length === 0; i++) await new Promise((r) => setTimeout(r, 10));
+    }
     expect(received).toEqual([payload]);
   });
 

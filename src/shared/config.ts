@@ -310,6 +310,8 @@ export const PiConfigSchema = Section({
     maxTestRunsPerTurn: PositiveCount,
     /** A larger transcript isn't read; the turn then has its end message from the Stop payload and no test runs. */
     maxTranscriptBytes: PositiveCount,
+    /** A second copy of an event (same ids) that arrives within this time is ignored: the installed hooks and the plugin may both send it (U2 SRV-5). */
+    duplicateWindowMs: PositiveMs,
   }),
   /** Card limits: the fallback card (C3 renderer half) and the lesson component schemas (C4). */
   cards: Section({
@@ -884,6 +886,7 @@ const VALUES: PiConfig = {
     maxTestOutputChars: 4_000,
     maxTestRunsPerTurn: 10,
     maxTranscriptBytes: 50_000_000,
+    duplicateWindowMs: 2_000,
   },
   cards: {
     fallbackFieldsMaxChars: 2_000,

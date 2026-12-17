@@ -45,6 +45,8 @@ The team changed these points during Requirements Analysis. The founding idea do
 | FR-0.1 (this document): Claude Haiku 5.5 as the only model | Haiku 5.5 by default, with OpenAI `gpt-6-luna` as a supported alternative | U1a Functional Design Question 3, 2026-12-16 |
 | FR-7 (this document): optional videos | Not built in this release | U1a Functional Design Question 2, 2026-12-16 |
 | NFR-1.1 (this document): a fixed $0.25 cap | The cap stops new calls. Calls already running are charged at their true cost | U1b Question 2, 2026-12-16 |
+| FR-1.4 (this document): hooks in the user-level settings as the only way to connect | The `/pi:start` plugin is the main way. Installed hooks are a supported alternative | U2 Question 5, 2026-12-16 |
+| NFR-5.3 (this document): one runtime file in Pi's app-data folder | The same, plus an owner-only copy in `~/.pi-sidecar/` for the plugin | U2 Functional Design, 2026-12-16 |
 | NFR-4.2 (this document): no rule for how long debug content is kept | Deleted at the next launch | U1b Question 5, 2026-12-16 |
 
 The README's scope section was updated on 2026-11-23 to match these changes. `founding-idea.md` is unchanged.
@@ -88,13 +90,15 @@ The README's scope section was updated on 2026-11-23 to match these changes. `fo
 - **FR-1.1** A session is one launch of the Pi app. Learning state lasts until Pi closes, through Claude Code restarts and `/clear`. (Q14)
 - **FR-1.2** The Pi window has an **End session** button. It runs the "after" half of the before-and-after check (FR-5), then shows the session summary (FR-6.3). (Q14, Q33)
 - **FR-1.3** The student picks one repo in the Pi window. Pi ignores hook events whose `cwd` is outside that repo. (Q13)
-- **FR-1.4** Pi's hooks are installed in the student's **user-level** Claude Code settings. No file in the student's repo is created or changed, now or later. (Q13)
-- **FR-1.7** Installing and removing hooks (gap 2):
+- **FR-1.4** The student connects Claude Code to Pi in one of two ways. No file in the student's repo is created or changed, now or later. (Q13, U2 Question 5, 2026-12-16)
+  - **Main way: the `/pi:start` plugin.** The student installs Pi's Claude Code plugin once and types `/pi:start` in a session. Pi opens beside it and follows only that session. The plugin brings its own hooks, so Pi doesn't edit the Claude Code settings.
+  - **Supported alternative: installed hooks.** Pi installs its hooks in the student's **user-level** Claude Code settings (FR-1.7) and follows every session in the chosen repo.
+- **FR-1.7** Installing and removing hooks, for the alternative in FR-1.4 (gap 2):
   - **Asks first.** Before installing, Pi shows the exact hook entries it will add and asks the student to confirm.
   - **Merges.** Pi adds its own entries and leaves every existing setting and hook exactly as it was.
   - **Removable.** A **Remove Pi hooks** button deletes only Pi's entries.
   - **Harmless when Pi is closed.** If Pi isn't running, each hook exits at once without an error, so Claude Code is never slowed or blocked.
-- **FR-1.5** Pi receives `PostToolUse`, `Stop` and `UserPromptSubmit` hook events on its local server. It gets Claude's decisions and test results only from what Claude Code already produces: the end-of-turn message, the transcript and the test commands Claude ran. (Q11)
+- **FR-1.5** Pi receives `PostToolUse`, `Stop` and `UserPromptSubmit` hook events on its local server, and from the plugin also `SessionEnd`, which ends Pi's session. If both ways of connecting are active, Pi handles each event once, and never drops a real change (U2 Questions 3 and 5, 2026-12-16). It gets Claude's decisions and test results only from what Claude Code already produces: the end-of-turn message, the transcript and the test commands Claude ran. (Q11)
 - **FR-1.6** Pi never blocks or delays Claude Code. Every exercise is about code Claude has already written. A "choose the architecture" exercise asks which approach the student would have picked, then compares that with what Claude built. (Q10)
 
 ### FR-2 Lesson component system (team direction 2)
@@ -194,7 +198,7 @@ The README's scope section was updated on 2026-11-23 to match these changes. `fo
 - **FR-8.1** The Anthropic API key is read from a gitignored `.env` file, and a committed `.env.example` lists the variable with no value (tech-env §7). If the key is missing, Pi says so and explains how to add it.
 - **FR-8.2** On first launch, a setup screen walks through these steps and shows pass or fail for each:
   1. Choose the repo (FR-1.3).
-  2. Install the hooks (FR-1.7).
+  2. Install the hooks (FR-1.7). This passes by itself when the student opened Pi with `/pi:start`.
   3. Check that Claude Code is installed and logged in.
   4. Check that the API key works.
 - **FR-8.3** The setup screen can be reopened from settings. A failed step names what is missing and how to fix it.
@@ -227,7 +231,7 @@ The README's scope section was updated on 2026-11-23 to match these changes. `fo
 ### NFR-5 Security (Q30: Security extension off; tech-env §7 controls kept as requirements)
 - **NFR-5.1** The Electron window runs with `contextIsolation: true`, `sandbox: true` and `nodeIntegration: false`, and a strict Content Security Policy. It loads only the app's own bundle, and navigation and new windows are blocked.
 - **NFR-5.2** The preload script exposes only a small typed API.
-- **NFR-5.3** The hook server binds to `127.0.0.1`. It accepts only events carrying the random per-session token. Pi makes a new token at every launch and writes it, with the port, to a runtime file in its app-data folder with owner-only permissions (`0600`), so other users on the machine can't read it. Pi's hook script reads the token from that file and sends it with each event. The hook entries in `settings.json` don't change between sessions. *(Reworded 2026-11-25, Application Design clarification 1; it used to say the token is put in the hook command.)*
+- **NFR-5.3** The hook server binds to `127.0.0.1`. It accepts only events carrying the random per-session token. Pi makes a new token at every launch and writes it, with the port, to a runtime file in its app-data folder with owner-only permissions (`0600`), so other users on the machine can't read it. A copy with the same permissions, the pairing file `~/.pi-sidecar/runtime.json`, lets the plugin find Pi (U2, 2026-12-16). Pi deletes both when it quits. Pi's hook script reads the token from its file and sends it with each event. The hook entries in `settings.json` don't change between sessions. *(Reworded 2026-11-25, Application Design clarification 1; it used to say the token is put in the hook command.)*
 - **NFR-5.4** Pi's agent has only read tools: `read`, `grep`, `find` and `ls`. Those tools refuse paths outside the repo and secret files (`.env*`, `*.pem`, `id_*`, `.git/`).
 - **NFR-5.5** Builder calls run `claude -p` with `--allowedTools Read,Grep,Glob` and `--permission-mode dontAsk`.
 - **NFR-5.6** Every hook payload, IPC message, model JSON output and lesson component is checked against a TypeBox schema. Bad input is logged and dropped.

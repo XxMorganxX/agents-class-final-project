@@ -10,6 +10,7 @@
  * - FD rule 8: install records the SHA-256 of the file Pi wrote. `remove()` restores the backup bytes
  *   exactly when the current file still has that hash (nothing changed since), and otherwise takes
  *   out Pi's entries structurally, keeping the student's later edits.
+ * - `refreshScript()` runs at every launch and keeps the installed script the same as this version's.
  * - The runtime file `{ port, token, pid }` is written owner-only at every launch with a new random
  *   token, and deleted at quit. The token is never in `settings.json` (clarification 1).
  *
@@ -110,6 +111,25 @@ export class HookInstaller implements HookInstallerPort {
     return ok({ backupPath });
   }
 
+  /**
+   * Replaces Pi's copy of the hook script when hooks are installed and the copy is missing or from
+   * another version (INS-6). Called at launch. Writes only in app-data, never `settings.json`, and
+   * through a temporary file, so a hook that runs meanwhile never reads half a script. Never throws.
+   */
+  async refreshScript(): Promise<void> {
+    try {
+      const current = await this.readSettings();
+      if (current.kind !== "ok" || countPiEntries(current.settings, this.config) === 0) return;
+      const wanted = await this.deps.fs.readFile(this.deps.scriptSource);
+      const copy = this.appData(this.config.hookInstaller.scriptFileName);
+      if (sha256(wanted) === (await this.hashOf(copy))) return;
+      await this.writeAtomically(copy, wanted, this.config.runtimeFile.mode);
+      this.deps.log.logEvent("hook-script-refreshed");
+    } catch (cause) {
+      this.deps.log.logEvent("hook-script-refresh-failed", { error: errorCode(cause) });
+    }
+  }
+
   async remove(): Promise<Result<{ removed: number; restoredFromBackup: boolean }, InstallerError>> {
     const current = await this.readSettings();
     if (current.kind === "invalid") return err("settings-not-json");
@@ -167,6 +187,16 @@ export class HookInstaller implements HookInstallerPort {
   async deleteRuntimeFile(): Promise<void> {
     await this.deps.fs.remove(this.appData(this.config.runtimeFile.fileName));
     if (this.deps.pairingFilePath !== undefined) await this.deps.fs.remove(this.deps.pairingFilePath);
+  }
+
+  /** Undefined when there is no such file. */
+  private async hashOf(path: string): Promise<string | undefined> {
+    try {
+      return sha256(await this.deps.fs.readFile(path));
+    } catch (cause) {
+      if (isNotFound(cause)) return undefined;
+      throw cause;
+    }
   }
 
   private entries(): HookEntryPreview[] {

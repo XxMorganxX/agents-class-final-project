@@ -4,7 +4,7 @@
 - **Project Name**: Anti-Vibe Coding (Pi, the learning sidecar)
 - **Project Type**: Greenfield at Inception; existing prototype used as the codebase for this final-project task
 - **Start Date**: 2026-11-19T18:01:04Z
-- **Current Stage**: CONSTRUCTION - U2. The hook script failure is reproduced (`construction/plans/u2-load-test-findings.md`). Next: draft U2's questions, three design stages and code plan, then stop for the team's review. No U2 code changed. Operations not started.
+- **Current Stage**: CONSTRUCTION - U2 code generated and waiting for review; driver: Alex (since 2026-12-16, taking over from Morgan). Alex approved U2's three design stages and code plan on 2026-12-16. U4, U3, U5, U6 and Build and Test are not started. Operations not started.
 - **AI-DLC Version**: v1.0.1
 - **Input Documents**: `docs/founding-idea.md` (vision), `docs/technical-environment.md` (technical environment)
 
@@ -75,7 +75,7 @@ The checkboxes above are for the bounded task of 2026-12-07 only. Progress for t
 |---|---|---|---|---|
 | U1a | Approved 2026-12-16 | Approved 2026-12-16 | Approved 2026-12-16 | Approved 2026-12-16 |
 | U1b | Approved 2026-12-16 | Approved 2026-12-16 | Approved 2026-12-16 | Approved 2026-12-16 |
-| U2 | In progress | In progress | In progress | Not started |
+| U2 | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) | Approved 2026-12-16 (Alex) | Plan approved 2026-12-16 (Alex); code generated, not approved |
 | U4 | Not started | Not started | Not started | Not started |
 | U3 | Not started | Not started | Not started | Not started |
 | U5 | Not started | Not started | Not started | Not started |

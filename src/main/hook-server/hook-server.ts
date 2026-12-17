@@ -6,12 +6,12 @@
  *   launch's token gets 401 whatever it asks for. The token is read through a getter, so the server
  *   can bind before the runtime file (which names the bound port) is written; until then nothing has
  *   a token and everything is refused.
- * - The body is checked against `HookPayload` with `check()` (C2), never decoded, so model-free
- *   input can't change shape on the way in (U1a finding). 400 on failure.
+ * - The body is checked against the schema for its own kind of event with `checkHookPayload()` (C2),
+ *   never decoded, so model-free input can't change shape on the way in (U1a finding). 400 on failure.
  * - 202 goes out at once. The payload is handed on from `onResponse`, which runs after the reply
  *   has been written, so no teaching work ever sits between Claude Code and its answer.
- * - Every rejection is logged as metadata: a reason and the hook event name, never the token, a
- *   path, the prompt or file contents.
+ * - Every rejection is logged as metadata: a reason, the hook event name if Pi knows it and the field
+ *   that failed (SRV-4), never the token, a path, the prompt or file contents.
  */
 import Fastify, { type FastifyInstance, type FastifyRequest } from "fastify";
 import { timingSafeEqual } from "node:crypto";
@@ -19,7 +19,7 @@ import type { AddressInfo } from "node:net";
 import type { PiConfig } from "../../shared/config";
 import { err, ok, type Result } from "../../shared/result";
 import { Type, type Static } from "typebox";
-import { check, HookPayload } from "../../shared/schemas";
+import { check, checkHookPayload, firstFailingField, hookEventLabel, type HookPayload, type SchemaError } from "../../shared/schemas";
 import type { EventLog } from "../event-log/event-log";
 
 /** `/pi`'s request to follow one Claude Code session in one folder (spike/slash-pi). */
@@ -67,9 +67,9 @@ export class HookServer {
     });
 
     server.post(hookServer.path, async (request, reply) => {
-      const checked = check(HookPayload, request.body);
+      const checked = checkHookPayload(request.body);
       if (!checked.ok) {
-        this.reject("bad-schema", request.body);
+        this.reject("bad-schema", request.body, checked.error);
         return reply.code(400).send(); // config-ok: an HTTP status code, not a tunable
       }
       this.accepted.set(request, checked.value);
@@ -153,8 +153,7 @@ export class HookServer {
     return given.length === wanted.length && timingSafeEqual(given, wanted) ? undefined : "bad-token";
   }
 
-  private reject(reason: HookRejection, body?: unknown): void {
-    const name = typeof body === "object" && body !== null ? (body as { hook_event_name?: unknown }).hook_event_name : undefined;
-    this.deps.log.logEvent("hook-rejected", { reason, hookEvent: typeof name === "string" ? name : "unknown" });
+  private reject(reason: HookRejection, body?: unknown, problems?: readonly SchemaError[]): void {
+    this.deps.log.logEvent("hook-rejected", { reason, hookEvent: hookEventLabel(body), ...(problems ? { field: firstFailingField(problems) } : {}) });
   }
 }

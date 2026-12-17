@@ -112,6 +112,42 @@ describe("HookServer (C5, US-06)", () => {
     ]);
   });
 
+  it("logs which field failed, and the event name only if Pi knows it (SRV-4)", async () => {
+    const { port, lines } = await started();
+    const prompt = recordedPayload("user-prompt-submit");
+    await post(port, JSON.stringify({ ...prompt, prompt: undefined }));
+    await post(port, JSON.stringify({ ...prompt, hook_event_name: "my private words" }));
+    await post(port, "[1]");
+    await post(port, "{not json");
+    await settle();
+    expect((await lines()).map(({ reason, hookEvent, field }) => ({ reason, hookEvent, field }))).toEqual([
+      { reason: "bad-schema", hookEvent: "UserPromptSubmit", field: "prompt" },
+      { reason: "bad-schema", hookEvent: "unknown", field: "hook_event_name" },
+      { reason: "bad-schema", hookEvent: "unknown", field: "(whole message)" },
+      { reason: "bad-json", hookEvent: "unknown", field: undefined },
+    ]);
+  });
+
+  it("never logs a name or value the sender chose (SRV-4, property test)", async () => {
+    const { port, lines } = await started();
+    const secret = fc.stringMatching(/^[a-z]{8}$/).map((word) => `SECRET${word}`);
+    const body = fc.oneof(
+      fc.record({ hook_event_name: secret, session_id: secret, cwd: secret }),
+      fc.record({ hook_event_name: fc.constantFrom("Stop", "PostToolUse", "UserPromptSubmit", "SessionEnd"), session_id: secret, cwd: secret, tool_name: secret, tool_input: secret, prompt: fc.constant(4) }),
+      fc.dictionary(secret, secret, { maxKeys: 3 }),
+      fc.array(secret, { maxLength: 3 }),
+    );
+    await fc.assert(
+      fc.asyncProperty(body, async (value) => {
+        await post(port, JSON.stringify(value));
+        await settle();
+        expect(JSON.stringify(await lines())).not.toContain("SECRET");
+      }),
+      { numRuns: 40 },
+    );
+    expect((await lines()).length).toBeGreaterThan(0);
+  });
+
   it("logs only metadata: never the prompt, a path or file contents", async () => {
     const { port, lines } = await started();
     await post(port, JSON.stringify(recordedPayload("user-prompt-submit")));

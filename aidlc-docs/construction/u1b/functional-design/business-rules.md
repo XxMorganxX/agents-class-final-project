@@ -17,7 +17,7 @@
 - **EVT-3** Only Edit, MultiEdit and Write count as file changes.
 - **EVT-4** Events are handled in the order they arrive, even while a finished turn's transcript is still being read.
 - **EVT-5** A test command counts as a test run only if it has a result. A failed command with no exit code never ran, so it doesn't count.
-- **EVT-6** When events are merged, each file appears once, and prompts and test runs keep their order.
+- **EVT-6** When events are merged, each file appears once, and prompts and test runs keep their order. A second copy of one event is dropped before this, in the intake (U2 SRV-5).
 - **EVT-7 (new)** A rejected event is logged with the field that failed *for that kind of event*. Today the check compares the event with all four kinds at once, so a prompt event with no prompt is reported as missing `tool_name`.
 - **EVT-8 (new)** An event name Pi doesn't know is logged as "unknown". Today the sender's own text is copied into the metadata log, which breaks CHK-3 (U1a).
 

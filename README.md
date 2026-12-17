@@ -68,7 +68,7 @@ Screenshots from demo mode, where a scripted fake model and Claude Code teach on
 npm run install:mac
 ```
 
-The installer (`scripts/install-mac.sh`) installs dependencies, builds `Pi.app` for your Mac, signs it for this machine, and copies it to `/Applications` (or `~/Applications` if `/Applications` isn't writable). It also creates Pi's `.env` at `~/Library/Application Support/Pi/.env`: a copy of the repo's `.env` if you have one, otherwise `.env.example`. Run it again after pulling to update; it keeps your `.env`.
+The installer (`scripts/install-mac.sh`) installs dependencies, builds `Pi.app` for your Mac, signs it for this machine, and copies it to `/Applications` (or `~/Applications` if `/Applications` isn't writable). It also creates Pi's `.env` at `~/Library/Application Support/Pi/.env`: a copy of the repo's `.env` if you have one, otherwise `.env.example`. Run it again after pulling to update; it keeps your `.env`. The plugin has its [own update commands](#start-pi-from-claude-code-pistart).
 
 Then:
 
@@ -134,14 +134,23 @@ Pi supports live Anthropic calls. Run the live checks one file at a time, cheape
 5. **AC-4 review:** teammates mark each exercise's answer key against its code. At least 18 of 20 must be right. Prompt fixes go in `src/shared/config.ts` only; re-run step 4 after each.
 6. Run the real app (`npm start`, no `PI_FAKE_MODEL`) on a throwaway repo: install the hooks, use Claude Code there for a turn or two, then **Remove Pi hooks** and check `~/.claude/settings.json` is byte-for-byte what it was (AC-6).
 
-### Start Pi from Claude Code (`/pi:start` plugin spike)
+### Start Pi from Claude Code (`/pi:start`)
 
-Install the plugin once, then type `/pi:start` in any Claude Code session. Pi opens beside it and follows only that session.
+This is the main way to connect Pi. Install the plugin once, then type `/pi:start` in any Claude Code session. Pi opens beside it and follows only that session.
 
 ```sh
 claude plugin marketplace add /path/to/this/repo
 claude plugin install pi@pi-sidecar
 ```
+
+After pulling a new version, update the plugin, then restart Claude Code:
+
+```sh
+claude plugin marketplace update pi-sidecar
+claude plugin update pi@pi-sidecar
+```
+
+Without the plugin, you can install Pi's hooks from its setup screen instead. Pi then follows every Claude Code session in the folder you chose. If both are active, Pi counts each event once.
 
 To try it without installing the plugin: `claude --plugin-dir /path/to/this/repo/plugin`. `/pi:start` opens the installed `Pi.app` when there is one (`npm run install:mac`); otherwise it runs `npm start` in this repo, which needs `npm run setup` and a key in the repo's `.env`. Details: [tasks/spike-slash-pi.md](tasks/spike-slash-pi.md).
 

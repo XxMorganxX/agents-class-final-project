@@ -1037,3 +1037,120 @@ For each unit, draft the design documents and code plan together, mark a recomme
 **Context**: CONSTRUCTION - U2 design drafting
 
 ---
+
+## Record Note - Entry Copied from Another Branch
+**Timestamp**: 2026-12-16T23:55:14Z
+**User Input**: "(none; record-keeping note)"
+**AI Response**: "The next entry, 'U2 Stopped' (2026-12-16T23:40:10Z), is copied unchanged from branch origin/demo-video (commit 42cf491). It was written there after main's last commit (9f22d12), so main didn't have it. The branch was not merged and its demo/ folder was not brought in."
+**Context**: CONSTRUCTION - U2. Record-keeping only.
+
+---
+
+## U2 Stopped
+**Timestamp**: 2026-12-16T23:40:10Z
+**User Input**: "[Request interrupted by user for tool use] Canceled the U2 work and push everything before it along with the demo video I have locally on another branch"
+**AI Response**: Stopped U2 while its hook script test was starting. No U2 design was drafted and no U2 code changed. The work before U2 was already pushed to main (9f22d12). Pushing that work and demo/Vibe Killer to a new branch, demo-video.
+**Context**: CONSTRUCTION - U2 stopped at the user's request; not complete
+
+---
+
+## U2 Resumed with a New Driver
+**Timestamp**: 2026-12-16T23:55:14Z
+**User Input (Alex, word for word, relayed by the coordinating Claude session)**:
+1. "We need to keep basically the amenthing cause ppl recorded. Ideas they should be jn the repo"
+2. "Yes taking over first clvalidate his backfill before throwing away"
+
+**AI Response**: "Alex had been asked whether they were taking over from Morgan and whether to discard their local notes. Alex drives from U2. The agent has not seen Morgan confirm the handover. The coordinating assistant reads message 1 as: keep the product as it is, because teammates already recorded video of it. That reading is the assistant's, not Alex's words. Under it, U2 doesn't change screens, wording or flows seen in the recordings unless there is a real bug, and every visible change is pointed out. Alex's earlier local notes on starting Construction were never committed and are discarded, because U1a and U1b had meanwhile been completed on main. Morgan's method continues: questions, three design stages and the code plan are drafted together, then the team reviews before any code changes."
+**Context**: CONSTRUCTION - U2. Driver: Alex. This entry approves no stage.
+
+---
+
+## Coordinator Check of Commit 9f22d12
+**Timestamp**: 2026-12-16T23:55:14Z
+**User Input**: "(No new user input; check run because of Alex's message 2 above.)"
+**AI Response**: "Results reported by the coordinating assistant, not rerun by this agent. Typecheck and lint pass. The full suite has 1,269 passed and 1 skipped on Linux with Node 26. GitHub CI passed on 9f22d12. The U1a and U1b config rules and the budget, log and intake changes were read against the code and match the documents. The hook script failure also happens on that machine without deliberate load: in three runs of test/, hook-server and hook-installer, one run failed 'the hook posts Claude Code's payload to Pi and exits 0 silently' in test/support/plugin.test.ts. The README line calling the branch a throwaway prototype is out of date and is left for the carry-back step."
+**Context**: CONSTRUCTION - U1a and U1b. A check by the coordinating assistant, not a team approval.
+
+---
+
+## Finding - Unrecorded Change in Commit 46aa9c0
+**Timestamp**: 2026-12-16T23:55:14Z
+**User Input**: "(No new user input; found during the check above.)"
+**AI Response**: "Commit 46aa9c0 (dated 2026-12-01, on main since 2026-12-16) removed `--no-session-persistence` from `claudeCliTutor.fixedArgs` in src/shared/config.ts, so that a personal usage tracker can count tokens ('developer-heaven spec 31'). No audit entry or design document covers it, and tasks/spike-cli-tutor.md still lists the flag. Effect: with PI_JSON_VIA_CLAUDE_CLI=1 (off by default), grading prompts, including the student's answers, stay in Claude Code's transcripts on disk. That is outside NFR-4.2, which allows student answers on disk only in the debug file. Nothing was changed. Carried to U3, which owns the file, as a question for the team."
+**Context**: CONSTRUCTION - found before U2's drafts, owned by U3.
+
+---
+
+## U2 Handover Confirmed
+**Timestamp**: 2026-12-17T00:03:04Z
+**User Input (Alex, word for word, relayed by the coordinating Claude session)**: "Morgan handed off to me. He knows that I'm sorry. He is at."
+**AI Response**: "The message ends there. Recorded as Alex's report that Morgan handed U2 over. It replaces the statement in 'U2 Resumed with a New Driver' above that no confirmation had been seen; that entry is left unedited because audit.md is only appended to. The agent has not seen a message from Morgan. U2 drafting continues, and nothing is committed or changed in the code before the team's review."
+**Context**: CONSTRUCTION - U2. Driver: Alex. Record correction only; approves no stage.
+
+---
+
+## U2 Design and Code Plan - Drafts
+**Timestamp**: 2026-12-17T00:10:15Z
+**User Input**: "(No new user input; work under the team's instruction to draft the design documents and code plan together.)"
+**AI Response**: "Compared U2's code with US-01 and US-03 to US-07 and with what U1a and U1b left for it. Setup checks, hook installing and removing, the token and the key handling match. Five differences to fix: the hook script loses events on a busy laptop; very large events are lost; an event is handled twice when the hooks and the plugin are both set up; an installed script copy is never updated; and the server logs the sender's event name. Ran trial scripts in a scratch folder against the real hook server on Linux, not a Mac: today's script lost 96 of 100 events at two busy processes per core, the socket versions lost none. Added the results to plans/u2-load-test-findings.md. Drafted five questions, the three design stages and the code generation plan, with the recommended options. Impact check: Questions 3 and 5 would change US-04, US-06, FR-1.4, FR-1.5 and NFR-5.3; none has been changed yet. No application code changed and nothing was committed."
+**Context**: CONSTRUCTION - U2. PBT-09 compliant; PBT-01 properties listed; PBT-02, 03, 07 and 08 planned for Code Generation. Security and Resiliency extensions are disabled and were skipped.
+
+---
+
+## U2 Design and Code Plan - Approval Prompt
+**Timestamp**: 2026-12-17T00:10:15Z
+**AI Prompt**: "Please answer the five questions in construction/plans/u2-design-questions.md, and review construction/u2/functional-design/, nfr-requirements/, nfr-design/ and plans/u2-code-generation-plan.md. Request changes, or approve the three design stages and the code generation plan."
+**Context**: CONSTRUCTION - U2 review gate. No code changes until approved.
+
+---
+
+## U2 Design Questions - Answers
+**Timestamp**: 2026-12-17T00:48:56Z
+**User Input (Alex, word for word, relayed by the coordinating Claude session)**: "I think we should do A for all of them. For 3 specifically, we need to make sure that two real edits in the same file that are close together will both count, and we're not dropping any of the real changes from our user.
+
+I'd like to select A for all of them. For sending events, it makes sense for the script to hand it off for getting sent. We don't need literally everything, just the diff and what Pi is going to use. I guess that's not quite the diff, but what Pi uses, getting every event.
+
+I think A, yes, but also, if someone has the hooks and the plugin, Pi needs to ignore the second copy of it, and then you can just add a test for that, probably. For laptops with the old script, we just need an update. Otherwise, what we're starting with would have... I don't know. We just need to ship an update with it as necessary. We should have the plugin as the official way to connect, just so it's more unified."
+**AI Response**: "Recorded A for Questions 1 to 5 with Alex's reasons. The coordinating assistant had recommended A for all five and suggested the extra test in Question 3; Alex agreed and gave reasons. Alex did not say the team agreed. This message doesn't approve the design or the code plan. Question 3: checked the recorded payloads and the schema. Each of the five recorded tool events has its own tool_use_id, all seven events share one prompt_id, and the schema check keeps both fields. Copies are now recognized by id, an event without its id is handled, and the plan requires tests that two real edits to one file both count. The drafts' earlier rule compared content as well as ids and would have dropped two equal edits without ids. Question 5: 'the official way' may mean the main way or a second way, so its wording in the requirements and stories is left open. Impact check: US-04, US-06, FR-1.4, FR-1.5 and NFR-5.3 are still unchanged and are updated in plan Step 6. No application code changed and nothing was committed."
+**Context**: CONSTRUCTION - U2. Questions answered; design and code plan not approved.
+
+---
+
+## U2 Design and Code Plan - Approval Prompt (after the answers)
+**Timestamp**: 2026-12-17T00:48:56Z
+**AI Prompt**: "Please review the updated construction/u2/functional-design/, nfr-requirements/, nfr-design/ and plans/u2-code-generation-plan.md. Request changes, or approve the three design stages and the code generation plan. Please also say whether the plugin is the main way to connect or a second way beside the installed hooks (Question 5)."
+**Context**: CONSTRUCTION - U2 review gate. No code changes until approved.
+
+---
+
+## U2 Question 5 - Clarification
+**Timestamp**: 2026-12-17T00:49:41Z
+**User Input (Alex, word for word, relayed by the coordinating Claude session)**: "Yeah, I meant the main way."
+**AI Response**: "The coordinating assistant had asked whether 'the official way to connect' meant the plugin is the main way, with the installed hooks as the backup, or one of two equal ways. Recorded: /pi:start is the main way and the installed hooks are the supported alternative. Updated the Question 5 answer, the domain entities and plan Step 6. Impact check: the requirements, US-04, US-06 and the README will present the plugin first; they are edited in Step 6, after approval, and are unchanged now. No code changed and nothing was committed."
+**Context**: CONSTRUCTION - U2. Question 5 settled. This doesn't approve the design or the code plan; the approval prompt above is still open.
+
+---
+
+## U2 Design and Code Plan - Approval
+**Timestamp**: 2026-12-17T00:50:51Z
+**User Input (Alex, word for word, relayed by the coordinating Claude session)**: "I approve the U2 design and code plan. Start coding, then commit and push when tests pass. Draft U4 too."
+**AI Response**: "Recorded as Alex's approval of U2's Functional Design, NFR Requirements, NFR Design and code generation plan. The coordinating assistant suggested this wording and Alex sent it. Alex did not say the team agreed. It doesn't approve the generated code, which has its own review. Starting U2 Code Generation. The code and records are committed and pushed to main if typecheck, lint and the suite pass. U4's drafts follow and stay uncommitted."
+**Status**: Design and code plan approved
+**Context**: CONSTRUCTION - U2. No changes were requested.
+
+---
+
+## U2 Code Generation - Result
+**Timestamp**: 2026-12-17T01:03:44Z
+**User Input**: "(No new user input; work under the approved U2 code generation plan.)"
+**AI Response**: "Completed the plan's 8 steps, tests first (the new tests failed against the old code for the expected reasons). Typecheck and lint pass. The full suite passed 3 of 3 runs on Linux with Node 26: 1,300 passed, 1 skipped, 31 more than before. Lint first failed on two lines in the new tests; both were fixed, and the three runs reported here came after that. Load test of the real scripts, 100 events each: none lost up to two busy processes per core, which meets U2-N3. At four per core the installed script lost 1 and the plugin's lost 2, where the trial versions had lost none. With Pi too busy to read, none of 360 were lost, up to 2 MB. Small additions to the plan: a comment corrected in src/main/demo/demo-driver.ts, and FR-1.7 and FR-8.2 updated with FR-1.4. Nothing visible changed. Nothing was checked on a Mac or in a real Claude Code session."
+**Context**: CONSTRUCTION - U2. PBT-02, 03, 07, 08 and 09 compliant. Security and Resiliency extensions disabled. Alex asked for a commit and push to main when tests pass.
+
+---
+
+## U2 Code Review - Approval Prompt
+**Timestamp**: 2026-12-17T01:03:44Z
+**AI Prompt**: "Please review U2's code changes and construction/u2/code/code-summary.md. Request changes, or approve and continue to U4."
+**Context**: CONSTRUCTION - U2 Code Generation review gate. The generated code is not approved. The commit and push were authorized separately and don't count as approval of the code.
+
+---

@@ -1,7 +1,8 @@
 /**
  * S5 Hook Intake, the C8 side (services.md S5 step 5): what happens to a hook payload after the hook
  * server has answered 202. Checks the payload, drops events from outside the chosen repo or from
- * irrelevant tools, reads the end-of-turn details for Stop, and hands the typed event on.
+ * irrelevant tools, drops a second copy of an event it just handled (U2 SRV-5), reads the
+ * end-of-turn details for Stop, and hands the typed event on.
  *
  * C5 (U2) calls `accept`; C9 (U5) subscribes with `onEvent`. Every ignored event is logged as
  * metadata only: the reason, the hook event name if Pi knows it, and for a rejected payload the field
@@ -15,7 +16,7 @@ import type { Clock, FileSystem } from "../ports";
 import { toBuilderEvent } from "./to-builder-event";
 import { readTurnDetails } from "./turn-details";
 
-export type IntakeIgnoreReason = "outside-repo" | "irrelevant-tool" | "no-repo" | "invalid-payload" | "other-session";
+export type IntakeIgnoreReason = "outside-repo" | "irrelevant-tool" | "no-repo" | "invalid-payload" | "other-session" | "duplicate";
 export type IntakeOutcome =
   | { readonly kind: "event"; readonly event: BuilderEvent }
   | { readonly kind: "session-ended"; readonly sessionId: string }
@@ -40,6 +41,8 @@ export class HookIntake {
   private readonly sessionEndListeners = new Set<(sessionId: string) => void>();
   private readonly config: Readonly<PiConfig>;
   private tail: Promise<unknown> = Promise.resolve();
+  /** When each event of the last `duplicateWindowMs` arrived, by its copy key. */
+  private readonly recent = new Map<string, number>();
 
   constructor(private readonly deps: HookIntakeDeps) {
     this.config = deps.config ?? CONFIG;
@@ -80,6 +83,7 @@ export class HookIntake {
 
     const translated = toBuilderEvent(this.withRealPaths(checked.value), this.real(repoRoot), at, this.config);
     if ("ignored" in translated) return this.ignore(translated.ignored, raw);
+    if (this.isSecondCopy(checked.value, Date.parse(at))) return this.ignore("duplicate", raw);
 
     let event: BuilderEvent = translated;
     if (event.kind === "turn-ended" && checked.value.hook_event_name === "Stop") {
@@ -110,6 +114,21 @@ export class HookIntake {
     return () => this.listeners.delete(listener);
   }
 
+  /**
+   * True when the same event was handled in the last `duplicateWindowMs` (SRV-5). With both the
+   * installed hooks and the plugin active, Claude Code runs two scripts for one event. Only the ids
+   * Claude Code gives an event count, never similar content, so two real edits are never merged
+   * (SRV-5a). Otherwise remembers this event.
+   */
+  private isSecondCopy(payload: HookPayload, arrivedMs: number): boolean {
+    for (const [key, seenMs] of this.recent) if (arrivedMs - seenMs > this.config.builderEvents.duplicateWindowMs) this.recent.delete(key);
+    const key = copyKey(payload);
+    if (key === undefined) return false;
+    if (this.recent.has(key)) return true;
+    this.recent.set(key, arrivedMs);
+    return false;
+  }
+
   private ignore(reason: IntakeIgnoreReason, raw: unknown, problems?: readonly SchemaError[]): IntakeOutcome {
     this.deps.log.logEvent("hook-ignored", { reason, hookEvent: hookEventLabel(raw), ...(problems ? { field: firstFailingField(problems) } : {}) });
     return { kind: "ignored", reason };
@@ -133,5 +152,24 @@ export class HookIntake {
     } catch {
       return path;
     }
+  }
+}
+
+/** What two copies of one event have in common (SRV-5). Undefined when an id is missing: then Pi handles the event. */
+function copyKey(payload: HookPayload): string | undefined {
+  const isId = (value: unknown): value is string => typeof value === "string" && value !== "";
+  const { session_id: session, hook_event_name: name } = payload;
+  switch (name) {
+    case "PostToolUse":
+      return isId(payload.tool_use_id) ? JSON.stringify([name, session, payload.tool_use_id]) : undefined;
+    case "UserPromptSubmit":
+      return isId(payload.prompt_id) ? JSON.stringify([name, session, payload.prompt_id]) : undefined;
+    case "Stop": {
+      // A turn has no id of its own: a Stop hook can keep Claude going, and it then stops again for the same prompt.
+      const { prompt_id: prompt, stop_hook_active: active, last_assistant_message: message } = payload;
+      return isId(prompt) && typeof active === "boolean" && typeof message === "string" ? JSON.stringify([name, session, prompt, active, message]) : undefined;
+    }
+    default:
+      return undefined;
   }
 }

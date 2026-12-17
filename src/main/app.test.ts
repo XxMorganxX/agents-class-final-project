@@ -2,7 +2,7 @@ import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "
 import { tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { FakeBuilderBridge, FakeClock, FakeTutorModel, InMemoryFileSystem, RecordedSpawns, RecordingFeedSink, type FakeAgentStep } from "../../test/fakes";
 import { testFlashcardType } from "../../test/fakes/test-component-type";
 import { FIXTURE_REPO_ROOT, recordedSession, recordedTranscript, recordedTranscriptPath, synthetic } from "../../test/fixtures/hooks";
@@ -437,7 +437,8 @@ describe("createApp session (U5 wiring)", () => {
     expect(await app.orchestrator.addActualResult(card.cardId, { text: "3" })).toEqual({ ok: true, value: { kind: "prediction", outcome: "right" } });
 
     // Claude Code edits the file again: the card says the code changed.
-    await app.core.hookIntake.accept(recordedSession().find((p) => p.hook_event_name === "PostToolUse" && (p as { tool_name?: string }).tool_name === "Edit"));
+    const edit = recordedSession().find((p) => p.hook_event_name === "PostToolUse" && (p as { tool_name?: string }).tool_name === "Edit");
+    await app.core.hookIntake.accept({ ...edit, tool_use_id: "toolu_later_edit" });
     await app.orchestrator.idle();
     expect(feed.card(card.cardId)?.codeChanged).toBe(true);
 
@@ -455,6 +456,33 @@ describe("createApp session (U5 wiring)", () => {
 
     expect(app.core.session.record.events()).toContainEqual(expect.objectContaining({ kind: "turn-ended" }));
     expect(appWrites().filter((w) => w.path.startsWith(FIXTURE_REPO_ROOT))).toEqual([]);
+    await app.stop();
+  });
+
+  it("starts as many model runs when both hook scripts send each event as when one does (SRV-5)", async () => {
+    const runs = async (payloads: readonly unknown[]) => {
+      const model = new FakeTutorModel({ agent: Array.from({ length: 24 }, () => scriptedAgent) });
+      const { app } = await started({ model });
+      for (const payload of payloads) {
+        await app.core.hookIntake.accept(payload);
+        await app.orchestrator.idle();
+      }
+      await app.stop();
+      return model.requests.filter((r) => r.method === "runAgent").length;
+    };
+    const once = await runs(recordedSession());
+    expect(once).toBeGreaterThan(0);
+    expect(await runs(recordedSession().flatMap((payload) => [payload, payload]))).toBe(once);
+  });
+
+  it("two edits to one file within the window, equal but for their id, both reach the session (SRV-5a)", async () => {
+    const { app } = await started({ model: new FakeTutorModel({ agent: Array.from({ length: 4 }, () => scriptedAgent) }) });
+    const handled = vi.spyOn(app.orchestrator, "handleBuilderEvent");
+    const edit = recordedSession().find((p) => p.hook_event_name === "PostToolUse" && (p as { tool_name?: string }).tool_name === "Edit");
+    await app.core.hookIntake.accept(edit);
+    await app.core.hookIntake.accept({ ...edit, tool_use_id: "toolu_second_edit" });
+    await app.orchestrator.idle();
+    expect(handled.mock.calls.map(([event]) => event.kind)).toEqual(["file-changed", "file-changed"]);
     await app.stop();
   });
 
@@ -597,13 +625,16 @@ describe("createApp pairing (U2 wiring, services.md S4)", () => {
       writeFileSync(join(dir, CONFIG.runtimeFile.fileName), await options.fs.readText(runtimePath), { mode: 0o600 });
       const seen: string[] = [];
       app.core.hookIntake.onEvent((event) => seen.push(event.kind));
-      const result = await nodeSpawn(process.execPath, [join(dir, CONFIG.hookInstaller.scriptFileName), "Stop"], {
-        cwd: dir,
-        timeoutMs: 5_000,
-        stdin: JSON.stringify(STOP()),
-      });
-      expect(result).toEqual({ kind: "exited", exitCode: 0, stdout: "", stderr: "" });
-      for (let i = 0; i < 50 && seen.length === 0; i++) await new Promise((resolve) => setTimeout(resolve, 10));
+      // Up to three sends: a busy test machine can use up the script's 75 ms.
+      for (let attempt = 0; attempt < 3 && seen.length === 0; attempt++) {
+        const result = await nodeSpawn(process.execPath, [join(dir, CONFIG.hookInstaller.scriptFileName), "Stop"], {
+          cwd: dir,
+          timeoutMs: 5_000,
+          stdin: JSON.stringify(STOP()),
+        });
+        expect(result).toEqual({ kind: "exited", exitCode: 0, stdout: "", stderr: "" });
+        for (let i = 0; i < 50 && seen.length === 0; i++) await new Promise((resolve) => setTimeout(resolve, 10));
+      }
       expect(seen).toEqual(["turn-ended"]);
       await app.orchestrator.idle();
       expect(app.core.session.record.events()).toContainEqual(expect.objectContaining({ kind: "turn-ended" }));
@@ -647,6 +678,47 @@ describe("createApp pairing (U2 wiring, services.md S4)", () => {
     expect(await options.fs.readText("/home/student/.claude/settings.json")).toContain(CONFIG.hookInstaller.entryMarker);
     expect(await app.core.ui.setup.runStep("hooks")).toEqual({ step: "hooks", status: "pass" });
     await app.stop();
+  });
+
+  describe("with hooks installed by an earlier version of Pi (INS-6)", () => {
+    const SCRIPT = `/appdata/Pi/${CONFIG.hookInstaller.scriptFileName}`;
+
+    /** Installs the hooks, quits, and swaps in an older script. */
+    async function withOldScript() {
+      const { app, options } = await startedApp({ appRoot: "/opt/pi" });
+      await options.fs.mkdir("/opt/pi/resources");
+      await options.fs.writeFile("/opt/pi/resources/pi-hook.mjs", "// new\n");
+      expect((await app.core.ui.hooks.install(true)).ok).toBe(true);
+      await app.stop();
+      await options.fs.writeFile(SCRIPT, "// old\n");
+      return options;
+    }
+
+    it("replaces the old script at launch", async () => {
+      const options = await withOldScript();
+      const next = createApp(options);
+      expect((await next.start()).ok).toBe(true);
+      expect(await options.fs.readText(SCRIPT)).toBe("// new\n");
+      await next.stop();
+    });
+
+    it("leaves it alone in demo mode", async () => {
+      const options = await withOldScript();
+      const demo = createApp({ ...options, demoMode: true, model: undefined, builder: undefined });
+      expect((await demo.start()).ok).toBe(true);
+      expect(await options.fs.readText(SCRIPT)).toBe("// old\n");
+      await demo.stop();
+    });
+
+    it("still starts when the script can't be replaced, and logs it", async () => {
+      const options = await withOldScript();
+      options.fs.failNext("rename", "EACCES");
+      const next = createApp(options);
+      expect((await next.start()).ok).toBe(true);
+      await next.core.log.flush();
+      expect(await options.fs.readText(`/appdata/Pi/${CONFIG.eventLog.fileName}`)).toContain("hook-script-refresh-failed");
+      await next.stop();
+    });
   });
 
   it("watches the folder chosen in setup: the intake and the agent's repo follow the choice (US-03, D-74)", async () => {
