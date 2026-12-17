@@ -25,6 +25,17 @@ FR-5.3, US-21, US-29, and C9 in `components.md`.
 - The full suite has 1,318 passing tests and 1 skipped. It passed on 3 of 3 runs.
 - The 4 end-to-end tests pass in the real app window, in demo mode, in a separate copy.
 
+## Changed after approval, found in Build and Test (2026-12-16, go-ahead from Alex)
+
+| Rule | Change | Files |
+|---|---|---|
+| END-1 | A card on screen before End session can still be answered or given its result. Before, the app refused and the card froze. The unused "session-ended" refusal is gone | `src/main/session/session-orchestrator.ts`, `src/shared/schemas/ipc.ts` |
+| LBL-2 | The summary is updated when an earlier card changes after it appears | `src/main/session/session-orchestrator.ts` |
+
+One existing test changed its meaning: it checked that earlier cards refuse answers once the session has ended.
+
+The TST-1 property test also failed once, by chance. Its limit for a whole command was slightly too high, so the test was corrected. The app was right.
+
 ## Still open
 
 The model's judgement of a real test run hasn't been checked in a live session.

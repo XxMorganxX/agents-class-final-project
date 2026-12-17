@@ -2,15 +2,19 @@
 
 This covers the whole product (Vibe Killer, commit `1857118`), tested on 2026-12-16. The earlier results of the December 7 task are in `audit.md` and in this file's Git history.
 
-**In short:** the app builds from source, and every automated test passes. The first live runs found two bugs that the tests had missed, and both are fixed. Live checking is still small, and the installed Mac app wasn't checked.
+**In short:** the app builds from source, and every automated test passes. The first live runs found three bugs that the tests had missed, and all three are fixed. Live checking is still small, and the installed Mac app wasn't checked.
 
 ## Live runs after approval (2026-12-16, from about 10:15 PM Eastern)
 
 Alex approved the results below before these runs. Rows that the runs changed are marked "After approval".
 
-The live runs used Alex's Linux laptop, a real key, real Claude Code and the real Haiku model. The Claude session that coordinates this work ran them for Alex. They found two bugs, and Alex gave the go-ahead to fix both.
+The live runs used Alex's Linux laptop, a real key, real Claude Code and the real Haiku model. The Claude session that coordinates this work ran them for Alex. They found three bugs, which were fixed with Alex's go-ahead.
 
-**What worked:** `/pi:start` connected from a real session, and all four setup checks passed.
+**What worked**
+
+- `/pi:start` connected from a real session, and all four setup checks passed.
+- With bugs 1 and 2 fixed, one real session prepared 14 cards: predictions, explanations, diagrams, multiple choice and a drill-down.
+- In that session a wrong prediction was graded wrong, using Claude's own test run, and a right one was graded right. The footer read $0.01.
 
 **Bug 1, fixed: no real card was ever shown.** Haiku called `show_component`, and every call was rejected: 4 of 4 in one tutor run, then 3 of 3 in the next. The tool's inputs were a list of alternatives, and the pi toolkit sends Claude only named inputs, so Haiku was told the tool takes none. The scripted model skips that step, so every automated test passed.
 
@@ -23,12 +27,21 @@ The live runs used Alex's Linux laptop, a real key, real Claude Code and the rea
 - With that, 0 of 40 were wrong. It is a small check on the same 5 cases. It also required the sentence, while the app asks for it but accepts a reply without it.
 - Explain-it-back grading also asks for the answer with no comparison first, so it may have the same weakness. That wasn't measured or changed.
 
-**Question generation (AC-4):** before the first fix, 50 runs made 0 questions. With it, 50 runs made 15, for $0.036. AC-4 asks for 20, and nobody has marked these yet. They are in the [review sheet](./ac4-review-2026-12-16.md).
+**Bug 3, fixed: answering an open card after End session froze the window.** The app refused the answer, but the card had already locked itself, with no feedback and no **Next card**. The "after" predictions and the summary behind it couldn't be reached.
+
+- Fix (END-1): a card already on screen can still be answered and is graded. The summary is updated if that happens after it appears (LBL-2).
+- Fix (WIN-6): if the app ever refuses an answer, the card says so and offers **Next card**.
+- Automated tests cover both, and they failed on the old code. The fix hasn't been tried in a live session yet.
+
+**Question generation (AC-4):** before the first fix, 50 runs made 0 questions. With it, 50 runs made 15, for $0.036. AC-4 asks for 20, and no person has marked these yet. They are in the [review sheet](./ac4-review-2026-12-16.md).
+
+A separate Claude agent ran the code and checked the answer keys. This is an AI check, not the human review AC-4 asks for. It found 13 of 15 keys correct (86.7%), below the 90% target. The details are under the sheet. AC-4 is not met.
 
 **Still open, not changed:**
 
 - The log records a rejected card as `nothing-to-teach` / `model-declined`, which hides the real cause.
 - Edits Claude makes through a shell command are never noticed. The hook covers only Edit, Write and MultiEdit.
+- The tutor showed three nearly identical explanation cards in a row on one concept (user-to-connection mapping). Runs waiting behind each other didn't know what the earlier ones would show.
 - The setup screen doesn't refresh after `/pi:start` connects. The student must press **Check again**.
 
 ## Build
@@ -71,7 +84,7 @@ No coverage figure is measured.
 | AC-1 Chat app built live with Claude Code | **Not done** |
 | AC-2 The demo shows the app's real responses | **Not met** by the recorded demo, which uses demo mode, where the model and Claude Code are scripted |
 | AC-3 Every answerable card type, the before-and-after check, no crash, tests pass | Met in demo mode by the end-to-end tests. Not tried in a live session |
-| AC-4 20 generated questions, at least 90% with a right answer key | **Not done.** After approval: 15 questions made, not yet marked by a person |
+| AC-4 20 generated questions, at least 90% with a right answer key | **Not done.** After approval: 15 of 20 questions made, none marked by a person. An AI check found 13 of 15 keys correct (86.7%) |
 | AC-5 Works without videos | The demo runs in a fresh clone with no video tools installed. The laptop itself wasn't new. The second half doesn't apply, because videos were dropped |
 | AC-6 Clean install, and hooks removed leave the settings file unchanged | **Partly.** Automated tests cover removal. No teammate has followed the README on a Mac, and the real settings file wasn't touched |
 
@@ -89,7 +102,7 @@ These story criteria need a person to look at real output, so they are open: ten
 ## Overall
 
 - **Build:** success from source. The Mac app is not verified.
-- **Automated tests:** all pass. With the two fixes, 1,333 passed and 1 was skipped on Linux.
+- **Automated tests:** all pass. With the three fixes, 1,339 passed and 1 was skipped on Linux.
 - **Ready for Operations:** not assessed. The project stops after Build and Test.
 
 ## Instructions

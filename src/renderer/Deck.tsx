@@ -8,7 +8,7 @@ import { Component, useEffect, useState, type ReactNode } from "react";
 import { conceptTitle } from "../components/card-parts/parts";
 import type { CardRegistry } from "../components/registry/CardRegistry";
 import { CONFIG } from "../shared/config";
-import type { CardId, CardView, PiApi, StatusView } from "../shared/schemas";
+import type { CardId, CardState, CardView, PiApi, StatusView } from "../shared/schemas";
 import { SettingsButton, Sheet, TopBar } from "./chrome";
 import { deckView } from "./deck-view";
 import { SettingsPanel } from "./SettingsPanel";
@@ -36,6 +36,9 @@ export function Deck(props: { readonly api: PiApi; readonly registry: CardRegist
   const [sheet, setSheet] = useState<"drawer" | "settings" | undefined>(undefined);
   const [seenCount, setSeenCount] = useState(0);
   const [endRequested, setEndRequested] = useState(false);
+  // Cards whose last answer main refused, with the state they had then. Once main updates the card
+  // its state is a new object, and the refusal no longer applies (WIN-6).
+  const [refused, setRefused] = useState<ReadonlyMap<CardId, CardState>>(new Map());
   const view = deckView(feed.cards, dismissed, CONFIG.window.maxSegments);
   const status = feed.status;
   const currentId = view.current?.cardId;
@@ -49,13 +52,21 @@ export function Deck(props: { readonly api: PiApi; readonly registry: CardRegist
   const position = currentId === undefined ? undefined : feed.cards.findIndex((c) => c.cardId === currentId) + 1;
   const progressLabel = feed.cards.length === 0 ? "No cards yet" : position === undefined ? `All ${feed.cards.length} cards done` : `Card ${position} of ${feed.cards.length}, ${view.queued.length} waiting`;
 
+  /** A card locks itself when it sends, so a refusal has to be shown or the student is stuck. */
+  const noteRefusal = (card: CardView, reply: Promise<{ readonly ok: boolean }>) => {
+    const refuse = () => setRefused((previous) => new Map(previous).set(card.cardId, card.state));
+    void reply.then((result) => (result.ok ? undefined : refuse()), refuse);
+  };
   const handlers = (card: CardView) => ({
-    respond: (response: unknown) => void api.respond(card.cardId, response).catch(ignore),
+    refused: refused.get(card.cardId) === card.state,
+    respond: (response: unknown) => noteRefusal(card, api.respond(card.cardId, response)),
     act: (action: Parameters<PiApi["act"]>[1]) => {
       if (action === "close") setDismissed((previous) => new Set(previous).add(card.cardId));
-      void api.act(card.cardId, action).catch(ignore);
+      const reply = api.act(card.cardId, action);
+      if (action === "skip") noteRefusal(card, reply);
+      else void reply.catch(ignore);
     },
-    addActualResult: (result: { text: string }) => void api.addActualResult(card.cardId, result).catch(ignore),
+    addActualResult: (result: { text: string }) => noteRefusal(card, api.addActualResult(card.cardId, result)),
   });
 
   return (
@@ -121,6 +132,8 @@ function footerLine(waiting: number, status: StatusView | undefined): string {
 
 function CardBody(props: {
   readonly card: CardView;
+  /** Main refused this card's last answer: say so, and give a way on if the card has none (WIN-6). */
+  readonly refused: boolean;
   readonly registry: CardRegistry;
   respond(response: unknown): void;
   act(action: Parameters<PiApi["act"]>[1]): void;
@@ -130,6 +143,18 @@ function CardBody(props: {
   return (
     <CardBoundary key={props.card.cardId} onClose={() => props.act("close")}>
       <Card card={props.card} respond={props.respond} act={props.act} addActualResult={props.addActualResult} />
+      {props.refused ? (
+        <>
+          <p className="note" role="status">
+            {CONFIG.windowText.responseRefused}
+          </p>
+          {props.card.state.phase === "open" ? (
+            <button type="button" className="big" onClick={() => props.act("close")}>
+              Next card
+            </button>
+          ) : null}
+        </>
+      ) : null}
     </CardBoundary>
   );
 }
@@ -202,7 +227,7 @@ function Preparing() {
 function Drawer(props: {
   readonly cards: readonly CardView[];
   readonly registry: CardRegistry;
-  handlers(card: CardView): { respond(r: unknown): void; act(a: Parameters<PiApi["act"]>[1]): void; addActualResult(r: { text: string }): void };
+  handlers(card: CardView): { readonly refused: boolean; respond(r: unknown): void; act(a: Parameters<PiApi["act"]>[1]): void; addActualResult(r: { text: string }): void };
   onClose(): void;
 }) {
   const [openId, setOpenId] = useState<CardId | undefined>(undefined);

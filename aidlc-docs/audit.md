@@ -1374,3 +1374,20 @@ I think A, yes, but also, if someone has the hooks and the plugin, Pi needs to i
 **Context**: CONSTRUCTION - change gate for REG-6 and GRD-9.
 
 ---
+
+## Go-ahead to Find and Fix Live Bugs - END-1 and WIN-6
+**Timestamp**: 2026-12-17T03:35:22Z
+**User Input (Alex's own words, word for word, about 10:24 and 10:30 PM Eastern, relayed by the coordinating Claude session)**: "keep moving lets find the bugs" and "id like you to do all of this  except the peer evals"
+**User Input (Alex's own words, relayed later, after an interruption stopped the agents)**: "keep gpoing"
+**AI Response**: "The first message is logged as a go-ahead to find and fix live bugs, and no more. Fixed the third one, which the coordinating session reproduced in the live app: after End session, answering a card that was already open froze the window. The rules were updated first (END-1 and LBL-2 in U5, WIN-6 in U6), and the new tests failed on the old code. Commit and push follow once every check passes."
+**Context**: CONSTRUCTION - change found in Build and Test.
+
+---
+
+## Live Session Evidence and AI Check of AC-4
+**Timestamp**: 2026-12-17T03:35:22Z
+**User Input**: "(none; reported by the coordinating Claude session)"
+**AI Response**: "Recorded in the Build and Test summary: one real session with 14 cards and two correctly graded predictions, and one new open finding (near-identical explanation cards in a row). Recorded under the AC-4 sheet: a separate Claude agent ran the code and found 13 of 15 keys correct (86.7%). It is an AI check, so the human mark columns stay blank and AC-4 stays not met."
+**Context**: CONSTRUCTION - Build and Test, live checks.
+
+---

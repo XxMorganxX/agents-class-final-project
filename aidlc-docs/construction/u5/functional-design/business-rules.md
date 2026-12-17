@@ -24,5 +24,6 @@
 ## Labels and summary
 
 - **LBL-1** "Solid" needs right answers in two different exercise types, with the latest one right. (US-30)
-- **LBL-2** The summary appears after every "after" card is done or skipped and no grading is running. (US-31)
+- **LBL-2** The summary appears after every "after" card is done or skipped and no grading is running. If a card is answered, skipped, disputed or closed after that, the summary is updated. (US-31; update added in Build and Test)
+- **END-1 (new in Build and Test)** A card that was on screen before End session can still be answered, and a prediction can still get its result. Both are graded and counted. A miss shows the answer instead of starting a follow-up card.
 - **LBL-3** Nothing is carried into the next session. (US-08)

@@ -201,6 +201,8 @@ export const PiConfigSchema = Section({
     capIdleBody: NonEmpty,
     cardFailedHeading: NonEmpty,
     cardFailedBody: NonEmpty,
+    /** An answer, skip or typed result the app refused (WIN-6). */
+    responseRefused: NonEmpty,
   }),
   /** FD rule 7: fixed reservation per call kind, settled to actual usage after the call. */
   budget: Section({
@@ -828,6 +830,7 @@ const VALUES: PiConfig = {
     capIdleBody: "This session's model budget is used up. End session to see your summary; it needs no more model calls.",
     cardFailedHeading: "Vibe Killer couldn't show this card.",
     cardFailedBody: "Something went wrong while drawing it. Your other cards are fine. Move on to the next one.",
+    responseRefused: "Vibe Killer couldn't take that answer. You can go on to the next card.",
   },
   budget: { reserveUsd: { agentRun: 0.01, generateJson: 0.003 } },
   hookServer: { host: "127.0.0.1", port: 4780, path: "/events/claude", tokenHeader: "x-pi-token", bodyLimitBytes: 1_048_576 },

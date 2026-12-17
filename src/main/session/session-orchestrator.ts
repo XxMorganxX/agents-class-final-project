@@ -141,7 +141,7 @@ export class SessionOrchestrator {
   private sessionEnded = false;
   private ending: Promise<void> | undefined;
   private endRunsDone = false;
-  private summaryShown = false;
+  private summaryEndedAt: Iso | undefined;
   private disposed = false;
   private lastStatus = "";
   /** The graders' and the judge's model: a successful call clears the model notice (US-28). */
@@ -220,13 +220,15 @@ export class SessionOrchestrator {
     this.queue.enqueue({ kind: "builder", events, receivedAt: event.at });
   }
 
-  /** The window's `respond` (S1 "After a student response"). Only the first response is graded. */
+  /**
+   * The window's `respond` (S1 "After a student response"). Only the first response is graded. A card
+   * that was on screen before End session still takes its answer (END-1).
+   */
   async handleResponse(cardId: CardId, response: unknown): Promise<Result<Grade, ResponseError>> {
     const entry = this.cards.get(cardId);
     if (entry === undefined) return err("unknown-card");
     const def = this.deps.registry.get(entry.view.type);
     if (def === undefined || !def.isExercise || def.response === null) return err("invalid-response");
-    if (this.sessionEnded && entry.origin.kind !== "end-session") return err("session-ended");
     const state = entry.view.state;
     if (state.response !== undefined || state.grade !== undefined || state.phase !== "open") return err("already-graded");
     const checked = this.deps.registry.validateResponse(entry.view.type, response);
@@ -266,6 +268,7 @@ export class SessionOrchestrator {
           if (state.grade === undefined || state.grade.kind === "skipped" || state.disputed) return err("not-allowed");
           this.append({ kind: "disputed", cardId, at: this.now() });
           this.setState(entry, { ...state, disputed: true, offeredActions: state.offeredActions.filter((a) => a !== "dispute") });
+          this.maybeShowSummary();
           return ok(undefined);
         case "show-answer":
           if (!state.offeredActions.includes("show-answer") || state.revealed !== undefined) return err("not-allowed");
@@ -294,7 +297,6 @@ export class SessionOrchestrator {
     const entry = this.cards.get(cardId);
     if (entry === undefined) return err("unknown-card");
     if (this.deps.registry.get(entry.view.type)?.judgeActual === undefined) return err("invalid-response");
-    if (this.sessionEnded && entry.origin.kind !== "end-session") return err("session-ended");
     const state = entry.view.state;
     if (state.actualResult !== undefined || state.grade !== undefined) return err("already-graded");
     const text = typeof result?.text === "string" ? result.text : "";
@@ -468,8 +470,8 @@ export class SessionOrchestrator {
   private showFromRun(item: RunItem, card: CardRecord): boolean {
     const def = this.deps.registry.get(card.type);
     if (def === undefined) return false;
-    // A Builder or recovery run still busy when End session was pressed: its card could no longer be
-    // answered (earlier cards refuse `session-ended`), so it never reaches the feed. A drill step
+    // A Builder or recovery run still busy when End session was pressed: its card is too late to
+    // teach anything, so it never reaches the feed (cards already shown can still be answered, END-1). A drill step
     // then reveals its parent's answer through `noCard`.
     if (this.sessionEnded && item.kind !== "end-session") {
       this.deps.log.logEvent("card-dropped", { reason: "session-ended", componentType: card.type, cardId: card.cardId });
@@ -758,23 +760,34 @@ export class SessionOrchestrator {
     return entry.closed || state.grade !== undefined || (state.response !== undefined && state.phase !== "grading" && state.actualResult !== undefined);
   }
 
+  /** Shows the summary, or updates the one shown when an earlier card changed the record since (LBL-2). */
   private maybeShowSummary(): void {
-    if (!this.endRunsDone || this.summaryShown) return;
+    if (!this.endRunsDone) return;
     for (const entry of this.cards.values()) {
       if (entry.origin.kind === "end-session" && !this.afterCardDone(entry)) return;
       // An answer still being graded (or waiting for a retry) would change the record after the
       // summary was built. Grading always ends: graded, given up, or stopped by the Haiku cap.
       if (entry.view.state.phase === "grading") return;
     }
-    this.summaryShown = true;
+    this.summaryEndedAt ??= this.now();
     const events = this.deps.record.events();
-    const summary = buildSummary(events, this.deps.budget.snapshot(), { startedAt: this.startedAt, endedAt: this.now() }, this.config, this.deps.modelName);
+    const summary = buildSummary(events, this.deps.budget.snapshot(), { startedAt: this.startedAt, endedAt: this.summaryEndedAt }, this.config, this.deps.modelName);
     const summaryType = this.config.session.summaryComponentType;
+    const cardId = `${summaryType}-1`;
+    const shown = this.cards.get(cardId);
+    if (shown !== undefined) {
+      if (JSON.stringify(shown.view.fields) === JSON.stringify(summary)) return;
+      const updated = { ...shown.view, fields: summary };
+      shown.view = updated;
+      // The window replaces a card it already has when one with the same id is added.
+      this.emit(() => this.deps.feed.cardAdded(updated));
+      return;
+    }
     const valid = this.deps.registry.validateFields(summaryType, summary);
     if (!valid.ok) this.deps.log.logEvent("summary-invalid", { problems: valid.error.length });
     const concept = summary.concepts[0]?.concept ?? this.config.concepts[0]?.id ?? summaryType;
     const view: CardView<unknown> = {
-      cardId: `${summaryType}-1`,
+      cardId,
       type: summaryType,
       concept,
       fields: summary,

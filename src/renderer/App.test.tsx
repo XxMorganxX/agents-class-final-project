@@ -196,6 +196,40 @@ describe("Focus deck (C20)", () => {
     expect(screen.queryByRole("button", { name: "End session" })).toBeNull();
   });
 
+  const question = (id: string) =>
+    cardView("multiple-choice", { question: "Who does broadcast skip?", options: ["Nobody", "The sender"], correctIndex: 1, explanation: "Line 7.", needsBuilderVerification: false, codeRef: { filePath: "src/hub.js", startLine: 1, endLine: 3 } }, { cardId: id, concept: "broadcast", isExercise: true });
+
+  it.each([
+    ["an answer", "refused", "respond", /The sender/],
+    ["an answer", "failed", "respond", /The sender/],
+    ["a skip", "refused", "act", "Not now"],
+  ] as const)("%s that is %s never leaves the student stuck: the card says so and Next card moves on (WIN-6)", async (_what, how, method, button) => {
+    const api = new FakePiApi();
+    api[method] = async () => {
+      if (how === "failed") throw new Error("no window");
+      return { ok: false, error: "unknown-card" as const };
+    };
+    await launchDeck([question("q"), explanation("b", "The next one")], api);
+    fireEvent.click(await screen.findByRole("button", { name: button }));
+    expect(await screen.findByText(CONFIG.windowText.responseRefused)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Next card" }));
+    expect(await screen.findByRole("heading", { name: "The next one" })).toBeTruthy();
+    expect(screen.queryByText(CONFIG.windowText.responseRefused)).toBeNull();
+  });
+
+  it("shows no refusal once main has updated the card, for example while grading waits to retry", async () => {
+    const api = new FakePiApi();
+    api.respond = async (cardId, response) => {
+      api.pushPatch({ cardId, state: { phase: "grading", disputed: false, offeredActions: [], response, notice: "grading-will-retry" } });
+      return { ok: false, error: "grading-pending" as const };
+    };
+    await launchDeck([question("q")], api);
+    fireEvent.click(await screen.findByRole("button", { name: /The sender/ }));
+    expect(await screen.findByText(/grading will retry/)).toBeTruthy();
+    expect(screen.queryByText(CONFIG.windowText.responseRefused)).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Next card" })).toHaveLength(1);
+  });
+
   it("keeps earlier cards in a drawer, where each can be opened again", async () => {
     await launchDeck([explanation("a", "Why a Map of Sets", { state: { phase: "closed", disputed: false, offeredActions: [] } }), explanation("b", "Current")]);
     fireEvent.click(await screen.findByRole("button", { name: "Earlier cards (1)" }));

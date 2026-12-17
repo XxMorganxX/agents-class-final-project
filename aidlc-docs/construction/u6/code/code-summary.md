@@ -37,6 +37,14 @@ A row in the requirements' table of changes, MOD-2 (U1a), and C18 and C20 in `co
 - The 4 end-to-end tests pass in the real app window, in demo mode, in a separate copy. At the narrowest window (380 pixels) the longer name fits on one line, and the progress bar gets shorter.
 - The new pictures match the old ones apart from the name and the window buttons Linux draws.
 
+## Changed after approval, found in Build and Test (2026-12-16, go-ahead from Alex)
+
+| Rule | Change | Files |
+|---|---|---|
+| WIN-6 | A refused answer, skip or typed result shows "Vibe Killer couldn't take that answer. You can go on to the next card." and, if the card has no way on, a **Next card** button | `src/renderer/Deck.tsx`, `src/shared/config.ts` |
+
+The message is new on screen, but it shows only after a refusal.
+
 ## Still open
 
 The installed Mac app, its installer's messages and `/pi:start` in a real session haven't been checked with the new name.

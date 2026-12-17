@@ -245,7 +245,9 @@ describe("SessionOrchestrator responses (US-18, US-19, US-21, US-22)", () => {
         expect(shown).toContain(`exited with code ${exitCode}`);
         const tail = output.slice(-500);
         expect(shown.endsWith(tail)).toBe(true);
-        if (command.length + output.length < max / 2) expect(shown).toContain(command);
+        // The command gets up to half of the room the fixed wording leaves, and is whole within it.
+        const wording = testRunText({ command: "", exitCode, output: "" }).length;
+        if (command.length <= Math.floor((max - wording) / 2)) expect(shown).toContain(command);
       }),
     );
   });
@@ -520,12 +522,47 @@ describe("SessionOrchestrator End session (US-29, US-31, US-27)", () => {
     expect(fields.concepts[0]?.after).toBe("not-asked");
   });
 
-  it("refuses responses to earlier cards once the session has ended", async () => {
+  it("still grades a card that was open when the session ended, and a miss shows the answer (END-1)", async () => {
+    const h = await harness([before(C), mc(C), after(C)]);
+    await h.diagnose(C);
+    await h.edit();
+    const open = h.last();
+    await h.o.endSession();
+    expect(h.last()).toMatchObject({ type: "prediction", fields: { phase: "after" } });
+    expect(await h.o.handleResponse(open.cardId, { choice: 1 })).toMatchObject({ ok: true, value: { kind: "right-wrong", correct: false } });
+    expect(h.feed.card(open.cardId)?.state).toMatchObject({ phase: "answered", offeredActions: ["dispute", "show-answer", "drill-down"] });
+    expect(await h.o.handleCardAction(open.cardId, "drill-down")).toMatchObject({ ok: true });
+    expect(h.feed.card(open.cardId)?.state.revealed).toMatchObject({ correctAnswer: expect.stringContaining("the sum") });
+    expect(runs(h)).toBe(3);
+  });
+
+  it("still grades an earlier prediction when its result is typed after the session ended (END-1)", async () => {
+    const h = await harness([before(C), after(C)]);
+    const open = await h.diagnose(C);
+    await h.o.endSession();
+    expect(await h.o.addActualResult(open.cardId, { text: "3" })).toEqual({ ok: true, value: { kind: "prediction", outcome: "right" } });
+    await h.o.handleCardAction(h.last().cardId, "skip");
+    expect(h.last()).toMatchObject({ type: "session-summary", fields: { concepts: [expect.objectContaining({ concept: C, before: "right", after: "skipped" })] } });
+  });
+
+  it("updates the summary when a card is answered after it appeared, and keeps one summary card (LBL-2)", async () => {
     const h = await harness([before(C), nothing]);
     await h.stop();
-    const id = h.last().cardId;
+    const open = h.last();
     await h.o.endSession();
-    expect(await h.o.handleResponse(id, { choice: 0 })).toEqual({ ok: false, error: "session-ended" });
+    const summary = h.last();
+    expect(summary).toMatchObject({ type: "session-summary", fields: { cardsAnswered: 0 } });
+    await h.o.handleResponse(open.cardId, { choice: 0 });
+    await h.o.addActualResult(open.cardId, { text: "3" });
+    const summaries = h.cards().filter((c) => c.type === "session-summary");
+    expect(summaries).toHaveLength(1);
+    expect(summaries[0]).toMatchObject({ cardId: summary.cardId, shownAt: summary.shownAt, fields: { cardsAnswered: 1, concepts: [expect.objectContaining({ before: "right" })] } });
+    await h.o.handleCardAction(open.cardId, "dispute");
+    expect(h.feed.card(summary.cardId)).toMatchObject({ fields: { disputes: [expect.objectContaining({ cardId: open.cardId })] } });
+    // Closing the summary itself changes nothing in it, so it stays closed.
+    await h.o.handleCardAction(summary.cardId, "close");
+    await h.o.handleCardAction(open.cardId, "close");
+    expect(h.feed.card(summary.cardId)?.state.phase).toBe("closed");
   });
 });
 

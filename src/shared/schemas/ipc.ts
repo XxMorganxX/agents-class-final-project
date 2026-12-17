@@ -129,7 +129,6 @@ export const ResponseError = Type.Union([
   Type.Literal("unknown-card"),
   Type.Literal("already-graded"),
   Type.Literal("invalid-response"),
-  Type.Literal("session-ended"),
   /** U5 (D-64): the answer is kept but the grading call failed; grading will retry (US-19, US-28). */
   Type.Literal("grading-pending"),
 ]);

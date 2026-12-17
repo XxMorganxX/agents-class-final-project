@@ -42,7 +42,7 @@ A fixed quiz can't do this, because the right question depends on the code Claud
 - OpenAI was added as a second choice of model.
 - `/pi:start` became the main way to connect.
 
-**Not proven yet:** all automated tests pass, but the first live runs, on December 16, found two bugs they had missed: every card the real model wrote was rejected, and some predictions were graded backwards. Both are fixed, but only small live checks have been done since. Nobody has yet reviewed the questions the model writes. The [test summary](aidlc-docs/construction/build-and-test/build-and-test-summary.md) lists what was and wasn't checked.
+**Not proven yet:** all automated tests pass, but the first live runs, on December 16, found three bugs they had missed: every card the real model wrote was rejected, some predictions were graded backwards, and answering an open card after End session froze the window. All three are fixed, but live checking since is small, and the last fix hasn't been tried live. No person has yet reviewed the questions the model writes. An AI check found 13 of 15 answer keys correct, below our 90% target. The [test summary](aidlc-docs/construction/build-and-test/build-and-test-summary.md) lists what was and wasn't checked.
 
 Left for later: student-drawn diagrams, difficulty that adapts, and memory across sessions. The [requirements](aidlc-docs/inception/requirements/requirements.md) (§3) list every change from our [founding idea](docs/founding-idea.md).
 

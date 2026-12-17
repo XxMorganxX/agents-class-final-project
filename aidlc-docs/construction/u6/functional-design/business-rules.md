@@ -15,6 +15,7 @@
 - **WIN-3** A new card shows a badge. There is no system notification, and the window never takes focus. (US-16)
 - **WIN-4 (new)** The footer says "Haiku" when Haiku is running and "Model" when OpenAI is. (SUM-2)
 - **WIN-5 (new)** A refused message is logged with its name only if Pi knows it, and the field that failed, never a value. (CHK-3)
+- **WIN-6 (new in Build and Test)** If the app refuses an answer, a skip or a typed result, the card says so and the student can go on to the next card.
 
 ## Setup
 

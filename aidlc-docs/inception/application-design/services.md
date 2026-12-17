@@ -49,6 +49,7 @@ The orchestrator is the center of a session (Q7 A). It is the only component tha
 3. **If the Haiku cap isn't reached:** it starts an `end-session` agent run for each covered concept to show a new-situation "after" prediction card. These runs don't count toward the per-turn exercise limit.
 4. **If the cap is reached:** it skips those runs. Concepts without an "after" card show "after: not asked (cap reached)" (analysis 3, US-27).
 5. When every "after" card is answered or skipped, it calls `buildSummary` (a pure function) and shows a `session-summary` card. The summary uses no model call.
+6. Cards that were already on screen can still be answered, and the summary is updated if that happens after it appears (END-1 in U5).
 
 ### Caps (NFR-1)
 - Before each run, the orchestrator checks the ledger. If the Haiku cap is reached, it starts no run and shows the cap notice once.
