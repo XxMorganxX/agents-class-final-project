@@ -1433,3 +1433,12 @@ I think A, yes, but also, if someone has the hooks and the plugin, Pi needs to i
 **Context**: Documentation only. No code changed.
 
 ---
+
+## Bug Hunt After Submission - Fixes on a Branch, for a Draft Pull Request
+**Timestamp**: 2026-12-17T06:10:42Z
+**User Input (Alex's own words, word for word, 2026-12-17, relayed by the coordinating Claude session)**: "agent spawn 5 processee to find bugs then draft pr"
+**Interpretation (the coordinating session's, not Alex's words)**: This covers fixing the bugs and opening a draft pull request. It doesn't cover merging, and it isn't approval of the design choices. The team reviews those in the pull request.
+**AI Response**: "Updated the rules, then changed the code and kept the hunters' and reviewers' tests, which they report failed on the old code. The work is on the branch fix/bug-hunt-2026-12-17, from d7b7c95. 43 fixes: 29 from the hunt, 5 from a separate review of the first fixes, and 9 from a last check. Rules BND-3 to BND-6, PIP-8 and PIP-9 are marked as proposed, awaiting team review. Typecheck and lint pass; the full suite passed 3 of 3 runs on Linux (1,466 passed, 2 skipped), and the 4 end-to-end tests passed. No paid call, no real Claude Code session and no Mac was used. main, the release and the submission are unchanged."
+**Context**: CONSTRUCTION - Build and Test, after the December 16 deadline. The branch must not be merged until the project is graded.
+
+---

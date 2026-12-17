@@ -60,9 +60,30 @@ There is no evidence that the new prompts helped, and the samples are small. Run
 
 **Still open, not changed:**
 
-- The log records a rejected card as `nothing-to-teach` / `model-declined`, which hides the real cause.
+- The log records a card that stays malformed as `nothing-to-teach` / `model-declined`, which hides the real cause. (A cut-off reply is now logged as a failure, on the branch above.)
 - Edits Claude makes through a shell command are never noticed. The hook covers only Edit, Write and MultiEdit.
 - The setup screen doesn't refresh after `/pi:start` connects. The student must press **Check again**.
+
+## Bugs fixed after submission (2026-12-17, not merged)
+
+After the project was submitted, Alex asked for a bug hunt and a draft pull request. Claude agents looked for bugs and wrote tests that failed on the submitted code for most of them. 43 were fixed on the branch `fix/bug-hunt-2026-12-17`, with design rules marked "2026-12-17" in each unit's `business-rules.md`. Nothing here is approved by the team yet.
+
+| Check | Result |
+|---|---|
+| Typecheck and lint | Pass |
+| Full suite, Linux | 1,466 passed, 2 skipped (one needs a Mac, one needs the fish shell). Passed on 3 of 3 runs |
+| End to end, demo mode, Linux | 4 of 4 passed |
+| A real model, real Claude Code, a Mac | **Not run** |
+
+**The team decides:** BND-3 to BND-6 (what `/pi:start` and `/clear` do to a session), PIP-8 (time limits count from the run's start, while NFR-2.1 and US-17 say "from the event") and PIP-9 (60 seconds for the whole run once a check has started).
+
+**Unproven:**
+
+- Whether Claude Code says why a session ended when the student uses `/resume`. If it says "resume", Pi's session still ends, as before.
+- Whether a Stop hook that makes Claude continue reports one test run twice. No recording shows how Claude Code marks that.
+- An installed plugin older than 1.0.2 doesn't send the reason, so `/clear` still ends Pi's session until the plugin is updated with the two commands in the README.
+
+**Existing tests that changed meaning:** a live card over the limit is now never prepared, so its test expects no run. A run busy at End session is stopped, not dropped later. The provider error no longer repeats the value. A written-response test passes its check on. A table test now expects the row's own error. Other edits only follow new text or the new `reason` field.
 
 ## Build
 

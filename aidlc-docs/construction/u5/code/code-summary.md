@@ -36,6 +36,12 @@ One existing test changed its meaning: it checked that earlier cards refuse answ
 
 The TST-1 property test also failed once, by chance. Its limit for a whole command was slightly too high, so the test was corrected. The app was right.
 
+## Changed after submission, found by the bug hunt (2026-12-17, not merged, awaiting team review)
+
+| Rule | Change | Files |
+|---|---|---|
+| PACE-3, TST-5, REC-5, END-2, LBL-4 | No paid run when no card can show; a result can be typed after judging fails; open time without waiting; End session stops the run in progress; closed cards stay closed | `src/main/session/session-orchestrator.ts` |
+
 ## Still open
 
 The model's judgement of a real test run hasn't been checked in a live session.

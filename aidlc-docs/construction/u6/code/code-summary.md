@@ -45,6 +45,12 @@ A row in the requirements' table of changes, MOD-2 (U1a), and C18 and C20 in `co
 
 The message is new on screen, but it shows only after a refusal.
 
+## Changed after submission, found by the bug hunt (2026-12-17, not merged, awaiting team review)
+
+| Rule | Change | Files |
+|---|---|---|
+| WIN-7 to WIN-10, SET-3 | Double-clicks, dragging out of a panel, quitting, opening the app twice, Continue | `src/renderer/`, `src/main/ports.ts`, `src/main/electron-main.ts` |
+
 ## Still open
 
 The installed Mac app, its installer's messages and `/pi:start` in a real session haven't been checked with the new name.

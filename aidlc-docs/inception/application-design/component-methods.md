@@ -72,6 +72,7 @@ interface ComponentTypeDefinition<F, R> {
   response: TSchema | null;        // null for display-only types
   isExercise: boolean;             // counts toward the per-turn limit
   refersToCode: boolean;           // C10 takes a CodeSnapshot
+  fieldProblems?(fields: F): SchemaError[];   // checks a schema can't say, such as options that look alike (GRD-11, 2026-12-17)
   answerKey?(fields: F): { question: string; key: string };  // for Builder checks and receipt hashes
 }
 
@@ -85,6 +86,7 @@ class ComponentRegistry {                         // main
   unregister(type: ComponentType): void;                // used by C21 deactivate
   get(type: ComponentType): MainComponentType<any, any> | undefined;
   list(): ComponentType[];
+  componentProblems(params: unknown): SchemaError[];    // only the picked type's problems (REG-7, 2026-12-17)
   validateFields(type: ComponentType, fields: unknown): Result<unknown, SchemaError[]>;
   validateResponse(type: ComponentType, response: unknown): Result<unknown, SchemaError[]>;
   showComponentSchema(): TSchema;                       // one object { type, concept, fields }; type and fields are unions over the registered types (Q4 A, REG-6)
